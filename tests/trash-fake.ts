@@ -117,7 +117,12 @@ export function trashFake() {
       dates.set(id, date);
       return {
         import_id: id,
-        job: { id, sequence: 1, state: "succeeded" as const },
+        job: {
+          id,
+          sequence: 1,
+          state: "succeeded" as const,
+          kind: "import" as const,
+        },
       };
     }),
     listSources: vi.fn(async (importId: string): Promise<ImportPage> => ({

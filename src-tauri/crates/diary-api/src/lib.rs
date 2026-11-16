@@ -35,7 +35,7 @@ use axum::{
 use diary_application::diagnostics::{
     Diagnostics, ErrorTag, EventCode, Level, NullDiagnostics, OpaqueId, Record, TraceId,
 };
-use diary_application::{Coordinator, Error, Job, JobKind, JobState, Limits, Replay};
+use diary_application::{Coordinator, Error, Job, JobKind, JobOrigin, JobState, Limits, Replay};
 use guard::*;
 use jobs::*;
 use serde::{Deserialize, Serialize};

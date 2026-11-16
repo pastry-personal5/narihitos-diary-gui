@@ -4,7 +4,7 @@ import type {
 } from "../src/application/generation/contracts";
 export function generationView(): GenerationView {
   return {
-    job: { id: "j", sequence: 3, state: "running" },
+    job: { id: "j", sequence: 3, state: "running", kind: "generation" },
     date: "2026-11-06",
     profile: "main",
     locale: "ko-KR",

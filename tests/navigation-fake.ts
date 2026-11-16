@@ -32,7 +32,7 @@ export function navigationFake(): NavigationBridge {
     },
     importDate: async () => ({
       import_id: "import",
-      job: { id: "import", sequence: 1, state: "succeeded" },
+      job: { id: "import", sequence: 1, state: "succeeded", kind: "import" },
     }),
     listSources: async () => ({
       import_id: "import",
@@ -54,7 +54,17 @@ export function navigationFake(): NavigationBridge {
     saveSource: async () => {
       throw new Error("unused");
     },
-    getJob: async () => ({ id: "import", sequence: 1, state: "succeeded" }),
-    cancelJob: async () => ({ id: "import", sequence: 2, state: "cancelled" }),
+    getJob: async () => ({
+      id: "import",
+      sequence: 1,
+      state: "succeeded",
+      kind: "import",
+    }),
+    cancelJob: async () => ({
+      id: "import",
+      sequence: 2,
+      state: "cancelled",
+      kind: "import",
+    }),
   };
 }

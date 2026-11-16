@@ -1,3 +1,4 @@
+import { jobIdentity } from "../application/events";
 import { exportResultDto } from "./export-validation";
 import type {
   GenerationView,
@@ -544,6 +545,7 @@ export function generationAcceptedDto(value: unknown): {
       id: generationId(v.id),
       sequence: count(v.sequence),
       state: v.state as GenerationView["job"]["state"],
+      ...jobIdentity(v),
     },
   };
 }

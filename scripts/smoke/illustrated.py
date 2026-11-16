@@ -116,7 +116,7 @@ Path(os.environ['DIARY_IMAGE_OUT']).write_bytes(png)
         deadline = time.monotonic() + (2400 if args.live else 60)
         while time.monotonic() < deadline:
             status, result = call('/jobs/' + job)
-            assert status == 200, result
+            assert status == 200 and result['kind'] == 'illustrated', result
             assert 'I had tea' not in json.dumps(result)
             if result['state'] in ['succeeded', 'failed', 'cancelled']:
                 assert result['state'] == expected, result

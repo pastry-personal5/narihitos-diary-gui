@@ -37,13 +37,13 @@ function object(v: unknown): Record<string, unknown> {
     ? (v as Record<string, unknown>)
     : bad();
 }
-function id(v: unknown): string {
+export function id(v: unknown): string {
   return typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(v) ? v : bad();
 }
 function integer(v: unknown): number {
   return Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : bad();
 }
-function day(v: unknown): string {
+export function day(v: unknown): string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(v)) return bad();
   const d = new Date(`${v}T00:00:00Z`);
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v

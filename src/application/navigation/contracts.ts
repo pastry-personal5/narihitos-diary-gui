@@ -153,6 +153,8 @@ export interface ImportJob {
   id: string;
   sequence: number;
   state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  kind: import("../events").JobKind;
+  origin?: import("../events").JobOrigin;
   error_code?: string;
 }
 export interface ImportAck {

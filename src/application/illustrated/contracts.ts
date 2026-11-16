@@ -58,5 +58,4 @@ export interface IllustratedBridge {
   checkImageEngine?(id: string): Promise<ImageEngine>;
 }
 export const illustratedRunning = (job: SnapshotJob) =>
-  job.progress?.kind === "illustrated" &&
-  ["queued", "running"].includes(job.state);
+  job.kind === "illustrated" && ["queued", "running"].includes(job.state);

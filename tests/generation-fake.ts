@@ -77,7 +77,7 @@ export function generationServer() {
       snapshot.progress.cancelled_count = 1;
       snapshot.progress.finished_count = 1;
       snapshot.provisional = null;
-      return { id: "j", state: "cancelled", sequence: 5 };
+      return { id: "j", state: "cancelled", sequence: 5, kind: "generation" };
     }),
   } as unknown as Bridge;
   const sources: SelectedSnippet[] = [

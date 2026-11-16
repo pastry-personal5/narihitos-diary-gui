@@ -35,7 +35,12 @@ async function setup(changeClean = false) {
       serial++;
       return {
         import_id: `import${serial}`,
-        job: { id: `import${serial}`, sequence: 1, state: "succeeded" },
+        job: {
+          id: `import${serial}`,
+          sequence: 1,
+          state: "succeeded",
+          kind: "import",
+        },
       };
     }),
     listSources: vi.fn(async () => ({

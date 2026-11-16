@@ -247,7 +247,7 @@ async fn reconciliation_commits_only_after_replayed_jobs_are_refreshed_and_never
         } else {
             format!(
                 "event: job_changed\nid: 1\ndata: {}\n\nevent: replay_complete\ndata: {{}}\n\n",
-                json!({"instance_id":"07249746-e280-4d51-a86a-cbcb198ee101","session_id":session,"event_id":1,"job_id":"late","job_sequence":1,"kind":"job_changed","payload":{"id":"late","sequence":1,"state":"queued"}})
+                json!({"instance_id":"07249746-e280-4d51-a86a-cbcb198ee101","session_id":session,"event_id":1,"job_id":"late","job_sequence":1,"kind":"job_changed","payload":{"id":"late","sequence":1,"state":"queued","kind":"chat"}})
             )
         };
         let mut replies = vec![
@@ -263,7 +263,7 @@ async fn reconciliation_commits_only_after_replayed_jobs_are_refreshed_and_never
         if !gap {
             replies.push(http(
                 "200 OK",
-                json!({"id":"late","sequence":1,"state":"queued"}),
+                json!({"id":"late","sequence":1,"state":"queued","kind":"chat"}),
             ));
         }
         let (_t, b, task) = fixture(replies);

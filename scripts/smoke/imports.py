@@ -75,10 +75,11 @@ with tempfile.TemporaryDirectory(prefix='diary-import-smoke-') as temporary:
     def import_date(record, session, request_id):
         code, ack = call(record, session, '/imports', 'POST', {'date': DATE, 'request_id': request_id})
         assert code == 202, (code, ack)
+        assert ack['job']['kind'] == 'import' and ack['job']['origin'] == {'date': DATE}, ack
         import_id = ack['import_id']
         for _ in range(300):
             code, job = call(record, session, '/jobs/' + import_id)
-            assert code == 200, (code, job)
+            assert code == 200 and job['kind'] == 'import', (code, job)
             if job['state'] in ['succeeded', 'failed', 'cancelled']:
                 assert job['state'] == 'succeeded', job
                 return import_id

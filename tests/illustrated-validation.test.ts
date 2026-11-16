@@ -63,9 +63,15 @@ it("accepts Illustrated discovery/replay beside ordinary and chat jobs and binds
     id: "job",
     sequence: 1,
     state: "running",
+    kind: "illustrated",
     progress: illustratedProgress(),
   };
-  const ordinary = { id: "ordinary", sequence: 1, state: "queued" };
+  const ordinary = {
+    id: "ordinary",
+    sequence: 1,
+    state: "queued",
+    kind: "import",
+  };
   expect(
     jobPageDto({
       jobs: [ordinary, illustrated],

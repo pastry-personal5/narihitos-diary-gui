@@ -21,16 +21,10 @@ pub enum ImportFailure {
     #[serde(other)]
     Unknown,
 }
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ImportJob {
-    pub id: String,
-    pub sequence: u64,
-    pub state: String,
-}
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct ImportAck {
     pub import_id: String,
-    pub job: ImportJob,
+    pub job: super::Job,
 }
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -283,7 +277,8 @@ mod tests {
             bridge
                 .import_date("/private/file".into(), "request".into())
                 .await
-                .unwrap_err()
+                .err()
+                .unwrap()
                 .code,
             "invalid_input"
         );

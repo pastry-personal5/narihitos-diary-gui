@@ -1,7 +1,12 @@
 import { expect, it } from "vitest";
 import { jobPageDto } from "../src/adapters/activity-validation";
+import {
+  JOB_KINDS,
+  streamEvent as parseEvent,
+} from "../src/application/events";
+import { importJobDto } from "../src/adapters/navigation-validation";
 
-const job = { id: "job-1", sequence: 1, state: "running" };
+const job = { id: "job-1", sequence: 1, state: "running", kind: "chat" };
 const page = { jobs: [job], next_cursor: null, event_cursor: 0 };
 
 it("preserves bounded discovery and its replay watermark", () => {
@@ -96,4 +101,52 @@ it("drops unsolicited bodies from projected metadata", () => {
     jobs: [{ ...job, progress: { ...progress, provisional: "private text" } }],
   });
   expect(JSON.stringify(parsed)).not.toContain("private text");
+});
+
+const event = (payload: object) => ({
+  kind: "job_changed",
+  instance_id: "i",
+  session_id: "s",
+  event_id: 1,
+  job_id: "job-1",
+  job_sequence: 1,
+  payload,
+});
+const parsers = [
+  (j: object) => jobPageDto({ ...page, jobs: [j] }).jobs[0],
+  (j: object) => importJobDto(j),
+  (j: object) => {
+    const e = parseEvent(event(j));
+    return e.kind === "job_changed" ? e.payload : undefined;
+  },
+];
+it.each(parsers)("keeps every job kind and a bounded origin", (parse) => {
+  for (const kind of JOB_KINDS)
+    expect(parse({ ...job, kind })).toMatchObject({ kind });
+  for (const origin of [
+    { date: "2026-11-16" },
+    { chat_id: `paragraph-${"a".repeat(36)}` },
+    { operation_id: "x".repeat(64) },
+  ])
+    expect(parse({ ...job, origin })).toMatchObject({ origin });
+  expect(parse(job)).not.toHaveProperty("origin");
+});
+it.each(parsers)("rejects unknown kinds and malformed origins", (parse) => {
+  const missing: Record<string, unknown> = { ...job };
+  delete missing.kind;
+  for (const value of [
+    missing,
+    { ...job, kind: "invented" },
+    { ...job, kind: null },
+    { ...job, origin: {} },
+    { ...job, origin: null },
+    { ...job, origin: "2026-11-16" },
+    { ...job, origin: [{ date: "2026-11-16" }] },
+    { ...job, origin: { date: "2026-11-16", chat_id: "c" } },
+    { ...job, origin: { session: "s" } },
+    { ...job, origin: { date: "2026-02-30" } },
+    { ...job, origin: { chat_id: "../private" } },
+    { ...job, origin: { operation_id: "x".repeat(65) } },
+  ])
+    expect(() => parse(value), JSON.stringify(value)).toThrow();
 });

@@ -6,10 +6,37 @@ pub(crate) struct JobDto {
     id: String,
     sequence: u64,
     state: &'static str,
+    kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    origin: Option<OriginDto>,
+}
+/// Externally tagged: `{"date": …}`, `{"chat_id": …}` or `{"operation_id": …}`.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum OriginDto {
+    Date(String),
+    ChatId(String),
+    OperationId(String),
 }
 impl From<Job> for JobDto {
     fn from(job: Job) -> Self {
         Self {
+            kind: match job.kind {
+                JobKind::Chat => "chat",
+                JobKind::ParagraphReview => "paragraph_review",
+                JobKind::Generation => "generation",
+                JobKind::Illustrated => "illustrated",
+                JobKind::IcloudExport => "icloud_export",
+                JobKind::NotionExport => "notion_export",
+                JobKind::Import => "import",
+                JobKind::Harness => "harness",
+            },
+            origin: match job.origin {
+                JobOrigin::None => None,
+                JobOrigin::Date(date) => Some(OriginDto::Date(date.to_string())),
+                JobOrigin::Chat(id) => Some(OriginDto::ChatId(id)),
+                JobOrigin::Operation(id) => Some(OriginDto::OperationId(id)),
+            },
             id: job.id,
             sequence: job.sequence,
             state: match job.state {
@@ -34,12 +61,24 @@ pub(crate) fn job_value(s: &ServerState, session: &str, job: Job) -> Value {
         | JobKind::Import
         | JobKind::Harness => None,
     };
-    let mut value = serde_json::to_value(JobDto::from(job)).expect("fixed DTO");
-    if let Some(Value::Object(p)) = progress {
-        value["progress"] = Value::Object(p.clone());
-        value.as_object_mut().expect("object").extend(p);
-    }
-    value
+    with_progress(JobDto::from(job), progress)
+}
+/// Flattens progress into the job value. `JobDto` keys go in last, so `kind`, `state`, `id` and
+/// `sequence` always come from the job.
+fn with_progress(dto: JobDto, progress: Option<Value>) -> Value {
+    let Value::Object(dto) = serde_json::to_value(dto).expect("fixed DTO") else {
+        unreachable!("JobDto is an object")
+    };
+    let mut value = match progress {
+        Some(Value::Object(p)) => {
+            let mut value = p.clone();
+            value.insert("progress".into(), Value::Object(p));
+            value
+        }
+        _ => serde_json::Map::new(),
+    };
+    value.extend(dto);
+    Value::Object(value)
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -268,4 +307,100 @@ pub(crate) async fn events(State(s): State<Arc<ServerState>>, headers: HeaderMap
             .insert("x-diary-reconcile", "1".parse().expect("fixed header"));
     }
     response
+}
+
+#[cfg(test)]
+mod dto_tests {
+    use super::*;
+    use diary_domain::authentic::DiaryDate;
+
+    fn job(kind: JobKind, origin: JobOrigin) -> Job {
+        Job {
+            id: "job".into(),
+            sequence: 1,
+            state: JobState::Running,
+            kind,
+            origin,
+            error_code: None,
+        }
+    }
+
+    #[test]
+    fn every_kind_and_origin_is_mapped() {
+        let date = DiaryDate::parse("2026-11-16").unwrap();
+        let chat = JobOrigin::Chat("paragraph-0123".into());
+        let op = JobOrigin::Operation("op".into());
+        let day = json!({"date":"2026-11-16"});
+        for (kind, origin, name, expected) in [
+            (
+                JobKind::Chat,
+                chat.clone(),
+                "chat",
+                json!({"chat_id":"paragraph-0123"}),
+            ),
+            (
+                JobKind::ParagraphReview,
+                chat,
+                "paragraph_review",
+                json!({"chat_id":"paragraph-0123"}),
+            ),
+            (
+                JobKind::Generation,
+                JobOrigin::Date(date),
+                "generation",
+                day.clone(),
+            ),
+            (
+                JobKind::Illustrated,
+                JobOrigin::Date(date),
+                "illustrated",
+                day.clone(),
+            ),
+            (
+                JobKind::IcloudExport,
+                op.clone(),
+                "icloud_export",
+                json!({"operation_id":"op"}),
+            ),
+            (
+                JobKind::NotionExport,
+                op,
+                "notion_export",
+                json!({"operation_id":"op"}),
+            ),
+            (JobKind::Import, JobOrigin::Date(date), "import", day),
+            (JobKind::Harness, JobOrigin::None, "harness", Value::Null),
+        ] {
+            let value = serde_json::to_value(JobDto::from(job(kind, origin))).unwrap();
+            assert_eq!(value["kind"], name);
+            assert_eq!(value["origin"], expected);
+            assert_eq!(value.get("origin").is_some(), !expected.is_null());
+        }
+    }
+
+    #[test]
+    fn job_fields_win_over_flattened_progress() {
+        let progress = json!({"kind":"chat","state":"x","id":"other","sequence":9,"phase":"p"});
+        let dto = JobDto::from(job(JobKind::Generation, JobOrigin::None));
+        let value = with_progress(dto, Some(progress.clone()));
+        assert_eq!(value["kind"], "generation");
+        assert_eq!(value["state"], "running");
+        assert_eq!(value["id"], "job");
+        assert_eq!(value["sequence"], 1);
+        assert_eq!(value["phase"], "p");
+        assert_eq!(value["progress"], progress);
+        // Export jobs carry no progress (O4).
+        let dto = JobDto::from(job(JobKind::NotionExport, JobOrigin::None));
+        assert!(with_progress(dto, None).get("progress").is_none());
+    }
+
+    #[test]
+    fn job_changed_with_longest_origin_fits_event_limit() {
+        let id = "a".repeat(64);
+        let mut j = job(JobKind::NotionExport, JobOrigin::Operation(id.clone()));
+        j.id = id.clone();
+        let envelope = json!({"instance_id":id,"session_id":id,"event_id":u64::MAX,"job_id":id,"job_sequence":u64::MAX,"kind":"job_changed","payload":JobDto::from(j)});
+        let bytes = serde_json::to_vec(&envelope).unwrap().len();
+        assert!(bytes < diary_application::MAX_EVENT_BYTES);
+    }
 }

@@ -1,5 +1,5 @@
 //! Closed, body-less progress projection. Ordinary jobs have no progress.
-use super::{Job, JobState, generation, valid_id};
+use super::{Job, JobKind, JobOrigin, JobState, generation, valid_id};
 use diary_application::agent::{AgentErrorCode, Locale};
 use serde::{Deserialize, Serialize};
 
@@ -51,6 +51,9 @@ pub struct WireJob {
     id: String,
     sequence: u64,
     state: JobState,
+    kind: JobKind,
+    #[serde(default)]
+    origin: Option<JobOrigin>,
     #[serde(default, deserialize_with = "super::types::job_error")]
     error_code: Option<String>,
     progress: Option<AiProgress>,
@@ -144,13 +147,30 @@ impl TryFrom<WireJob> for Job {
                     })
             }
         };
-        if !valid {
+        // Progress belongs to the job's own kind.
+        let matches_kind = match &w.progress {
+            None => true,
+            Some(AiProgress::Illustrated(_)) => w.kind == JobKind::Illustrated,
+            Some(AiProgress::Generation(_)) => w.kind == JobKind::Generation,
+            Some(AiProgress::Chat(_)) => w.kind == JobKind::Chat,
+        };
+        if !valid || !matches_kind {
             return Err("invalid job progress");
+        }
+        let origin_valid = match &w.origin {
+            None => true,
+            Some(JobOrigin::Date(d)) => super::validate::date_shape(d),
+            Some(JobOrigin::ChatId(id) | JobOrigin::OperationId(id)) => valid_id(id),
+        };
+        if !origin_valid {
+            return Err("invalid job origin");
         }
         Ok(Job {
             id: w.id,
             sequence: w.sequence,
             state: w.state,
+            kind: w.kind,
+            origin: w.origin,
             error_code: w.error_code,
             progress: w.progress,
         })
@@ -180,7 +200,7 @@ mod tests {
     use super::*;
     use serde_json::json;
     fn chat() -> serde_json::Value {
-        json!({"id":"j","sequence":2,"state":"running","progress":{
+        json!({"id":"j","sequence":2,"state":"running","kind":"chat","progress":{
             "kind":"chat","job_id":"j","request_id":"r","instance_id":"i","session_id":"s",
             "chat_id":"c","origin_date":null,"profile_id":"main","locale":"en-US",
             "phase":"waiting_for_output","elapsed_ms":100,"last_agent_activity_at":null,
@@ -197,7 +217,7 @@ mod tests {
     #[test]
     fn illustrated_progress_round_trips_and_rejects_inconsistent_photo_steps() {
         let progress = json!({"kind":"illustrated","job_id":"j","instance_id":"i","session_id":"s","origin_date":"2026-11-13","phase":"photo","photo_index":1,"photo_count":2,"error_code":null});
-        let wire = json!({"id":"j","sequence":2,"state":"running","progress":progress});
+        let wire = json!({"id":"j","sequence":2,"state":"running","kind":"illustrated","progress":progress});
         let job: Job = serde_json::from_value(wire.clone()).unwrap();
         assert!(job.owned_by("i", "s"));
         assert!(!job.owned_by("i", "foreign"));
@@ -217,8 +237,69 @@ mod tests {
     #[test]
     fn ordinary_jobs_remain_compatible() {
         let job: Job =
-            serde_json::from_value(json!({"id":"j","sequence":1,"state":"queued"})).unwrap();
+            serde_json::from_value(json!({"id":"j","sequence":1,"state":"queued","kind":"import"}))
+                .unwrap();
         assert!(job.progress.is_none());
+    }
+    #[test]
+    fn every_kind_and_origin_round_trips() {
+        for (kind, origin) in [
+            (
+                "chat",
+                json!({"chat_id":"0c6f4b2e-8f3e-4f38-9d8c-1d2b3c4d5e6f"}),
+            ),
+            (
+                "paragraph_review",
+                json!({"chat_id":"paragraph-0c6f4b2e-8f3e-4f38-9d8c-1d2b3c4d5e6f"}),
+            ),
+            ("generation", json!({"date":"2026-11-16"})),
+            ("illustrated", json!({"date":"2026-11-16"})),
+            ("icloud_export", json!({"operation_id":"op"})),
+            ("notion_export", json!({"operation_id":"op"})),
+            ("import", json!({"date":"2026-11-16"})),
+            ("harness", serde_json::Value::Null),
+        ] {
+            let mut wire = json!({"id":"j","sequence":1,"state":"queued","kind":kind});
+            if !origin.is_null() {
+                wire["origin"] = origin;
+            }
+            let job: Job = serde_json::from_value(wire.clone()).unwrap();
+            assert_eq!(serde_json::to_value(job).unwrap(), wire, "{kind}");
+        }
+    }
+    #[test]
+    fn unknown_kinds_and_malformed_origins_are_refused() {
+        let base = json!({"id":"j","sequence":1,"state":"queued","kind":"import"});
+        let mut missing = base.clone();
+        missing.as_object_mut().unwrap().remove("kind");
+        let mut cases = vec![missing];
+        for (field, value) in [
+            ("kind", json!("unknown")),
+            ("kind", json!(null)),
+            ("origin", json!({})),
+            ("origin", json!({"date":"2026-11-16","chat_id":"c"})),
+            ("origin", json!({"session":"s"})),
+            ("origin", json!({"date":"16-11-2026"})),
+            ("origin", json!({"chat_id":"../private"})),
+            ("origin", json!({"operation_id":"x".repeat(65)})),
+            ("origin", json!("2026-11-16")),
+        ] {
+            let mut wire = base.clone();
+            wire[field] = value;
+            cases.push(wire);
+        }
+        for wire in cases {
+            assert!(
+                serde_json::from_value::<Job>(wire.clone()).is_err(),
+                "{wire}"
+            );
+            let text = wire.to_string();
+            assert!(serde_json::from_str::<Job>(&text).is_err(), "{text}");
+        }
+        // Progress must belong to the job's own kind.
+        let mut wire = chat();
+        wire["kind"] = json!("paragraph_review");
+        assert!(serde_json::from_value::<Job>(wire).is_err());
     }
     #[test]
     fn invalid_progress_is_refused() {
@@ -243,7 +324,7 @@ mod page_tests {
     use serde_json::json;
     #[test]
     fn page_bounds_duplicates_and_nonadvancing_cursor_refused() {
-        let j = json!({"id":"j","sequence":1,"state":"queued"});
+        let j = json!({"id":"j","sequence":1,"state":"queued","kind":"import"});
         for value in [
             json!({"jobs":[j.clone(),j.clone()],"next_cursor":null,"event_cursor":0}),
             json!({"jobs":vec![j.clone();201],"next_cursor":null,"event_cursor":0}),
@@ -255,7 +336,7 @@ mod page_tests {
     }
     #[test]
     fn bounded_ordinary_pages_remain_compatible() {
-        let page: JobList = serde_json::from_value(json!({"jobs":[{"id":"k","sequence":1,"state":"queued"}],"next_cursor":"k","event_cursor":12})).unwrap();
+        let page: JobList = serde_json::from_value(json!({"jobs":[{"id":"k","sequence":1,"state":"queued","kind":"import"}],"next_cursor":"k","event_cursor":12})).unwrap();
         assert!(
             page.validate(Some("j"), Some(("instance", "session")))
                 .is_ok()

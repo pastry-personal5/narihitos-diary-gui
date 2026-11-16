@@ -1,6 +1,6 @@
 # P1-M39: Job contract additions overview
 
-Status: Planned
+Status: Done
 
 After the [P1-M37](milestone-37-job-registry-overview.md) refactoring the server knows each job's kind and origin, but the client still guesses a job's kind from feature-specific progress fields. This milestone adds kind and origin to the job contract and lets the client use them. It runs after M37 and before [P1-M38 job lanes](milestone-38-job-lanes-overview.md), which builds on the same contract.
 
@@ -42,20 +42,20 @@ Out of scope: export progress in the job DTO (O4, M40); the paragraph-review pro
 
 ### Stage A - contract
 
-- [ ] A01 - `JobDto::from` maps `kind` and `origin` next to `state` (`origin` is `{ "date" }`, `{ "chat_id" }`, `{ "operation_id" }` or omitted for `JobOrigin::None`); every surface in scope carries them. API tests cover each kind and assert top-level `kind` equals the mapped string even when progress is flattened; an event-size test bounds a `job_changed` envelope with a 64-character origin ID under `MAX_EVENT_BYTES`. Export jobs gain no progress (O4).
-- [ ] A02 - Tauri bridge `WireJob`/`Job` accept and serialize the fields: closed kind list including `harness`, `origin` with exactly one known key, IDs through `valid_id`, dates through `date_shape`. `ImportAck.job` becomes `Job` and `ImportJob` is removed. Tests cover each kind and reject unknown kinds and malformed origins.
-- [ ] A03 - `tests/architecture.test.js` checks that the kind strings in `JobDto::from` equal the bridge and client kind lists.
+- [x] A01 - `JobDto::from` maps `kind` and `origin` next to `state` (`origin` is `{ "date" }`, `{ "chat_id" }`, `{ "operation_id" }` or omitted for `JobOrigin::None`); every surface in scope carries them. API tests cover each kind and assert top-level `kind` equals the mapped string even when progress is flattened; an event-size test bounds a `job_changed` envelope with a 64-character origin ID under `MAX_EVENT_BYTES`. Export jobs gain no progress (O4).
+- [x] A02 - Tauri bridge `WireJob`/`Job` accept and serialize the fields: closed kind list including `harness`, `origin` with exactly one known key, IDs through `valid_id`, dates through `date_shape`. `ImportAck.job` becomes `Job` and `ImportJob` is removed. Tests cover each kind and reject unknown kinds and malformed origins.
+- [x] A03 - `tests/architecture.test.js` checks that the kind strings in `JobDto::from` equal the bridge and client kind lists.
 
 ### Stage B - client
 
-- [ ] B01 - `SnapshotJob`, the `job_changed`/`candidate_ready` payload type and the `ImportJob` type gain `kind` (required) and `origin?`; `events.ts` and `importJobDto` validate them through one shared check with bounds tests.
-- [ ] B02 - `illustratedRunning` (`illustrated/contracts.ts`) reads `job.kind`, and the per-date guard in `illustrated/controller.ts` reads `job.origin?.date`. The only behavior change: a queued or running Illustrated job with no progress counts as running, can be cancelled and blocks its date; a test covers it. Checks that read progress fields keep `progress.kind` (`controllers.ts`, the Illustrated completion loop, `progress-messages.ts`, `store.ts`, components); grep evidence lists each remaining site.
+- [x] B01 - `SnapshotJob`, the `job_changed`/`candidate_ready` payload type and the `ImportJob` type gain `kind` (required) and `origin?`; `events.ts` and `importJobDto` validate them through one shared check with bounds tests.
+- [x] B02 - `illustratedRunning` (`illustrated/contracts.ts`) reads `job.kind`, and the per-date guard in `illustrated/controller.ts` reads `job.origin?.date`. The only behavior change: a queued or running Illustrated job with no progress counts as running, can be cancelled and blocks its date; a test covers it. Checks that read progress fields keep `progress.kind` (`controllers.ts`, the Illustrated completion loop, `progress-messages.ts`, `store.ts`, components); grep evidence lists each remaining site. Evidence: the progress-less case is tested at `illustratedRunning`, because the store keeps only jobs with progress ([record](milestone-39-job-additions-architecture.md#implementation-record-2026-11-16)).
 - [x] B03 - Dropped in plan review (R02): paragraph-review jobs carry no progress, so the store cannot replace `ParagraphReviewController` as the message source.
-- [ ] B04 - No UI change in M39 (Q1); confirm no component under `src/components` changes.
+- [x] B04 - No UI change in M39 (Q1); confirm no component under `src/components` changes.
 
 ### Stage C - proof and docs
 
-- [ ] C01 - Fixtures that build job JSON or job objects gain `kind` (and `origin` where a test reads it), listed by file. Assertions change only in tests that assert exact job DTO shapes, each listed with the reason.
-- [ ] C02 - `python3 scripts/smoke/agent.py`, `export.py`, `review.py`, `illustrated.py`, `imports.py` pass (every job now reports `kind`; import covers the acknowledgement path).
-- [ ] C03 - `scripts/gate.sh` passes all seven commands, and `cargo clippy` and `cargo test` pass with `--features scaffold-smoke` (the gate does not build the `harness` kind).
-- [ ] C04 - Contract docs, phase plan, roadmap and changelog updated.
+- [x] C01 - Fixtures that build job JSON or job objects gain `kind` (and `origin` where a test reads it), listed by file. Assertions change only in tests that assert exact job DTO shapes, each listed with the reason.
+- [x] C02 - `python3 scripts/smoke/agent.py`, `export.py`, `review.py`, `illustrated.py`, `imports.py` pass (every job now reports `kind`; import covers the acknowledgement path). Evidence (2026-11-16): all five pass; `imports.py` and `illustrated.py` now assert `kind`.
+- [x] C03 - `scripts/gate.sh` passes all seven commands, and `cargo clippy` and `cargo test` pass with `--features scaffold-smoke` (the gate does not build the `harness` kind). Evidence (2026-11-16): gate G01–G07 pass; `cargo clippy --workspace --all-targets --features scaffold-smoke -D warnings` clean; `cargo test --features scaffold-smoke` 99 passed; workspace `cargo test` 872 passed, 17 ignored (live).
+- [x] C04 - Contract docs, phase plan, roadmap and changelog updated.

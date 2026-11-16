@@ -224,3 +224,31 @@ it("keeps fixture composition opt-in with no alternate public admission command"
     );
   }
 });
+
+it("keeps job kind strings equal on server, bridge and client", () => {
+  const block = (path, start) => {
+    const text = readFileSync(path, "utf8");
+    const from = text.indexOf(start);
+    expect(from, `${path}: ${start}`).toBeGreaterThanOrEqual(0);
+    return text.slice(from, text.indexOf("}", from));
+  };
+  const server = [
+    ...block(
+      "src-tauri/crates/diary-api/src/jobs.rs",
+      "kind: match job.kind {",
+    ).matchAll(/=> "([a-z_]+)"/gu),
+  ].map((m) => m[1]);
+  const bridge = [
+    ...block("src-tauri/src/bridge/types.rs", "pub enum JobKind {")
+      .slice("pub enum JobKind {".length)
+      .matchAll(/^\s*([A-Z][A-Za-z]*),/gmu),
+  ].map((m) => m[1].replace(/(?<!^)([A-Z])/gu, "_$1").toLowerCase());
+  const client = [
+    ...block("src/application/events.ts", "export const JOB_KINDS = [")
+      .replace(/\] as const.*/su, "")
+      .matchAll(/"([a-z_]+)"/gu),
+  ].map((m) => m[1]);
+  expect(server).toHaveLength(8);
+  expect(bridge).toEqual(server);
+  expect(client).toEqual(server);
+});

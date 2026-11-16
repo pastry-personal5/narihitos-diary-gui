@@ -572,7 +572,10 @@ export class IllustratedController {
       this.admission ||
       [...this.activities().jobs.values()].some(
         ({ job }) =>
-          illustratedRunning(job) && job.progress?.origin_date === entry.date,
+          illustratedRunning(job) &&
+          job.origin !== undefined &&
+          "date" in job.origin &&
+          job.origin.date === entry.date,
       )
     )
       return "Wait for this day's Illustrated creation to finish.";

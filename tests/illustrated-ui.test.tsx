@@ -70,6 +70,7 @@ it("shows Illustrated photo progress and stopping in the existing activity detai
     id: "job",
     sequence: 1,
     state: "running" as const,
+    kind: "illustrated" as const,
     progress: illustratedProgress({
       phase: "photo",
       photo_index: 2,

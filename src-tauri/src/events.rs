@@ -203,7 +203,7 @@ mod tests {
     use super::*;
     fn frame(instance: &str, session: &str, event: u64, sequence: u64) -> String {
         format!(
-            "event: job_changed\nid: {event}\ndata: {{\"kind\":\"job_changed\",\"instance_id\":\"{instance}\",\"session_id\":\"{session}\",\"event_id\":{event},\"job_id\":\"job\",\"job_sequence\":{sequence},\"payload\":{{\"id\":\"job\",\"sequence\":{sequence},\"state\":\"running\"}}}}\n\n"
+            "event: job_changed\nid: {event}\ndata: {{\"kind\":\"job_changed\",\"instance_id\":\"{instance}\",\"session_id\":\"{session}\",\"event_id\":{event},\"job_id\":\"job\",\"job_sequence\":{sequence},\"payload\":{{\"id\":\"job\",\"sequence\":{sequence},\"state\":\"running\",\"kind\":\"chat\"}}}}\n\n"
         )
     }
     #[test]

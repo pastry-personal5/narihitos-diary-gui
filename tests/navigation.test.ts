@@ -82,7 +82,7 @@ function fake(): NavigationBridge {
     getCalendar: vi.fn(),
     importDate: vi.fn(async () => ({
       import_id: "import",
-      job: { id: "import", sequence: 1, state: "succeeded" },
+      job: { id: "import", sequence: 1, state: "succeeded", kind: "import" },
     })),
     listSources: vi.fn(async () => page()),
     resolveSourceTime: vi.fn(async () => ({ resolved: true })),
@@ -91,11 +91,13 @@ function fake(): NavigationBridge {
       id: "import",
       sequence: 2,
       state: "succeeded",
+      kind: "import",
     })),
     cancelJob: vi.fn(async () => ({
       id: "import",
       sequence: 2,
       state: "cancelled",
+      kind: "import",
     })),
   };
 }
@@ -224,7 +226,7 @@ describe("session-owned imports", () => {
     const { s, bridge } = store();
     vi.mocked(bridge.importDate).mockResolvedValue({
       import_id: "import",
-      job: { id: "import", sequence: 1, state: "running" },
+      job: { id: "import", sequence: 1, state: "running", kind: "import" },
     });
     await s.select(date);
     expect(bridge.listSources).not.toHaveBeenCalled();
@@ -242,6 +244,7 @@ describe("session-owned imports", () => {
         id: "import",
         sequence: 1,
         state: "failed",
+        kind: "import",
         error_code: "invalid_diary_date",
       },
     });
@@ -250,7 +253,7 @@ describe("session-owned imports", () => {
     expect(bridge.listSources).not.toHaveBeenCalled();
     vi.mocked(bridge.importDate).mockResolvedValue({
       import_id: "import",
-      job: { id: "import", sequence: 1, state: "cancelled" },
+      job: { id: "import", sequence: 1, state: "cancelled", kind: "import" },
     });
     await s.refresh(date);
     expect(s.view(date).phase).toBe("cancelled");
@@ -418,7 +421,7 @@ describe("session-owned imports", () => {
     expect(bridge.cancelJob).not.toHaveBeenCalled();
     pending.resolve({
       import_id: "import",
-      job: { id: "import", sequence: 1, state: "running" },
+      job: { id: "import", sequence: 1, state: "running", kind: "import" },
     });
     await selected;
     expect(bridge.cancelJob).toHaveBeenCalledWith("import");
@@ -433,14 +436,14 @@ describe("session-owned imports", () => {
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce({
         import_id: "next",
-        job: { id: "next", sequence: 1, state: "cancelled" },
+        job: { id: "next", sequence: 1, state: "cancelled", kind: "import" },
       });
     const old = s.select(date);
     await Promise.resolve();
     await s.select("2024-03-01");
     pending.resolve({
       import_id: "import",
-      job: { id: "import", sequence: 1, state: "running" },
+      job: { id: "import", sequence: 1, state: "running", kind: "import" },
     });
     await old;
     expect(bridge.cancelJob).toHaveBeenCalledWith("import");
@@ -452,11 +455,16 @@ describe("session-owned imports", () => {
     const old = deferred<Awaited<ReturnType<NavigationBridge["getJob"]>>>();
     vi.mocked(bridge.importDate).mockResolvedValue({
       import_id: "import",
-      job: { id: "import", sequence: 1, state: "running" },
+      job: { id: "import", sequence: 1, state: "running", kind: "import" },
     });
     vi.mocked(bridge.getJob)
       .mockReturnValueOnce(old.promise)
-      .mockResolvedValueOnce({ id: "import", sequence: 2, state: "succeeded" });
+      .mockResolvedValueOnce({
+        id: "import",
+        sequence: 2,
+        state: "succeeded",
+        kind: "import",
+      });
     await s.select(date);
     await vi.advanceTimersByTimeAsync(50);
     expect(bridge.getJob).toHaveBeenCalledTimes(1);
@@ -466,7 +474,7 @@ describe("session-owned imports", () => {
     await vi.advanceTimersByTimeAsync(50);
     expect(bridge.getJob).toHaveBeenCalledTimes(2);
     expect(s.view(date).phase).toBe("ready");
-    old.resolve({ id: "import", sequence: 1, state: "failed" });
+    old.resolve({ id: "import", sequence: 1, state: "failed", kind: "import" });
     await Promise.resolve();
     expect(s.view(date).phase).toBe("ready");
   });
@@ -474,7 +482,13 @@ describe("session-owned imports", () => {
     const { s, bridge } = store();
     vi.mocked(bridge.importDate).mockResolvedValueOnce({
       import_id: "import",
-      job: { id: "import", sequence: 1, state: "failed", error_code: "limit" },
+      job: {
+        id: "import",
+        sequence: 1,
+        state: "failed",
+        kind: "import",
+        error_code: "limit",
+      },
     });
     await s.select(date);
     expect(s.view(date).phase).toBe("failed");

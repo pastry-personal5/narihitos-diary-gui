@@ -1,4 +1,5 @@
 import { aiProgress } from "../application/ai-activities/progress";
+import { jobIdentity } from "../application/events";
 import type {
   Calendar,
   ImportPage,
@@ -414,6 +415,7 @@ export function importJobDto(v: unknown): ImportJob {
     id: id(d.id),
     sequence: num(d.sequence, 1),
     state: state as ImportJob["state"],
+    ...jobIdentity(d),
     ...(d.progress === undefined
       ? {}
       : { progress: aiProgress(d.progress, id(d.id)) }),

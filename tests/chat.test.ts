@@ -181,7 +181,12 @@ describe("AIChatController", () => {
       event_id: 1,
       job_id,
       job_sequence: 2,
-      payload: { id: job_id, sequence: 2, state: "running" as const },
+      payload: {
+        id: job_id,
+        sequence: 2,
+        state: "running" as const,
+        kind: "chat" as const,
+      },
     });
     c.onEvent(changed("other"));
     await Promise.resolve();

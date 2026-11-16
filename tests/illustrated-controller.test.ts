@@ -2,6 +2,7 @@ import { settleAuthentic } from "../src/application/generation/navigation";
 import { FakeBuffer } from "./fake-buffers";
 import { afterEach, expect, it, vi } from "vitest";
 import { IllustratedController } from "../src/application/illustrated/controller";
+import { illustratedRunning } from "../src/application/illustrated/contracts";
 import { NavigationModel } from "../src/application/navigation/model";
 import { SessionBudget } from "../src/application/navigation/budget";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
@@ -240,6 +241,7 @@ it("opens success on the originating day, keeps background focus and preserves p
       id,
       sequence: 2,
       state,
+      kind: "illustrated",
       progress: illustratedProgress({ job_id: id, phase: "finished" }),
     });
     s.controller.observeActivity();
@@ -343,6 +345,7 @@ it("does not remain admission-blocked when terminal activity arrives before the 
     id: "job",
     sequence: 2,
     state: "succeeded",
+    kind: "illustrated",
     progress: illustratedProgress({ phase: "finished" }),
   });
   s.controller.observeActivity();
@@ -350,6 +353,55 @@ it("does not remain admission-blocked when terminal activity arrives before the 
   await work;
   expect(s.controller.running).toBe(false);
   expect(s.controller.reason(date, illustratedProfile, "en-US")).toBeNull();
+});
+it("identifies Illustrated jobs by kind and blocks deletion by origin date", async () => {
+  // No progress: still running by kind (the store itself retains only jobs with progress).
+  expect(
+    illustratedRunning({
+      id: "q",
+      sequence: 1,
+      state: "queued",
+      kind: "illustrated",
+    }),
+  ).toBe(true);
+  expect(
+    illustratedRunning({
+      id: "q",
+      sequence: 1,
+      state: "queued",
+      kind: "generation",
+    }),
+  ).toBe(false);
+  const s = await setup();
+  await s.controller.open(date);
+  const cancel = vi.spyOn(s.bridge, "cancelJob");
+  // Progress names this day, but the job's origin is another day: deletion stays allowed.
+  s.store.observe({
+    id: "other-day",
+    sequence: 1,
+    state: "queued",
+    kind: "illustrated",
+    origin: { date: "2026-01-02" },
+    progress: illustratedProgress({ job_id: "other-day" }),
+  });
+  s.controller.observeActivity();
+  expect(s.controller.running).toBe(true);
+  expect(s.controller.deleteReason()).toBeNull();
+  s.store.observe({
+    id: "queued",
+    sequence: 1,
+    state: "queued",
+    kind: "illustrated",
+    origin: { date },
+    progress: illustratedProgress({ job_id: "queued" }),
+  });
+  s.controller.observeActivity();
+  expect(s.controller.canCancel).toBe(true);
+  expect(s.controller.deleteReason()).toBe(
+    "Wait for this day's Illustrated creation to finish.",
+  );
+  await s.controller.cancel();
+  expect(cancel).toHaveBeenCalledOnce();
 });
 it("opens an Illustrated date without an Authentic file and ignores a disconnected pending save completion", async () => {
   const s = await setup();
@@ -448,6 +500,7 @@ it("reconciles a cancellation that arrives after publication to the authoritativ
     id: "job",
     sequence: 1,
     state: "running" as const,
+    kind: "illustrated" as const,
     progress: illustratedProgress({
       phase: "photo",
       photo_index: 1,

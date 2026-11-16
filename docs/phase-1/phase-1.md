@@ -267,9 +267,10 @@ Notes: Completed 2026-11-16 with characterization tests, test-name parity, synth
 
 ### P1-M39: Job contract additions
 
-Status: Planned
+Status: Done
 Goal: Add job kind and origin to the job contract and let the client use them; runs before P1-M38.
 Plan: [overview/checklist](milestone-39-job-additions-overview.md), [work plan](milestone-39-job-additions-architecture.md).
+Notes: Completed 2026-11-16 with DTO, bridge and client bounds tests, a kind drift test, the five synthetic smokes, `scaffold-smoke` lint/tests and the full gate. M38 waits on its owner decisions (R01).
 
 ### P1-M38: Job lanes and Illustrated photo candidates
 

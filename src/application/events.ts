@@ -1,9 +1,45 @@
-import { aiProgress, type AiProgress } from "./ai-activities/progress";
+import { aiProgress, day, id, type AiProgress } from "./ai-activities/progress";
+/** Closed kind list; must equal the strings in the server's `JobDto::from` (architecture test). */
+export const JOB_KINDS = [
+  "chat",
+  "paragraph_review",
+  "generation",
+  "illustrated",
+  "icloud_export",
+  "notion_export",
+  "import",
+  "harness",
+] as const;
+export type JobKind = (typeof JOB_KINDS)[number];
+export type JobOrigin =
+  { date: string } | { chat_id: string } | { operation_id: string };
+/** Shared kind and origin check for every job parser; throws on unknown or malformed values. */
+export function jobIdentity(job: Record<string, unknown>): {
+  kind: JobKind;
+  origin?: JobOrigin;
+} {
+  if (!JOB_KINDS.includes(job.kind as JobKind)) throw new Error("Invalid job");
+  const kind = job.kind as JobKind;
+  if (job.origin === undefined) return { kind };
+  const o = job.origin;
+  if (typeof o !== "object" || o === null || Array.isArray(o))
+    throw new Error("Invalid job");
+  const keys = Object.keys(o);
+  const value = (o as Record<string, unknown>)[keys[0]];
+  if (keys.length !== 1) throw new Error("Invalid job");
+  if (keys[0] === "date") return { kind, origin: { date: day(value) } };
+  if (keys[0] === "chat_id") return { kind, origin: { chat_id: id(value) } };
+  if (keys[0] === "operation_id")
+    return { kind, origin: { operation_id: id(value) } };
+  throw new Error("Invalid job");
+}
 export type SnapshotJob = {
   progress?: AiProgress;
   id: string;
   sequence: number;
   state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  kind: JobKind;
+  origin?: JobOrigin;
 };
 export type StreamEvent =
   | {
@@ -25,6 +61,8 @@ export type StreamEvent =
         id: string;
         sequence: number;
         state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        kind: JobKind;
+        origin?: JobOrigin;
       };
     }
   | { kind: "resync_required"; instance_id: string; session_id: string }
@@ -69,6 +107,7 @@ export function streamEvent(value: unknown): StreamEvent {
         id: job.id,
         sequence: job.sequence as number,
         state: job.state as SnapshotJob["state"],
+        ...jobIdentity(job),
         ...(job.progress === undefined
           ? {}
           : { progress: aiProgress(job.progress, job.id) }),
@@ -126,6 +165,7 @@ export function streamEvent(value: unknown): StreamEvent {
       sequence: e.job_sequence as number,
       state: p.state as
         "queued" | "running" | "succeeded" | "failed" | "cancelled",
+      ...jobIdentity(p),
     },
   };
 }

@@ -1,6 +1,6 @@
 # P1-M39: Job contract additions work plan
 
-Status: Planned
+Status: Done
 
 Approach and sequencing for the [P1-M39 overview](milestone-39-job-additions-overview.md). Additive contract change; existing behavior, guards and messages stay the same except the two Illustrated guards in B02.
 
@@ -51,3 +51,22 @@ Approach and sequencing for the [P1-M39 overview](milestone-39-job-additions-ove
 - A job parser left out of B01 drops `kind`, and B02 then treats a running Illustrated job as idle. Mitigation: one shared client check; grep evidence that every job parser calls it.
 - Event size grows slightly. Mitigation: origins are bounded IDs or dates; the A01 size test uses the 64-character limit.
 
+## Implementation record (2026-11-16)
+
+Departures from the plan above:
+
+- **The B02 "no progress" case is reachable only at the predicate.** `AIActivitiesStore.observe` drops a job without progress (`remove`), and snapshots stage only jobs with progress, because the store scopes jobs by `progress.instance_id/session_id`. So no progress-less Illustrated job ever reaches the controller guards. Retaining such jobs would change the store, which is M40 scope (all kinds in Activities). `illustratedRunning` now reads `job.kind`, so a progress-less queued Illustrated job counts as running, and the unit test asserts that. The controller test shows the per-date guard reads `job.origin.date`: deletion of a day stays allowed for a job whose progress names that day but whose origin is another day. Owner accepted this as implemented (2026-11-16).
+- **Bridge checks progress against kind.** `TryFrom<WireJob>` also refuses chat, generation or Illustrated progress on a job of a different kind (test: chat progress on a `paragraph_review` job).
+- **`ImportAck` loses `Debug`.** `Job` has no `Debug`, so `ImportAck` dropped the derive; one test switched from `unwrap_err()` to `err().unwrap()`.
+- **The generation admission parser uses the shared check too.** `generationAcceptedDto` (`src/adapters/validation.ts`) builds `GenerationView.job`, a `SnapshotJob`, so it calls `jobIdentity` like the other parsers. Chat and Illustrated admission parsers keep only `job_id` and need no change.
+- **Smokes assert the field.** `imports.py` checks `kind` and `origin` on the acknowledgement and each poll; `illustrated.py` checks `kind` on each poll.
+
+Evidence:
+
+- A01: `diary-api` `jobs::dto_tests` (`every_kind_and_origin_is_mapped`, `job_fields_win_over_flattened_progress`, `job_changed_with_longest_origin_fits_event_limit`). `job_value` builds the object from progress first, then `JobDto` keys.
+- A02: `bridge::progress::tests::{every_kind_and_origin_round_trips, unknown_kinds_and_malformed_origins_are_refused}` (from `Value` and from text).
+- A03: `tests/architecture.test.js` "keeps job kind strings equal on server, bridge and client".
+- B01: job parsers calling `jobIdentity`: `events.ts` snapshot and event payload, `importJobDto` (also `get_job`, `cancel_job`, import ack, `jobPageDto`, Illustrated admission), `generationAcceptedDto`. Bounds tests: `tests/activity-validation.test.ts` (each kind, each origin shape at the 64-character limit, 12 rejected shapes, through all three parser entry points).
+- B02: sites that keep `progress.kind` because they read progress fields: `controllers.ts:116,118,125`, `illustrated/controller.ts:437` (completion loop), `progress-messages.ts:154`, `App.tsx:430,431,440`, `AIActivityStatus.tsx:24`. `store.ts` reads `job.progress` without testing its kind.
+- B04: `git status src/components` shows no change.
+- C01: fixtures that gained `kind`: Rust `bridge/progress.rs`, `bridge/generation/tests.rs`, `bridge/chat.rs`, `bridge/tests.rs`, `events.rs`, `delivery.rs`; TypeScript `activity-validation`, `adapter`, `generation-fixtures`, `generation-validation`, `generation-fake`, `generation-navigation`, `illustrated-validation`, `illustrated-controller`, `illustrated-ui`, `navigation`, `navigation-fake`, `trash-fake`, `chat`. The other job fixtures spread `generationView().job`, so they inherit `kind`. One fixture stays without `kind` on purpose: the malformed Illustrated acknowledgement in `adapter.test.ts` (`../private`). No exact-shape assertion changed apart from the added field.

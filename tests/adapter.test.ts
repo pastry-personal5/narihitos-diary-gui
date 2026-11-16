@@ -105,7 +105,15 @@ describe("session/channel adapter lifecycle", () => {
         kind: "job_snapshot",
         instance_id: "i",
         session_id: "s",
-        jobs: [{ id: "j", sequence: 1, state: "running", token: "invented" }],
+        jobs: [
+          {
+            id: "j",
+            sequence: 1,
+            state: "running",
+            kind: "chat",
+            token: "invented",
+          },
+        ],
         first: true,
         complete: true,
       }),
@@ -113,7 +121,7 @@ describe("session/channel adapter lifecycle", () => {
       kind: "job_snapshot",
       instance_id: "i",
       session_id: "s",
-      jobs: [{ id: "j", sequence: 1, state: "running" }],
+      jobs: [{ id: "j", sequence: 1, state: "running", kind: "chat" }],
       first: true,
       complete: true,
     });
@@ -406,7 +414,7 @@ describe("generation commands", () => {
       selections: [{ import_id: "import", source_id: "source" }],
     };
     mocks.invoke.mockResolvedValueOnce({
-      job: { id: "j", state: "running", sequence: 2 },
+      job: { id: "j", state: "running", sequence: 2, kind: "generation" },
     });
     await tauriBridge.startGeneration!(input);
     expect(mocks.invoke).toHaveBeenLastCalledWith("start_generation", {
@@ -451,7 +459,7 @@ describe("close acknowledgement", () => {
 describe("Illustrated command adapters", () => {
   it("validates create/delete acknowledgements and engine identity without forwarding malformed native values", async () => {
     mocks.invoke.mockResolvedValue({
-      job: { id: "job", sequence: 1, state: "running" },
+      job: { id: "job", sequence: 1, state: "running", kind: "illustrated" },
     });
     await expect(
       tauriBridge.createIllustrated!("2026-11-13", {

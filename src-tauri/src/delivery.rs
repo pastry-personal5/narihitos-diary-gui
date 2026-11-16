@@ -194,6 +194,8 @@ mod channel_tests {
                 id: "x".repeat(65536),
                 sequence: 1,
                 state: crate::bridge::JobState::Running,
+                kind: crate::bridge::JobKind::Chat,
+                origin: None,
                 error_code: None,
                 progress: None,
             }],

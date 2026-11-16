@@ -80,12 +80,36 @@ pub enum JobState {
     Failed,
     Cancelled,
 }
+/// Closed kind list; must equal the strings in the server's `JobDto::from` (architecture test).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum JobKind {
+    Chat,
+    ParagraphReview,
+    Generation,
+    Illustrated,
+    IcloudExport,
+    NotionExport,
+    Import,
+    Harness,
+}
+/// Exactly one known key; values are checked in `TryFrom<WireJob>`.
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "snake_case")]
+pub enum JobOrigin {
+    Date(String),
+    ChatId(String),
+    OperationId(String),
+}
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(try_from = "progress::WireJob")]
 pub struct Job {
     pub id: String,
     pub sequence: u64,
     pub state: JobState,
+    pub kind: JobKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<JobOrigin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(deserialize_with = "job_error")]
     pub error_code: Option<String>,

@@ -60,7 +60,7 @@ describe("generation response validation", () => {
       event_id: 1,
       job_id: "j",
       job_sequence: 3,
-      payload: { id: "j", sequence: 3, state: "running" },
+      payload: { id: "j", sequence: 3, state: "running", kind: "generation" },
       raw: "PRIVATE",
     };
     expect(streamEvent(event).kind).toBe("candidate_ready");

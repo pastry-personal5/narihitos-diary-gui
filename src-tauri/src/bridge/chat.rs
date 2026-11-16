@@ -201,7 +201,7 @@ mod tests {
             ),
             http(
                 "202 Accepted",
-                json!({"job":{"id":"j1","sequence":2,"state":"running"}}),
+                json!({"job":{"id":"j1","sequence":2,"state":"running","kind":"chat"}}),
             ),
             http("200 OK", view("running")),
             http("200 OK", json!({})),
