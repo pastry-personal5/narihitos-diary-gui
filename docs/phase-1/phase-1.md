@@ -268,7 +268,7 @@ Notes: Completed 2026-11-16 with characterization tests, test-name parity, synth
 ### P1-M39: Job contract additions
 
 Status: Planned
-Goal: Add job kind, origin and export progress to the job contract and let the client use them; runs before P1-M38.
+Goal: Add job kind and origin to the job contract and let the client use them; runs before P1-M38.
 Plan: [overview/checklist](milestone-39-job-additions-overview.md), [work plan](milestone-39-job-additions-architecture.md).
 
 ### P1-M38: Job lanes and Illustrated photo candidates
@@ -281,8 +281,8 @@ Plan: [overview/checklist](milestone-38-job-lanes-overview.md), [work plan](mile
 
 Status: Planned
 Goal: Show background jobs (illustration, AI generation, AI review, AI Chat, iCloud and Notion export) to the user as information.
-Plan: pending owner interview; overview and work plan not yet written.
-Notes: Owner request 2026-11-16. Takes all job UI out of M39; whether M38's lane rows and queued positions move here is part of the interview.
+Plan: [overview/checklist](milestone-40-job-gui-overview.md), [work plan](milestone-40-job-gui-architecture.md).
+Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and owns its lane UI; takes export progress from M39.
 
 ### P1-M32: Personal release qualification
 
