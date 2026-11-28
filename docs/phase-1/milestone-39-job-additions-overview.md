@@ -2,7 +2,7 @@
 
 Status: Done
 
-After the [P1-M37](milestone-37-job-registry-overview.md) refactoring the server knows each job's kind and origin, but the client still guesses a job's kind from feature-specific progress fields. This milestone adds kind and origin to the job contract and lets the client use them. It runs after M37 and before [P1-M38 job lanes](milestone-38-job-lanes-overview.md), which builds on the same contract.
+After the [P1-M37](milestone-37-job-registry-overview.md) refactoring the server knows each job's kind and origin, but the client still guesses a job's kind from feature-specific progress fields. This milestone adds kind and origin to the job contract and lets the client use them. It runs after M37 and before [P1-M38 job lanes](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md), which builds on the same contract.
 
 ## Entry conditions
 

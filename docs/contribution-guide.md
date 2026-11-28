@@ -53,10 +53,11 @@ The trace command is read-only, bounded to 200 records (`--limit` up to 500) and
 
 For Generate failures, launch the client with `DIARY_LOG=debug` (`make gui` already sets it), reproduce once, then use `diary-server trace --config PATH --select debug:50` for preparation stages or `--select recent:20` for failure warnings. Client `ui.generation_*` stages distinguish a dirty-source choice, Entry settling and submission; server `generation.capture` warnings explain rejected profile/source capture. See the [logging contract](architecture/logging.md#generation-records).
 
-For Illustrated generation failures, no debug opt-in is needed. Run
+For Illustrated failures, no debug opt-in is needed. Run
 `diary-server trace --config PATH --select recent:20`, find the failed
-`illustrated.finished` record, then use `--select job:<job-id>` to follow admission,
-agent validation, planned photo count, each photo start and completion. The
+`illustrated.finished` text job or `job.finished` image job, then use
+`--select job:<job-id>` to follow its records. Text-ready counts describe planned slots;
+image candidates have their own job IDs and terminal engine/render/storage codes. The
 `agent.validation` rule and optional one-based `agent.group_index` identify output
 rejections without exposing generated text. `--select trace:<trace-id>` follows
 the originating creation request. Rebuild and restart the server before

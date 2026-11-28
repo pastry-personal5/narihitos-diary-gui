@@ -59,11 +59,7 @@ impl StartRequest {
             store.get(session, &job.id).ok_or(Error::NotFound)?;
             return Ok(Some(job));
         }
-        if coordinator.closing(session, now).unwrap_or(true)
-            || coordinator
-                .active_agent(session, now)
-                .is_ok_and(|j| j.is_some())
-        {
+        if coordinator.closing(session, now).unwrap_or(true) {
             return Err(Error::Busy);
         }
         if reviews.has_date(session, &self.date) {
@@ -129,14 +125,10 @@ impl Store {
         admission: Admission<'_>,
         context: GenerationContext,
     ) -> Result<StartedGeneration, Error> {
-        let (expected, session, now) = (admission.job_id, admission.session, admission.now);
+        let expected = admission.job_id;
         let (job, generation) = self.admit(coordinator, admission, context)?;
+        // The job is queued in the agent lane; the caller registers its starter.
         let execute = job.id == expected;
-        let job = if execute {
-            coordinator.transition(session, now, &job.id, JobState::Running)?
-        } else {
-            job
-        };
         Ok(StartedGeneration {
             job,
             generation,

@@ -55,7 +55,11 @@ export const GENERATION_MESSAGE: Record<string, string> = {
   session_limit:
     "There is not enough session space. Close unused tabs or discard completed results.",
   profile_not_ready: "Check a generation-capable profile before generating.",
-  busy: "An AI run is active. Wait for it or cancel it.",
+  input_changed: "Entry changed while queued — start again.",
+  review_active: "A Draft review started while this request was queued.",
+  profile_unavailable:
+    "The queued profile is unavailable. Check Settings and start again.",
+  busy: "This request is busy. Retry after it finishes.",
   context:
     "Too long for this model or the remaining candidate budget. Reduce the selection or discard completed results.",
   invalid_output: "The model returned an unusable candidate.",
@@ -265,12 +269,9 @@ export class GenerationController {
   ): string | null {
     if (!this.available) return "Generation is unavailable.";
     if (!this.online) return "Connect to the server first.";
-    if (this.preparation.chatRunning())
-      return "An AI run is active for AI Chat; wait for it or cancel it.";
-    if (this.running)
-      return this.state.uncertain
-        ? "The submission outcome is unknown. Retry the same request."
-        : `An AI run is active for ${this.state.originDate ?? this.active?.date ?? "this date"}; wait for it or cancel it.`;
+    if (this.state.uncertain)
+      return "The submission outcome is unknown. Retry the same request.";
+    if (this.state.submitting) return "Preparing generation.";
     if (!date) return "Select a date first.";
     if (!locale) return "Choose a Writing Language in Settings.";
     if (
@@ -340,8 +341,6 @@ export class GenerationController {
       if (!current()) return;
       if (this.preparation.dirty(selected).length)
         throw new AuthenticError("source_save", false);
-      if (this.preparation.chatRunning())
-        throw new AuthenticError("busy", false);
       const request_id = this.newId();
       this.requestKey = `generation-request:${request_id}`;
       if (!this.budget.reserve(this.requestKey, RESERVATION))

@@ -2,6 +2,38 @@
 
 Status: Active
 
+## Codex upgrade compatibility follow-up (2026-11-25)
+
+Owner request replaces the exact-version allowlist with a minimum supported
+Codex version and best-effort compatibility after upgrades.
+
+- [x] Accept stable Codex CLI versions from 0.167.0 onward, including installed
+      0.172.0; reject older, prerelease and malformed versions without running AI.
+- [x] Cover minimum/newer versions through profile checks and real adapter runs
+      with the fake CLI; retain unknown-event tolerance and strict completion,
+      error and final-output validation.
+- [x] Run installed Codex live generation, chat and cancellation with synthetic
+      inputs; document results, limitations and the updated owner decision.
+- [x] Pass `scripts/gate.sh` and update affected user/architecture documentation.
+
+Evidence: all 20 `agent_codex` tests passed with `RUST_TEST_THREADS=1`,
+including minimum/current/future check and execution, rejected versions, fixture
+replay, unknown events, error mapping, invalid output and cancellation. The first
+parallel run had two timing-sensitive preflight/cancellation failures; the
+sequential rerun passed. Installed `codex-cli 0.172.0` passed all three existing
+`codex_live` tests using profile `xpp8`: cancellation (1.40 s, run directory
+removed), chat (3.56 s), schema-1 generation (5.04 s, one supported claim).
+The sandbox-only live attempt failed; the rerun with network/profile access
+passed using unchanged `gpt-5.6-luna` / `medium` pins and synthetic inputs.
+The first full gate exposed diagnostics fixtures that treated Codex 9.0.0 as
+unsupported; those fixtures now use below-minimum 0.166.0 so they continue
+to verify blocked/status records under the new policy.
+Final `RUST_TEST_THREADS=1 scripts/gate.sh` passed all seven lanes in
+`run.tWJUvS`, including all 13 diagnostics tests with the corrected fixtures.
+User guidance, architecture and owner decision/changelog are updated.
+No private diary input, packaged GUI proof, future-version qualification or
+M32 release closure is claimed.
+
 ## Repository review follow-up (2026-11-16)
 
 Owner-requested whole-repository review. Demonstrated defects only; no behavior,

@@ -270,20 +270,22 @@ Notes: Completed 2026-11-16 with characterization tests, test-name parity, synth
 Status: Done
 Goal: Add job kind and origin to the job contract and let the client use them; runs before P1-M38.
 Plan: [overview/checklist](milestone-39-job-additions-overview.md), [work plan](milestone-39-job-additions-architecture.md).
-Notes: Completed 2026-11-16 with DTO, bridge and client bounds tests, a kind drift test, the five synthetic smokes, `scaffold-smoke` lint/tests and the full gate. M38 waits on its owner decisions (R01).
+Notes: Completed 2026-11-16 with DTO, bridge and client bounds tests, a kind drift test, the five synthetic smokes, `scaffold-smoke` lint/tests and the full gate. M38 owner decisions are recorded (R01).
 
 ### P1-M38: Job lanes and Illustrated photo candidates
 
-Status: Planned
-Goal: Queue jobs in separate agent/image/export lanes instead of refusing them, and render several Illustrated photo candidates per slot for the user to pick, re-roll and publish later.
-Plan: [overview/checklist](milestone-38-job-lanes-overview.md), [work plan](milestone-38-job-lanes-architecture.md).
+Status: Done
+Goal: Queue jobs in separate agent/image lanes instead of refusing them, and render several Illustrated photo candidates per slot for the user to pick, re-roll and publish later.
+Plan: [overview/checklist](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md), [work plan](../archive/milestones/p1-m38/milestone-38-job-lanes-architecture.md).
+
+Notes: Completed 2026-11-16 with the full gate, scaffold-smoke lint/tests, five synthetic smokes and [candidate/queue evidence](../archive/milestones/p1-m38/milestone-38-job-lanes-evidence.md). M32 remains Active.
 
 ### P1-M40: Job GUI
 
 Status: Planned
 Goal: Show background jobs (illustration, AI generation, AI review, AI Chat, iCloud and Notion export) to the user as information.
 Plan: [overview/checklist](milestone-40-job-gui-overview.md), [work plan](milestone-40-job-gui-architecture.md).
-Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and owns its lane UI; takes export progress from M39.
+Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and before P1-M32 closes, and owns its lane UI; takes export progress from M39. Plan reviewed against code and all open items decided (owner, 2026-11-29).
 
 ### P1-M32: Personal release qualification
 

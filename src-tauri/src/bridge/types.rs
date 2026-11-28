@@ -88,10 +88,17 @@ pub enum JobKind {
     ParagraphReview,
     Generation,
     Illustrated,
+    IllustratedRender,
     IcloudExport,
     NotionExport,
     Import,
     Harness,
+}
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Lane {
+    Agent,
+    Image,
 }
 /// Exactly one known key; values are checked in `TryFrom<WireJob>`.
 #[derive(Serialize, Deserialize, Clone)]
@@ -109,6 +116,8 @@ pub struct Job {
     pub state: JobState,
     pub kind: JobKind,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub lane: Option<Lane>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<JobOrigin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(deserialize_with = "job_error")]
@@ -121,6 +130,16 @@ pub(super) fn job_error<'de, D: serde::Deserializer<'de>>(
 ) -> Result<Option<String>, D::Error> {
     let code = Option::<String>::deserialize(d)?;
     if let Some(c) = &code
+        && ![
+            "input_changed",
+            "review_active",
+            "engine_busy",
+            "engine_unavailable",
+            "profile_unavailable",
+            "render_failed",
+            "storage_failed",
+        ]
+        .contains(&c.as_str())
         && diary_application::agent::AgentErrorCode::parse(c).is_none()
         && serde_json::from_value::<imports::ImportFailure>(serde_json::json!(c)).is_err()
     {

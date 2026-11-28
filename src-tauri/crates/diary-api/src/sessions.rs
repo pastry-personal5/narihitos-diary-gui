@@ -3,7 +3,7 @@ use super::*;
 
 pub(crate) async fn status(State(s): State<Arc<ServerState>>) -> Json<Value> {
     Json(
-        json!({"instance_id":s.instance_id,"workspace_key":s.workspace_key,"server_version":env!("CARGO_PKG_VERSION"),"api_version":1,"api_minor":0,"config_schema_version":1,"storage_ready":s.storage_ready,"capabilities":["status","sessions","jobs","events","chat","generation"],"limits":{"http_bytes":10485760,"event_bytes":65536,"replay_events":2048,"replay_bytes":4194304,"transient_bytes":67108864,"business_jobs":32,"reserved_save_slots":8,"sse_connections":4,"candidate_jobs":5,"candidate_bytes":8388608}}),
+        json!({"instance_id":s.instance_id,"workspace_key":s.workspace_key,"server_version":env!("CARGO_PKG_VERSION"),"api_version":1,"api_minor":0,"config_schema_version":1,"storage_ready":s.storage_ready,"capabilities":["status","sessions","jobs","events","chat","generation"],"limits":{"http_bytes":10485760,"event_bytes":65536,"replay_events":2048,"replay_bytes":4194304,"transient_bytes":67108864,"business_jobs":32,"reserved_save_slots":8,"agent_lane_depth":diary_application::Lane::Agent.depth(),"image_lane_depth":diary_application::Lane::Image.depth(),"illustrated_slot_candidates":24,"sse_connections":4,"candidate_jobs":5,"candidate_bytes":8388608}}),
     )
 }
 #[derive(Deserialize)]
@@ -98,7 +98,16 @@ pub(crate) async fn close_session(
             Ok(job) => job,
             Err(e) => return app_error(e),
         };
-        if let Some(job) = &active {
+        for job in &active {
+            if job.state == JobState::Queued {
+                s.starters.lock().unwrap().remove(&job.id);
+                let _ = c.cancel(&id, s.now(), &job.id);
+                s.illustrated_jobs.lock().unwrap().remove(&job.id);
+                s.render_jobs.lock().unwrap().remove(&job.id);
+            }
+            if let Some(render) = s.render_jobs.lock().unwrap().get(&job.id) {
+                diary_application::agent::Run::from(render.cancel.clone()).request_cancel();
+            }
             if let Some(p) = s.illustrated_jobs.lock().unwrap().get(&job.id) {
                 p.run.request_cancel();
             }
@@ -112,7 +121,7 @@ pub(crate) async fn close_session(
         }
         active
     };
-    if let Some(job) = active {
+    for job in active {
         let acknowledgement = tokio::time::timeout(Duration::from_secs(30), async {
             loop {
                 let state =

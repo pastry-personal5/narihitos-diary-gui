@@ -1,4 +1,5 @@
 //! Journaled pair publication under the workspace's existing process lock.
+mod candidates;
 use crate::authentic_fs as fs;
 use diary_application::{
     agent::CancelToken,
@@ -42,6 +43,7 @@ impl Store {
             gate: Mutex::new(true),
         };
         s.recover()?;
+        s.recover_candidates()?;
         Ok(s)
     }
     fn pending(&self) -> PathBuf {
@@ -333,7 +335,7 @@ mod tests {
     use super::*;
     use diary_domain::illustrated::Photo;
     use std::os::unix::fs::PermissionsExt;
-    fn entry(id: &str) -> Entry {
+    pub(super) fn entry(id: &str) -> Entry {
         Entry {
             id: id.into(),
             date: DiaryDate::parse("2026-11-13").unwrap(),
@@ -353,8 +355,8 @@ mod tests {
             body: "A walk.\n\n![Walk](2026-11-13/01.png)\n".into(),
         }
     }
-    const OLD: &str = "07249746-e280-4d51-a86a-cbcb198ee103";
-    const NEW: &str = "07249746-e280-4d51-a86a-cbcb198ee104";
+    pub(super) const OLD: &str = "07249746-e280-4d51-a86a-cbcb198ee103";
+    pub(super) const NEW: &str = "07249746-e280-4d51-a86a-cbcb198ee104";
     #[test]
     fn missing_photo_directory_reads_do_not_repair_disk() {
         let t = tempfile::tempdir().unwrap();

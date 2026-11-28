@@ -101,11 +101,11 @@ fake renderer, dispose staging and preserve an unrelated sentinel. The live
 harness retains failure causes and requests cooperative cancellation on
 interruption; its report also checks that provenance did not change mid-run.
 
-`python3 scripts/smoke/illustrated.py` builds an isolated ordinary server plus synthetic Codex/image commands and verifies create/read/photo, request replay, failure/cancel preservation, silent replacement, version checks and confirmed deletion without touching ordinary data. `DIARY_ILLUSTRATED_LIVE=1 python3 scripts/smoke/illustrated.py --live` is the owner-authorized isolated xpp8 + Krea 2 proof: it reads the selected local config settings, uses the actual repository `.sh` wrapper in the generated test config and retains the workspace/evidence under `tmp/`. It never edits the private ordinary config. The live lane uses an existing account and local installed weights; it is not part of the default gate.
+`python3 scripts/smoke/illustrated.py` builds an isolated ordinary server plus synthetic Codex/image commands and verifies text admission, K=2/two-slot candidates, request replay, per-slot re-roll, picks, publication/discard, render failure/cancellation preservation, lease end, server restart, version checks and confirmed deletion without touching ordinary data. `DIARY_ILLUSTRATED_LIVE=1 python3 scripts/smoke/illustrated.py --live` is the owner-authorized isolated xpp8 + Krea 2 proof: it reads the selected local config settings, uses the actual repository `.sh` wrapper in the generated test config and retains the workspace/evidence under `tmp/`. It never edits the private ordinary config. The live lane exercises K=2, two slots, one re-roll and Publish using an existing account and local installed weights. Running it is optional evidence and is not an exit gate.
 
 ## Illustrated GUI
 
-`python3 scripts/smoke/illustrated.py` runs the isolated ordinary-server/fake-agent/fake-engine API sequence, including agent/render cancellation, render failure, silent replacement, stale photo reads and confirmed deletion. It never reads private configuration unless explicitly invoked with the separately authorized live mode.
+`python3 scripts/smoke/illustrated.py` runs the isolated ordinary-server/fake-agent/fake-engine API sequence, including candidate pick/re-roll/publish/discard, agent cancellation, render failure, restart retention, stale photo reads and confirmed deletion. It never reads private configuration unless explicitly invoked with the separately authorized live mode.
 
 For packaged WKWebView evidence, first build the fixture app with `npm run tauri build -- --debug --bundles app --features scaffold-smoke`, then run:
 

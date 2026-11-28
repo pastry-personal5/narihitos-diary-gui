@@ -24,7 +24,7 @@ export function AIActivitiesDialog({
   return (
     <>
       <ModalDialog
-        label="AI Activities"
+        label="Activities"
         description={description}
         onDismiss={onClose}
         className="ai-activities-dialog"
@@ -32,12 +32,12 @@ export function AIActivitiesDialog({
         <header className="ai-activities-header">
           <div>
             <p className="ai-activities-eyebrow">AI Agents &amp; results</p>
-            <h2>AI Activities</h2>
+            <h2>Activities</h2>
           </div>
           <button
             data-initial-focus
-            aria-label="Close AI Activities"
-            title="Close AI Activities"
+            aria-label="Close Activities"
+            title="Close Activities"
             onClick={onClose}
           >
             <span aria-hidden="true">×</span>

@@ -255,9 +255,9 @@ it("opens success on the originating day, keeps background focus and preserves p
   const key = s.model.resources.activeKey;
   observe("background", "succeeded");
   await vi.waitFor(() =>
-    expect(s.messages.items.some((m) => m.text.includes("Open it from"))).toBe(
-      true,
-    ),
+    expect(
+      s.messages.items.some((m) => m.text.includes("Illustrated text ready")),
+    ).toBe(true),
   );
   expect(s.model.resources.activeKey).toBe(key);
   const old = s.model.resources.resources.get(`illustrated:${date}`)
@@ -493,7 +493,7 @@ it("keeps an Illustrated tab adjacent to its day's Authentic and rejects obsolet
   );
 });
 
-it("reconciles a cancellation that arrives after publication to the authoritative successful version", async () => {
+it("a late text-job cancellation keeps publication separate from candidate preparation", async () => {
   const s = await setup();
   await s.controller.open(date);
   const running = {
@@ -528,7 +528,9 @@ it("reconciles a cancellation that arrives after publication to the authoritativ
   s.store.observe(succeeded);
   s.controller.observeActivity();
   await vi.waitFor(() =>
-    expect(s.model.resources.active?.illustrated?.version).toBe(next.version),
+    expect(
+      s.messages.items.some((m) => m.text.includes("Illustrated text ready")),
+    ).toBe(true),
   );
   expect(
     s.messages.items.some((m) =>

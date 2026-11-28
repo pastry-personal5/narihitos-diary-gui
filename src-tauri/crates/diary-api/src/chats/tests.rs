@@ -93,7 +93,7 @@ impl PromptResolver for Runner {
 }
 impl AgentRunner for Runner {
     fn check(&self, _: &ProfileHandle) -> ProfileCheck {
-        unreachable!("not used")
+        ProfileStatus::Ready.into()
     }
     fn run_prepared(
         &self,

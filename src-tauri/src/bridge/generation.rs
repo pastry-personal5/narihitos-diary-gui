@@ -89,7 +89,16 @@ fn id(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
 }
 fn code(c: Option<&str>) -> bool {
-    c.is_none_or(|c| AgentErrorCode::parse(c).is_some())
+    c.is_none_or(|c| {
+        AgentErrorCode::parse(c).is_some()
+            || [
+                "input_changed",
+                "review_active",
+                "profile_unavailable",
+                "engine_busy",
+            ]
+            .contains(&c)
+    })
 }
 fn sound(v: &GenerationView) -> bool {
     let p = &v.progress;

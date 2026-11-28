@@ -74,6 +74,9 @@ export function GenerationControls({
             {s.submitting ? "Submitting…" : "Generate"}
           </button>
         )}
+        {controller.active?.job.state === "queued" && (
+          <span role="status">Queued</span>
+        )}
         {controller.running && (
           <button onClick={() => void controller.cancel()}>
             Cancel generation

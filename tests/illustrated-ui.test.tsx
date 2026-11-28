@@ -98,7 +98,7 @@ it("shows Illustrated photo progress and stopping in the existing activity detai
     </>,
   );
   expect(screen.getByText("Creating photo 2 of 3")).toBeTruthy();
-  expect(screen.getByLabelText("AI Activities status").textContent).toContain(
+  expect(screen.getByLabelText("Activities status").textContent).toContain(
     "photo 2 of 3",
   );
   expect(screen.queryByText(/Profile:/)).toBeNull();
@@ -119,7 +119,7 @@ it("shows Illustrated photo progress and stopping in the existing activity detai
     (screen.getByRole("button", { name: "Cancel AI run" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
-  expect(screen.getByLabelText("AI Activities status").textContent).toContain(
+  expect(screen.getByLabelText("Activities status").textContent).toContain(
     "Stopping",
   );
   store.dispose();

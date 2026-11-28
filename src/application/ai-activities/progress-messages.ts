@@ -77,7 +77,7 @@ export class AgentProgressMessages {
           return (
             !!p &&
             p.kind !== "illustrated" &&
-            ["queued", "running"].includes(job.state) &&
+            job.state === "running" &&
             p.phase !== "finished" &&
             agentProgressEnabled(this.preferences, p.profile_id)
           );
@@ -91,6 +91,7 @@ export class AgentProgressMessages {
     return state?.phase === "reviewing" &&
       progress &&
       progress.stage !== "finished" &&
+      progress.stage !== "queued" &&
       agentProgressEnabled(this.preferences, progress.profile)
       ? progress
       : null;
@@ -107,6 +108,7 @@ export class AgentProgressMessages {
       ? this.activity.state.jobs.get(generator.state.activeJob)?.job
       : undefined;
     const generationPending =
+      generationKnown?.state !== "queued" &&
       !!generator.state.activeJob &&
       (!generation || ["queued", "running"].includes(generation.job.state)) &&
       (!generationKnown ||
@@ -117,6 +119,7 @@ export class AgentProgressMessages {
       : undefined;
     // The transcript read can lag behind the authoritative job acknowledgement.
     // A fresh submission may still refer to the previous turn, so keep it visible.
+    const chatQueued = chatKnown?.state === "queued";
     const chatFinished =
       turn?.state === "running" &&
       chatKnown &&
@@ -137,9 +140,10 @@ export class AgentProgressMessages {
         kind: "chat",
         label: "AI Chat",
         submitting:
-          chat.state.submitting ||
-          (!chatFinished &&
-            (!!chat.state.pending || turn?.state === "running")),
+          !chatQueued &&
+          (chat.state.submitting ||
+            (!chatFinished &&
+              (!!chat.state.pending || turn?.state === "running"))),
         stage: chat.state.submitting
           ? "request: submitting message"
           : (PHASE[chat.state.chat?.turn?.stage ?? ""] ??

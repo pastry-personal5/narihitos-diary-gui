@@ -95,7 +95,7 @@ fn cancel_keeps_ready_and_counts_slots_late_result_dropped() {
     );
 }
 #[test]
-fn busy_between_candidates_and_cancel_between_candidates() {
+fn queue_between_candidates_and_cancel_between_candidates() {
     let mut c = coordinator();
     let mut s = Store::default();
     let g = admit(&mut s, &mut c, "j", frozen(3));
@@ -109,8 +109,10 @@ fn busy_between_candidates_and_cancel_between_candidates() {
                     "s",
                     0,
                     crate::Admission::new("other", DIGEST, "other", 0, crate::JobKind::Chat)
-                ),
-                Err(crate::Error::Busy)
+                )
+                .unwrap()
+                .state,
+                JobState::Queued
             );
             assert!(snap.text.is_empty());
             g.cancel();

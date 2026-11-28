@@ -1,4 +1,5 @@
 import {
+  illustratedCandidatesDto,
   illustratedAcceptedDto,
   illustratedDatesDto,
   illustratedEntryDto,
@@ -96,6 +97,18 @@ export async function logClientEvent(event: ClientEvent): Promise<void> {
   await invoke("log_client_event", { event: payload }).catch(() => {});
 }
 export const tauriBridge: Bridge = {
+  getIllustratedCandidates: (date) =>
+    authentic("get_illustrated_candidates", { date }, illustratedCandidatesDto),
+  updateIllustratedCandidates: (date, input) =>
+    authentic("update_illustrated_candidates", { date, input }, (v) => {
+      if (v !== null) throw new Error("Invalid acknowledgement");
+    }),
+  readIllustratedCandidatePhoto: (date, setId, slot, candidate) =>
+    authentic(
+      "read_illustrated_candidate_photo",
+      { date, setId, slot, candidate },
+      illustratedPhotoDto,
+    ),
   listIllustrated: () =>
     authentic("list_illustrated", undefined, illustratedDatesDto),
   readIllustrated: (date) =>
@@ -189,10 +202,10 @@ export const tauriBridge: Bridge = {
   checkProfile: (alias) => authentic("check_agent", { alias }, profileDto),
   openChat: (profile, locale, purpose = "chat") =>
     authentic("open_chat", { profile, locale, purpose }, chatOpenedDto),
-  sendChat: (chatId, requestId, message, document) =>
+  sendChat: (chatId, requestId, message, document, baselineDate) =>
     authentic(
       "send_chat",
-      { chatId, requestId, message, document },
+      { chatId, requestId, message, document, baselineDate },
       turnAcceptedDto,
     ),
   getChat: (chatId) => authentic("get_chat", { chatId }, chatDto),

@@ -112,12 +112,21 @@ export class ParagraphReviewController {
         await this.reviewer.review(
           {
             text: snapshot.text,
+            baselineDate: this.context.date,
             context: snippets,
             profile,
             locale,
             onProgress: (progress) => {
               if (this.operation !== operation || operation.signal.aborted)
                 return;
+              if (editor.getText() !== snapshot.body) {
+                operation.abort();
+                this.notify(
+                  "Entry changed while queued — start again.",
+                  "warning",
+                );
+                return;
+              }
               this.publish("reviewing", {
                 ...progress,
                 profile: profile.alias,
@@ -157,10 +166,12 @@ export class ParagraphReviewController {
         "Paragraph suggestion ready. Accept or Reject below the original paragraph.",
         "info",
       );
-    } catch {
+    } catch (error) {
       if (this.operation === operation && !operation.signal.aborted)
         this.notify(
-          "Paragraph review could not finish. Your Draft is unchanged; try again.",
+          error instanceof Error && error.message === "input_changed"
+            ? "Entry changed while queued — start again."
+            : "Paragraph review could not finish. Your Draft is unchanged; try again.",
           "error",
         );
     } finally {

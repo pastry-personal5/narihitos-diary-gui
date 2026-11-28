@@ -17,8 +17,8 @@ flowchart TB
   B --> I[Icon Bar]
   B --> E[Explorer]
   B --> X[AI column]
-  T --> AB[AI Activities button]
-  AB -. opens .-> AA[AI Activities dialog]
+  T --> AB[Activities button]
+  AB -. opens .-> AA[Activities dialog]
   AA --> AH[Explanation overlays]
   W --> AS[Status line: AI activity, results and readiness]
   X --> A[AI Chat]
@@ -64,10 +64,10 @@ Settings replaces Main Content within the same local window. Its sidebar contain
 
 Trash Recovery is a modal dialog over the current window, separate from Settings and Global Messages. It contains Current situation, unfinished-move checks, saved operations and recovery guidance. Inspect opens the file result/confirmation dialog. Recovery controls belong in these dialogs; Global Messages contains notices. See the [Trash Recovery contract](ux-gui.md#trash-recovery).
 
-AI Agents names the configured providers and their Settings category. AI Chat is the conversation surface and AI Activities is the activity/results dialog. Closing that dialog keeps work running. Paragraph Review is a toolbar action with an inline editor suggestion; its conversation is isolated from AI Chat.
+AI Agents names the configured providers and their Settings category. AI Chat is the conversation surface and Activities is the activity/results dialog. Closing that dialog keeps work running. Paragraph Review is a toolbar action with an inline editor suggestion; its conversation is isolated from AI Chat.
 
 Date selects the working civil date; Snippet groups views of originals by source and local date. Draft lists Authentic access and transient candidates for that date, including results completed in the background (flagged by the Results badge) after navigating away; Entry lists saved Authentic dates, including explicitly created empty files. Authentic access from Draft and Entry opens the same Authentic resource/buffer in the Tabbed Editor; choosing a candidate in Draft activates that candidate's read-only Editor tab, which Generate has already opened. Opening a snippet does not change generation inclusion. AI Chat snapshots the active source or Authentic buffer on each send; a Candidate or Illustrated tab uses its open Authentic buffer instead (or No document if that buffer is closed). The [AI Chat contract](ux-gui.md#ai-chat) defines unsaved-edit disclosure. The containment model introduces no preview pane, financial workflow, separate saved draft, or history view.
 
 The Command palette is a separate non-modal overlay below the Main Toolbar Strip, containing a search combobox and a scrollable recommended-command list. See the [keyboard contract](architecture/keyboard-shortcuts.md#command-palette-overlay) for ranking, dismissal and focus behavior.
 
-Illustrated is a dedicated Explorer tab listing published Illustrated dates independently of Entry. It opens a separate rendered, read-only Editor tab beside Authentic; that resource has confirmed version-bound deletion but no save or review. A separate selected-date Upload Illustrated Diary to Notion action is available from toolbar and palette; it does not require that viewer to be open. Creation shares the Generation profile and Writing Language; image engine readiness is in Settings > AI Agents. AI Activities owns creation progress/cancellation. Off-day completion and saved-source changes use Global Messages. AI Chat uses Authentic context while an Illustrated tab is active.
+Illustrated is a dedicated Explorer tab listing published Illustrated dates independently of Entry. It opens a separate rendered, read-only Editor tab beside Authentic; that resource has confirmed version-bound deletion but no save or review. A separate selected-date Upload Illustrated Diary to Notion action is available from toolbar and palette; it does not require that viewer to be open. Creation shares the Generation profile and Writing Language; image engine readiness is in Settings > AI Agents. Activities owns creation progress/cancellation. Off-day completion and saved-source changes use Global Messages. AI Chat uses Authentic context while an Illustrated tab is active.

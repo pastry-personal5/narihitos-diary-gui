@@ -53,6 +53,8 @@ pub struct WireJob {
     state: JobState,
     kind: JobKind,
     #[serde(default)]
+    lane: Option<super::types::Lane>,
+    #[serde(default)]
     origin: Option<JobOrigin>,
     #[serde(default, deserialize_with = "super::types::job_error")]
     error_code: Option<String>,
@@ -64,6 +66,17 @@ impl TryFrom<WireJob> for Job {
     fn try_from(w: WireJob) -> Result<Self, Self::Error> {
         if !valid_id(&w.id) || w.sequence == 0 {
             return Err("invalid job identity");
+        }
+        let expected_lane = match w.kind {
+            JobKind::Chat
+            | JobKind::ParagraphReview
+            | JobKind::Generation
+            | JobKind::Illustrated => Some(super::Lane::Agent),
+            JobKind::IllustratedRender => Some(super::Lane::Image),
+            _ => None,
+        };
+        if w.lane.is_some() && w.lane != expected_lane {
+            return Err("invalid job lane");
         }
         let valid = match &w.progress {
             Some(AiProgress::Illustrated(p)) => {
@@ -88,6 +101,9 @@ impl TryFrom<WireJob> for Job {
                             "profile_unavailable",
                             "engine_unavailable",
                             "source_busy",
+                            "input_changed",
+                            "review_active",
+                            "engine_busy",
                         ]
                         .contains(&e)
                     })
@@ -170,6 +186,7 @@ impl TryFrom<WireJob> for Job {
             sequence: w.sequence,
             state: w.state,
             kind: w.kind,
+            lane: w.lane,
             origin: w.origin,
             error_code: w.error_code,
             progress: w.progress,
@@ -192,7 +209,16 @@ fn common(
         && super::profiles::valid_alias(profile)
         && Locale::parse(locale).is_ok()
         && phase.is_none_or(|p| super::chat::STAGES.contains(&p))
-        && code.is_none_or(|c| AgentErrorCode::parse(c).is_some())
+        && code.is_none_or(|c| {
+            AgentErrorCode::parse(c).is_some()
+                || [
+                    "input_changed",
+                    "review_active",
+                    "engine_busy",
+                    "profile_unavailable",
+                ]
+                .contains(&c)
+        })
 }
 
 #[cfg(test)]

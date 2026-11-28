@@ -10,7 +10,7 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-const STATES: [&str; 4] = ["running", "done", "failed", "cancelled"];
+const STATES: [&str; 5] = ["queued", "running", "done", "failed", "cancelled"];
 pub(super) const STAGES: [&str; 8] = [
     "preparing_context",
     "starting_agent",
@@ -77,9 +77,10 @@ fn sound(v: &ChatView) -> bool {
     let turn = v.turn.as_ref().is_none_or(|t| {
         id_ok(&t.job_id)
             && STATES.contains(&t.state.as_str())
-            && t.error_code
-                .as_deref()
-                .is_none_or(|c| AgentErrorCode::parse(c).is_some())
+            && t.error_code.as_deref().is_none_or(|c| {
+                AgentErrorCode::parse(c).is_some()
+                    || ["input_changed", "review_active", "profile_unavailable"].contains(&c)
+            })
             && t.stage.as_deref().is_none_or(|s| STAGES.contains(&s))
             && t.provisional
                 .as_ref()
@@ -130,6 +131,7 @@ impl Bridge {
         }
         Ok(opened)
     }
+    #[cfg(test)]
     pub async fn send_chat(
         &self,
         chat_id: String,
@@ -137,6 +139,23 @@ impl Bridge {
         message: String,
         document: Option<ChatDocument>,
     ) -> Result<TurnAccepted, AuthenticError> {
+        self.send_chat_with_baseline(chat_id, request_id, message, document, None)
+            .await
+    }
+    pub async fn send_chat_with_baseline(
+        &self,
+        chat_id: String,
+        request_id: String,
+        message: String,
+        document: Option<ChatDocument>,
+        baseline_date: Option<String>,
+    ) -> Result<TurnAccepted, AuthenticError> {
+        if baseline_date
+            .as_deref()
+            .is_some_and(|d| !super::validate::date_shape(d))
+        {
+            return Err(invalid());
+        }
         let doc_ok = document.as_ref().is_none_or(|d| {
             matches!(d.kind.as_str(), "authentic" | "source")
                 && super::validate::date_shape(&d.date)
@@ -153,7 +172,7 @@ impl Bridge {
         self.authentic(
             Method::POST,
             &format!("/chats/{chat_id}/turns"),
-            Some(json!({"request_id":request_id,"message":message,"document":document})),
+            Some(json!({"request_id":request_id,"message":message,"document":document,"baseline_date":baseline_date})),
         )
         .await
     }

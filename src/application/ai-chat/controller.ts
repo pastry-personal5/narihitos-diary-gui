@@ -14,7 +14,12 @@ import type { StreamEvent } from "../events";
 export const CHAT_MESSAGE: Record<string, string> = {
   session_limit:
     "There is not enough session space. Close unused tabs or discard results, then retry reading the chat.",
-  busy: "Another AI request is running. Wait for it or cancel it.",
+  busy: "This chat already has a queued or running reply.",
+  input_changed: "Entry changed while queued — start again.",
+  review_active: "Finish the active Draft review before trying again.",
+  engine_busy: "The image engine is busy. Re-roll this slot when it is ready.",
+  profile_unavailable:
+    "The queued profile is unavailable. Check Settings and start again.",
   profile_not_ready: "That profile is not ready. Check it in Settings.",
   context:
     "Too long for this model. Shorten the document, start a new chat or choose another profile.",
@@ -31,6 +36,7 @@ export const CHAT_MESSAGE: Record<string, string> = {
   invalid_input: "That message cannot be sent.",
 };
 export const STAGE_TEXT: Record<string, string> = {
+  queued: "Queued",
   preparing_context: "Preparing context",
   starting_agent: "Starting agent",
   waiting_for_output: "Waiting for output",
@@ -149,7 +155,7 @@ export class AIChatController {
     return (
       this.state.submitting ||
       this.state.pending !== null ||
-      this.state.chat?.turn?.state === "running"
+      ["queued", "running"].includes(this.state.chat?.turn?.state ?? "")
     );
   }
 
@@ -333,9 +339,10 @@ export class AIChatController {
       return;
     }
     // Between admission and the first read the turn is not visible yet; read it before cancelling.
-    if (this.state.chat?.turn?.state !== "running") await this.refresh();
+    if (!["queued", "running"].includes(this.state.chat?.turn?.state ?? ""))
+      await this.refresh();
     const job = this.state.chat?.turn;
-    if (!job || job.state !== "running") return;
+    if (!job || !["queued", "running"].includes(job.state)) return;
     this.set({ cancellationRequested: true });
     try {
       await this.bridge.cancelJob(job.job_id);
@@ -410,9 +417,12 @@ export class AIChatController {
       this.set({ error: "session_limit" });
       return;
     }
-    const wasRunning = before.turn?.state === "running" || !!this.state.pending;
+    const wasRunning =
+      ["queued", "running"].includes(before.turn?.state ?? "") ||
+      !!this.state.pending;
     const turn = next.turn;
-    const settled = turn !== null && turn.state !== "running";
+    const settled =
+      turn !== null && !["queued", "running"].includes(turn.state);
     const users = next.transcript.filter((m) => m.role === "user").length;
     const chips = [...this.state.chips];
     while (chips.length < users) chips.push(this.state.pending?.chip ?? "");
@@ -435,7 +445,14 @@ export class AIChatController {
       profile: next.profile,
       chips,
       pending: settled ? null : this.state.pending,
-      startedAt: settled ? null : this.state.startedAt,
+      startedAt:
+        settled || turn?.state === "queued"
+          ? null
+          : turn?.state === "running" &&
+              (before.turn?.state === "queued" ||
+                before.turn?.job_id !== turn.job_id)
+            ? this.now()
+            : this.state.startedAt,
       cancellationRequested: settled ? false : this.state.cancellationRequested,
       unsent: failed
         ? (this.state.pending?.text ?? this.state.unsent)

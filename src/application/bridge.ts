@@ -162,7 +162,8 @@ export interface ChatDocumentSnapshot {
   unsaved: boolean;
   body: string;
 }
-export type ChatTurnState = "running" | "done" | "failed" | "cancelled";
+export type ChatTurnState =
+  "queued" | "running" | "done" | "failed" | "cancelled";
 export interface ChatTurn {
   job_id: string;
   state: ChatTurnState;
@@ -262,6 +263,7 @@ export interface Bridge
     requestId: string,
     message: string,
     document: ChatDocumentSnapshot | null,
+    baselineDate?: string,
   ): Promise<{ job_id: string }>;
   getChat?(chatId: string): Promise<ChatSnapshot>;
   closeChat?(chatId: string): Promise<void>;

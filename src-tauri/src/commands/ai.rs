@@ -51,10 +51,11 @@ pub async fn send_chat(
     request_id: String,
     message: String,
     document: Option<bridge::ChatDocument>,
+    baseline_date: Option<String>,
 ) -> Result<bridge::TurnAccepted, bridge::AuthenticError> {
     main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
     state
-        .send_chat(chat_id, request_id, message, document)
+        .send_chat_with_baseline(chat_id, request_id, message, document, baseline_date)
         .await
 }
 #[tauri::command]

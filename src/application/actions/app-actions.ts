@@ -110,7 +110,6 @@ function deriveAppActions(context: AppActionContext) {
       model.resources.selectedDate,
       illustratedProfile,
       user?.writing_locale ?? null,
-      generator.running || chat.running,
     ) ?? (illustrated ? null : "Illustrated creation is unavailable.");
   const handlers: Handlers = {
     "illustrated.upload.notion": {
@@ -191,7 +190,7 @@ function deriveAppActions(context: AppActionContext) {
           return generator.start(date, locale, user?.generation_count ?? 3);
       },
     },
-    "ai.activity.open": { reason: later("AI Activities"), run: () => {} },
+    "ai.activity.open": { reason: later("Activities"), run: () => {} },
     "ai.run.cancel": {
       reason:
         generator.running || chat.running || illustrated?.canCancel

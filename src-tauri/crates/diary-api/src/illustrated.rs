@@ -49,7 +49,18 @@ pub async fn list(State(s): State<Arc<ServerState>>, headers: HeaderMap) -> Resp
         Ok(v) => v,
         Err(r) => return r,
     };
-    match blocking(move || store.list()).await {
+    let candidates = s.candidates.clone();
+    match blocking(move || {
+        let mut dates = store.list()?;
+        if let Some(candidates) = candidates {
+            dates.extend(candidates.dates()?);
+        }
+        dates.sort();
+        dates.dedup();
+        Ok(dates)
+    })
+    .await
+    {
         Ok(d) => Json(json!({"dates":d.iter().map(ToString::to_string).collect::<Vec<_>>()}))
             .into_response(),
         Err(r) => r,
@@ -226,7 +237,7 @@ pub fn progress(s: &ServerState, session: &str, id: &str) -> Option<Value> {
     // Clients reject a `text` phase with a count; the planned total is announced by the first photo.
     let count = if phase == "text" { 0 } else { j.total };
     Some(
-        json!({"kind":"illustrated","job_id":id,"instance_id":s.instance_id,"session_id":session,"origin_date":j.date.to_string(),"phase":phase,"photo_index":j.photo,"photo_count":count,"error_code":j.error.map(|e|match e{Error::Cancelled=>"cancelled",Error::Agent=>"agent_failed",Error::Render=>"render_failed",Error::NotFound=>"no_authentic",Error::ProfileUnavailable=>"profile_unavailable",Error::EngineUnavailable=>"engine_unavailable",Error::SourceBusy=>"source_busy",Error::Invalid=>"invalid_illustrated",_=>"unavailable"})}),
+        json!({"kind":"illustrated","job_id":id,"instance_id":s.instance_id,"session_id":session,"origin_date":j.date.to_string(),"phase":phase,"photo_index":j.photo,"photo_count":count,"error_code":j.error.map(|e|match e{Error::Cancelled=>"cancelled",Error::Agent=>"agent_failed",Error::Render=>"render_failed",Error::NotFound=>"no_authentic",Error::ProfileUnavailable=>"profile_unavailable",Error::EngineUnavailable=>"engine_unavailable",Error::SourceBusy=>"source_busy",Error::Stale=>"input_changed",Error::Busy=>"review_active",Error::Invalid=>"invalid_illustrated",_=>"unavailable"})}),
     )
 }
 pub async fn create(
@@ -264,6 +275,32 @@ pub async fn create(
         return error(Error::Unavailable);
     };
     let digest = fingerprint(&b, d);
+    {
+        let mut c = s.coordinator.lock().unwrap();
+        match c.lookup_request(&session, s.now(), &b.request_id, &digest) {
+            Ok(Some(j)) => {
+                return (StatusCode::ACCEPTED, Json(json!({"job":JobDto::from(j)})))
+                    .into_response();
+            }
+            Err(e) => return app_error(e),
+            _ => (),
+        }
+    }
+    if let Some(candidates) = &s.candidates {
+        match candidates.get(d) {
+            Ok(Some(_)) => return error(Error::Busy),
+            Err(e) => return error(e),
+            _ => (),
+        }
+    }
+    let captured_source = match authentic.capture_saved(&d) {
+        Ok(source @ diary_application::authentic::Loaded::File { .. }) => source,
+        _ => return error(Error::NotFound),
+    };
+    let captured_revision = match &captured_source {
+        diary_application::authentic::Loaded::File { revision, .. } => revision.clone(),
+        _ => unreachable!(),
+    };
     let mut c = s.coordinator.lock().unwrap();
     match c.lookup_request(&session, s.now(), &b.request_id, &digest) {
         Ok(Some(j)) => {
@@ -317,117 +354,126 @@ pub async fn create(
         Ok(v) => v,
         Err(e) => return app_error(e),
     };
-    let _ = job;
-    let job = c
-        .transition(&session, s.now(), &id, JobState::Running)
-        .expect("new job");
+
     let p = illustrated::JobProgress::new(session.clone(), d);
     let cancel = p.run.token();
     s.illustrated_jobs.lock().unwrap().insert(id.clone(), p);
     imports::publish(&s, &mut c, &session, &job);
-    drop(c);
     let context = DiagnosticContext {
         trace: Some(trace),
         session: OpaqueId::parse(&session),
         job: OpaqueId::parse(&id),
     };
     s.log(context.attach(Record::new(EventCode::IllustratedAdmitted, Level::Info)));
-    let response = (StatusCode::ACCEPTED, Json(json!({"job":JobDto::from(job)}))).into_response();
-    tokio::task::spawn_blocking(move || {
-        let creation = illustrated::Creation {
-            authentic: &*authentic,
-            store: &*store,
-            runner: &*runner,
-            images: &s.images,
-            profile,
-            locale,
-            engine,
-            settings: prompt_settings,
-            max_photos: settings.max_photos,
-            date: d,
-            id: Uuid::new_v4().to_string(),
-            created_at: instant(),
-            cancel: cancel.clone(),
-        };
-        let result = creation.execute_traced(
-            &mut || {
-                let u = Uuid::new_v4();
-                u32::from_le_bytes(u.as_bytes()[..4].try_into().unwrap())
-            },
-            &mut |photo, total| {
-                if total > 0 {
-                    s.log(
-                        context.attach(
-                            Record::new(
-                                if photo == 0 {
-                                    EventCode::IllustratedTextReady
-                                } else {
-                                    EventCode::IllustratedPhoto
-                                },
-                                Level::Info,
+    let response = (
+        StatusCode::ACCEPTED,
+        Json(json!({"job":JobDto::from(job.clone())})),
+    )
+        .into_response();
+    let worker = s.clone();
+    let worker_session = session.clone();
+    super::jobs::register(
+        &s,
+        &job,
+        Box::new(move || {
+            let s = worker;
+            tokio::task::spawn_blocking(move || {
+                let creation = illustrated::Creation {
+                    authentic: &*authentic,
+                    store: &*store,
+                    runner: &*runner,
+                    images: &s.images,
+                    profile,
+                    locale,
+                    engine,
+                    settings: prompt_settings,
+                    max_photos: settings.max_photos,
+                    date: d,
+                    id: Uuid::new_v4().to_string(),
+                    created_at: instant(),
+                    cancel: cancel.clone(),
+                };
+                let current = authentic.capture_saved(&d);
+                let changed = !matches!(current, Ok(diary_application::authentic::Loaded::File { revision, .. }) if revision == captured_revision);
+                let result = if changed {
+                    {
+                        let mut c = s.coordinator.lock().unwrap();
+                        let _ = c.fail(&session, s.now(), &id, "input_changed");
+                    }
+                    Err(Error::Stale)
+                } else if s.reviews.has_date(&session, &d) {
+                    {
+                        let mut c = s.coordinator.lock().unwrap();
+                        let _ = c.fail(&session, s.now(), &id, "review_active");
+                    }
+                    Err(Error::Busy)
+                } else {
+                    creation
+                        .text_captured(context.clone(), captured_source)
+                        .and_then(|(entry, alts)| {
+                            s.log(
+                                context.attach(
+                                    Record::new(EventCode::IllustratedTextReady, Level::Info)
+                                        .count(entry.photos.len() as u32),
+                                ),
+                            );
+                            s.candidates.as_ref().ok_or(Error::Unavailable)?.create(
+                                entry,
+                                alts,
+                                settings.candidates,
                             )
-                            .count(if photo == 0 {
-                                total as u32
-                            } else {
-                                photo as u32
-                            }),
-                        ),
-                    );
+                        })
+                };
+                let mut terminal = Record::new(
+                    EventCode::IllustratedFinished,
+                    match result {
+                        Ok(()) | Err(Error::Cancelled) => Level::Info,
+                        Err(_) => Level::Warn,
+                    },
+                );
+                if let Err(e) = result {
+                    terminal = terminal.error(match e {
+                        Error::Agent => ErrorTag::AgentFailed,
+                        Error::Render => ErrorTag::RenderFailed,
+                        Error::Storage => ErrorTag::StorageFailed,
+                        Error::NotFound => ErrorTag::NoAuthentic,
+                        Error::ProfileUnavailable => ErrorTag::ProfileNotReady,
+                        Error::EngineUnavailable => ErrorTag::EngineUnavailable,
+                        Error::SourceBusy => ErrorTag::SourceBusy,
+                        Error::Cancelled => ErrorTag::Cancelled,
+                        Error::Invalid => ErrorTag::Invalid,
+                        Error::Stale => ErrorTag::StaleRevision,
+                        Error::Busy => ErrorTag::Busy,
+                        Error::ConfirmationRequired => ErrorTag::Denied,
+                        Error::Unavailable => ErrorTag::Unavailable,
+                    });
                 }
+                s.log(context.attach(terminal));
                 let mut c = s.coordinator.lock().unwrap();
                 if let Some(p) = s.illustrated_jobs.lock().unwrap().get_mut(&id) {
-                    p.photo = photo;
-                    p.total = total;
+                    p.terminal = true;
+                    p.error = result.err();
                 }
-                if let Ok(j) = c.touch(&session, s.now(), &id) {
+                let state = match result {
+                    Ok(()) => JobState::Succeeded,
+                    Err(Error::Cancelled) => JobState::Cancelled,
+                    Err(_) => JobState::Failed,
+                };
+                if let Ok(j) = c.transition(&session, s.now(), &id, state) {
                     imports::publish(&s, &mut c, &session, &j);
+                } else {
+                    // The lease ended while the worker was finishing; its reservation
+                    // is no longer needed and its progress belongs to the old lease.
+                    s.illustrated_jobs.lock().unwrap().remove(&id);
                 }
-            },
-            context.clone(),
-        );
-        let mut terminal = Record::new(
-            EventCode::IllustratedFinished,
-            match result {
-                Ok(()) | Err(Error::Cancelled) => Level::Info,
-                Err(_) => Level::Warn,
-            },
-        );
-        if let Err(e) = result {
-            terminal = terminal.error(match e {
-                Error::Agent => ErrorTag::AgentFailed,
-                Error::Render => ErrorTag::RenderFailed,
-                Error::Storage => ErrorTag::StorageFailed,
-                Error::NotFound => ErrorTag::NoAuthentic,
-                Error::ProfileUnavailable => ErrorTag::ProfileNotReady,
-                Error::EngineUnavailable => ErrorTag::EngineUnavailable,
-                Error::SourceBusy => ErrorTag::SourceBusy,
-                Error::Cancelled => ErrorTag::Cancelled,
-                Error::Invalid => ErrorTag::Invalid,
-                Error::Stale => ErrorTag::StaleRevision,
-                Error::Busy => ErrorTag::Busy,
-                Error::ConfirmationRequired => ErrorTag::Denied,
-                Error::Unavailable => ErrorTag::Unavailable,
+                drop(c);
+                super::jobs::finish(&s, &session, &id, state);
+                super::illustrated_candidates::top_up(&s, &session);
             });
-        }
-        s.log(context.attach(terminal));
-        let mut c = s.coordinator.lock().unwrap();
-        if let Some(p) = s.illustrated_jobs.lock().unwrap().get_mut(&id) {
-            p.terminal = true;
-            p.error = result.err();
-        }
-        let state = match result {
-            Ok(()) => JobState::Succeeded,
-            Err(Error::Cancelled) => JobState::Cancelled,
-            Err(_) => JobState::Failed,
-        };
-        if let Ok(j) = c.transition(&session, s.now(), &id, state) {
-            imports::publish(&s, &mut c, &session, &j);
-        } else {
-            // The lease ended while the worker was finishing; its reservation
-            // is no longer needed and its progress belongs to the old lease.
-            s.illustrated_jobs.lock().unwrap().remove(&id);
-        }
-    });
+        }),
+    );
+    drop(c);
+    super::jobs::advance(&s, &worker_session, diary_application::Lane::Agent);
     response
 }
 
@@ -468,6 +514,16 @@ pub fn valid_photo_query(path: &str, query: &str) -> bool {
         return false;
     };
     let parts: Vec<_> = rest.split('/').collect();
+    if parts.len() == 4 && parts[1] == "candidates" {
+        return DiaryDate::parse(parts[0]).is_some()
+            && parts[2]
+                .parse::<usize>()
+                .is_ok_and(|n| (1..=99).contains(&n))
+            && diary_domain::authentic::valid_uuid(parts[3])
+            && query
+                .strip_prefix("set_id=")
+                .is_some_and(diary_domain::authentic::valid_uuid);
+    }
     parts.len() == 3
         && DiaryDate::parse(parts[0]).is_some()
         && parts[1] == "photos"
@@ -503,7 +559,7 @@ mod tests {
             ),
         )
         .unwrap();
-        c.transition(SESSION, s.now(), JOB, JobState::Running)
+        c.start_next(SESSION, s.now(), diary_application::Lane::Agent)
             .unwrap();
         s.illustrated_jobs.lock().unwrap().insert(
             JOB.into(),

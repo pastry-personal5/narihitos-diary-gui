@@ -75,6 +75,7 @@ describe("paragraph AI adapter", () => {
       expect.any(String),
       expect.stringContaining('"paragraph":"Review me"'),
       null,
+      undefined,
     );
     expect(bridge.closeChat).toHaveBeenCalledTimes(1);
   });

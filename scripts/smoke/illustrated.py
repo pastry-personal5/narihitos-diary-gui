@@ -42,7 +42,7 @@ try:
         assert profile, 'xpp8 Codex profile not found'
         home = Path(profile[1])
         executable = Path(shutil.which('codex')).resolve()
-        image_block = config_text[config_text.index('image_engines:'):]
+        image_block = re.split(r'\n(?=[A-Za-z_][A-Za-z0-9_]*:)', config_text[config_text.index('image_engines:'):], maxsplit=1)[0] + '\n'
         image_block = image_block.replace('scripts/run-krea2-diary"', 'scripts/run-krea2-diary.sh"')
         engine = 'krea2'
         alias = 'xpp8'
@@ -67,7 +67,7 @@ Path(os.environ['DIARY_IMAGE_OUT']).write_bytes(png)
         program.chmod(0o700)
         image_block = f'image_engines:\n  synthetic:\n    label: Synthetic\n    program: {program}\n    trigger: synthetic-trigger\n    prompt_directives: [photo]\n'
     config = base / 'config.yaml'
-    config.write_text(server_configuration() + f'schema_version: 1\npaths:\n  entries_root: {workspace}\n  runtime_root: {runtime}\nagents:\n  profiles:\n    - alias: {alias}\n      type: codex\n      profile_home: {home}\n      executable: {executable}\nillustrated:\n  max_photos: {1 if args.live else 4}\n' + image_block)
+    config.write_text(server_configuration() + f'schema_version: 1\npaths:\n  entries_root: {workspace}\n  runtime_root: {runtime}\nagents:\n  profiles:\n    - alias: {alias}\n      type: codex\n      profile_home: {home}\n      executable: {executable}\nillustrated:\n  max_photos: {2 if args.live else 4}\n  candidates: 2\n' + image_block)
     config.chmod(0o600)
     log = (base / 'server.stderr').open('w')
     process = subprocess.Popen([str(binary), '--config', str(config)], stdout=subprocess.PIPE, stderr=log)
@@ -109,14 +109,14 @@ Path(os.environ['DIARY_IMAGE_OUT']).write_bytes(png)
     def start():
         payload = {'request_id': str(uuid.uuid4()), 'profile': alias, 'locale': 'en-US', 'engine': engine}
         status, result = call('/illustrated/' + date, 'POST', payload)
-        assert status == 202, result
+        assert status == 202, (result, {"profiles":call("/profiles"), "engines":call("/image-engines"), "settings":call("/settings")})
         assert call('/illustrated/' + date, 'POST', payload)[1]['job']['id'] == result['job']['id']
         return result['job']['id']
-    def wait(job, expected):
+    def wait(job, expected, kind="illustrated"):
         deadline = time.monotonic() + (2400 if args.live else 60)
         while time.monotonic() < deadline:
             status, result = call('/jobs/' + job)
-            assert status == 200 and result['kind'] == 'illustrated', result
+            assert status == 200 and result['kind'] == kind, result
             assert 'I had tea' not in json.dumps(result)
             if result['state'] in ['succeeded', 'failed', 'cancelled']:
                 assert result['state'] == expected, result
@@ -143,11 +143,43 @@ Path(os.environ['DIARY_IMAGE_OUT']).write_bytes(png)
         assert 'I had tea' not in output.stdout and 'morning tea' not in output.stdout
         traced = subprocess.run([str(binary), 'trace', '--config', str(config), '--select', 'trace:' + request_trace], check=True, capture_output=True, text=True)
         assert job in traced.stdout
+    def candidates():
+        status, value = call(f'/illustrated/{date}/candidates')
+        assert status == 200, (status, value)
+        return value
+    def wait_candidates():
+        deadline = time.monotonic() + (900 if args.live else 40)
+        while time.monotonic() < deadline:
+            value = candidates()
+            if all(slot['queued'] == 0 for slot in value['slots']):
+                return value
+            assert call('/sessions/' + session + '/heartbeat', 'POST')[0] == 204
+            time.sleep(0.1)
+        raise AssertionError('render queue did not drain')
+    def publish_candidates(value):
+        for slot in value['slots']:
+            assert slot['candidates'], slot
+            candidate = slot['candidates'][0]['id']
+            status, png = call(f'/illustrated/{date}/candidates/{slot["index"]}/{candidate}?set_id={value["set_id"]}')
+            assert status == 200 and png.startswith(b'\x89PNG\r\n\x1a\n')
+            assert call(f'/illustrated/{date}/candidates/{slot["index"]}/pick', 'PUT', {'set_id':value['set_id'], 'candidate_id':candidate})[0] == 200
+        assert call(f'/illustrated/{date}/candidates/publish', 'POST', {'set_id':value['set_id']})[0] == 200
+        assert call(f'/illustrated/{date}/candidates')[0] == 404
     started = time.monotonic()
     job = start()
     wait(job, 'succeeded')
     if not args.live:
-        trace_job(job, ['illustrated.admitted', 'agent.run', 'illustrated.text_ready', 'illustrated.photo', 'illustrated.photo', 'illustrated.finished'])
+        trace_job(job, ['illustrated.admitted', 'agent.run', 'illustrated.text_ready', 'illustrated.finished'])
+    value = wait_candidates()
+    assert len(value['slots']) == 2, value
+    assert all(len(slot['candidates']) == 2 for slot in value['slots'])
+    assert call(f'/illustrated/{date}/candidates/publish', 'POST', {'set_id':value['set_id']})[0] == 400
+    reroll = {'set_id':value['set_id'], 'request_id':str(uuid.uuid4())}
+    assert call(f'/illustrated/{date}/candidates/1/reroll', 'POST', reroll)[0] == 200
+    assert call(f'/illustrated/{date}/candidates/1/reroll', 'POST', reroll)[0] == 200
+    value = wait_candidates()
+    assert len(value['slots'][0]['candidates']) == 4 and len(value['slots'][1]['candidates']) == 2
+    publish_candidates(value)
     status, entry = call('/illustrated/' + date)
     assert status == 200 and entry['theme_count'] >= len(entry['photos']) >= 1, entry
     version = entry['version']
@@ -177,30 +209,98 @@ Path(os.environ['DIARY_IMAGE_OUT']).write_bytes(png)
         (home / 'scenario').write_text('illustrated')
         (base / 'control').write_text('fail')
         job = start()
-        wait(job, 'failed')
-        trace_job(job, ['illustrated.admitted', 'agent.run', 'illustrated.text_ready', 'illustrated.photo', 'illustrated.finished'], 'render_failed')
+        wait(job, 'succeeded')
+        failed = wait_candidates()
+        assert all(not slot['candidates'] for slot in failed['slots'])
         assert call('/illustrated/' + date)[1]['version'] == version
+        assert call(f'/illustrated/{date}/candidates', 'DELETE', {'set_id':failed['set_id']})[0] == 200
         (base / 'control').write_text('slow')
-        job = start()
-        for _ in range(30):
-            if call('/jobs/' + job)[1].get('progress', {}).get('phase') == 'photo':
-                break
-            time.sleep(0.1)
-        assert call('/jobs/' + job + '/cancel', 'POST')[0] == 200
-        wait(job, 'cancelled')
+        wait(start(), 'succeeded')
+        slow = candidates()
+        # The independent agent lane remains usable while a renderer is blocked.
+        (home / 'scenario').write_text('')
+        status, chat = call('/chats', 'POST', {'profile':alias, 'locale':'en-US'})
+        assert status == 201, chat
+        chat_id = chat['chat_id']
+        status, turn = call(f'/chats/{chat_id}/turns', 'POST', {'request_id':str(uuid.uuid4()), 'message':'Synthetic lane check', 'document':None})
+        assert status == 202 and turn['job']['lane'] == 'agent', turn
+        wait(turn['job']['id'], 'succeeded', kind='chat')
+        assert any(slot['queued'] > 0 for slot in candidates()['slots'])
+        assert call(f'/chats/{chat_id}', 'DELETE')[0] == 200
+        (home / 'scenario').write_text('illustrated')
+        assert call(f'/illustrated/{date}/candidates', 'DELETE', {'set_id':slow['set_id']})[0] == 200
         assert call('/illustrated/' + date)[1]['version'] == version
         (base / 'control').unlink()
         wait(start(), 'succeeded')
+        value = wait_candidates()
+        # Lease end drops pending work but keeps the completed candidate set.
+        assert call('/sessions/' + session, 'DELETE')[0] == 204
+        session = call('/sessions', 'POST', {})[1]['session_id']
+        assert candidates()['set_id'] == value['set_id']
+        # Restart the isolated server and rediscover only its own credentials.
+        process.terminate(); process.wait(timeout=30)
+        process = subprocess.Popen([str(binary), '--config', str(config)], stdout=subprocess.PIPE, stderr=log)
+        deadline = time.monotonic() + 30
+        record = None
+        while time.monotonic() < deadline:
+            assert process.poll() is None
+            for path in runtime.glob('*/discovery.json'):
+                candidate = json.loads(path.read_text())
+                if candidate['pid'] == process.pid: record = candidate; break
+            if record: break
+            time.sleep(0.05)
+        assert record
+        session = call('/sessions', 'POST', {})[1]['session_id']
+        restored = candidates()
+        assert restored['set_id'] == value['set_id'] and all(s['queued'] == 0 for s in restored['slots'])
+        publish_candidates(restored)
         new_version = call('/illustrated/' + date)[1]['version']
         assert new_version != version
         assert call(f'/illustrated/{date}/photos/01.png?version={version}')[0] == 409
         assert call('/illustrated/' + date, 'DELETE', {'version': new_version, 'confirmed': False})[0] == 409
+        (base / 'control').write_text('slow')
+        wait(start(), 'succeeded')
+        waiting_set = candidates()
         assert call('/illustrated/' + date, 'DELETE', {'version': new_version, 'confirmed': True})[0] == 200
+        assert candidates()['set_id'] == waiting_set['set_id'], 'published deletion touched candidate set'
+        assert call(f'/illustrated/{date}/candidates', 'DELETE', {'set_id':waiting_set['set_id']})[0] == 200
+        (base / 'control').unlink()
         assert call('/illustrated/' + date)[0] == 404
         illustrated_root = workspace / 'assets/diary/illustrated/2026/11'
         assert not (illustrated_root / (date + '.md')).exists()
         assert not (illustrated_root / date).exists()
         assert authentic_path.read_bytes() == original
+    if not args.live:
+        # More than 64 pending renders: every slot retains its owed work, then
+        # automatic top-up drains it without another user re-roll.
+        original_date = date
+        (base / 'control').write_text('slow')
+        overflow_dates = [f'2026-10-{n:02}' for n in range(1, 19)]
+        for date in overflow_dates:
+            assert call('/authentic/' + date, 'PUT', {'operation_id':str(uuid.uuid4()), 'expected_revision':None, 'body':'Tea, then a walk.\n', 'buffer_generation':1})[0] == 200
+            wait(start(), 'succeeded')
+        manifests = list((workspace / '.diary/illustrated-candidates').glob('*/manifest.json'))
+        assert sum(slot['owed'] for path in manifests for slot in json.loads(path.read_text())['slots']) > 0
+        deadline = time.monotonic() + 30
+        active = []
+        while time.monotonic() < deadline:
+            jobs = call('/jobs')[1]['jobs']
+            active = [j for j in jobs if j['kind'] == 'illustrated_render' and j['state'] == 'running' and j.get('origin', {}).get('date') in overflow_dates]
+            if active: break
+            assert call('/sessions/' + session + '/heartbeat', 'POST')[0] == 204
+            time.sleep(0.05)
+        assert len(active) == 1
+        (base / 'control').unlink()
+        assert call('/jobs/' + active[0]['id'] + '/cancel', 'POST')[0] == 200
+        wait(active[0]['id'], 'cancelled', kind='illustrated_render')
+        total = 0
+        for date in overflow_dates:
+            value = wait_candidates()
+            total += sum(len(slot['candidates']) for slot in value['slots'])
+            assert all(len(slot['candidates']) >= 1 for slot in value['slots'])
+            assert call(f'/illustrated/{date}/candidates', 'DELETE', {'set_id':value['set_id']})[0] == 200
+        assert total == 71, total # one explicit running cancellation, all owed renders completed
+        date = original_date
     gui_evidence = None
     if args.gui_app:
         assert call('/sessions/' + session, 'DELETE')[0] == 204

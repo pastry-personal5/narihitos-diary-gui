@@ -434,7 +434,7 @@ export function profileListDto(value: unknown): ProfileInfo[] {
   return list(record(value).profiles, 64).map(profileDto);
 }
 
-const CHAT_STATES = ["running", "done", "failed", "cancelled"];
+const CHAT_STATES = ["queued", "running", "done", "failed", "cancelled"];
 const CHAT_STAGES = [
   "preparing_context",
   "starting_agent",
@@ -446,6 +446,10 @@ const CHAT_STAGES = [
   "finished",
 ];
 const AGENT_ERRORS = [
+  "input_changed",
+  "review_active",
+  "engine_busy",
+  "profile_unavailable",
   "busy",
   "cancelled",
   "timeout",

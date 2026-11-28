@@ -170,7 +170,7 @@ describe("toolbar bitmaps", () => {
       ["exportNotion", "Notion", "export-notion"],
       ["commandPalette", "Command palette", "command-palette"],
       ["trashRecovery", "Trash Recovery", "trash-recovery"],
-      ["aiActivities", "AI Activities", "ai-activities"],
+      ["aiActivities", "Activities", "ai-activities"],
       ["save", "Save", "save"],
       ["generate", "Generate", "generate"],
     ] as const;

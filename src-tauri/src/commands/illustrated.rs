@@ -67,3 +67,46 @@ pub async fn read_illustrated_photo(
     main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
     state.read_illustrated_photo(date, version, n).await
 }
+
+#[tauri::command]
+pub async fn get_illustrated_candidates(
+    window: WebviewWindow,
+    state: State<'_, Bridge>,
+    date: String,
+) -> Result<bridge::illustrated::CandidateSet, bridge::AuthenticError> {
+    main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
+    state.get_illustrated_candidates(date).await
+}
+#[tauri::command]
+pub async fn update_illustrated_candidates(
+    window: WebviewWindow,
+    state: State<'_, Bridge>,
+    date: String,
+    input: bridge::illustrated::CandidateChange,
+) -> Result<(), bridge::AuthenticError> {
+    main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
+    state
+        .update_illustrated_candidates(
+            date,
+            input.set_id,
+            input.action,
+            input.slot,
+            input.candidate_id,
+            input.request_id,
+        )
+        .await
+}
+#[tauri::command]
+pub async fn read_illustrated_candidate_photo(
+    window: WebviewWindow,
+    state: State<'_, Bridge>,
+    date: String,
+    set_id: String,
+    slot: u8,
+    candidate: String,
+) -> Result<Vec<u8>, bridge::AuthenticError> {
+    main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
+    state
+        .read_illustrated_candidate_photo(date, set_id, slot, candidate)
+        .await
+}

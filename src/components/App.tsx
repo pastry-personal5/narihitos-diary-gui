@@ -137,13 +137,7 @@ export function App({ bridge }: { bridge: Bridge }) {
       ? (active.buffer.paragraphReview ?? null)
       : null;
   const paragraphBlocked =
-    !connected ||
-    !storage ||
-    generator.running ||
-    illustrated.running ||
-    chat.running ||
-    reviewState.busy ||
-    !!reviewState.view;
+    !connected || !storage || reviewState.busy || !!reviewState.view;
   const paragraphContext = useCallback(async (): Promise<
     ParagraphReviewSnippet[]
   > => {
@@ -183,6 +177,7 @@ export function App({ bridge }: { bridge: Bridge }) {
   useEffect(() => {
     paragraphReview.configure({
       editor: paragraphEditor,
+      date: active?.date ?? undefined,
       profile: paragraphProfile
         ? { alias: paragraphProfile.alias, type: paragraphProfile.type }
         : null,
@@ -193,6 +188,7 @@ export function App({ bridge }: { bridge: Bridge }) {
   }, [
     paragraphReview,
     paragraphEditor,
+    active?.date,
     paragraphProfile,
     settings.user?.writing_locale,
     paragraphBlocked,
@@ -255,8 +251,8 @@ export function App({ bridge }: { bridge: Bridge }) {
           />
           <ToolbarButton
             action="aiActivities"
-            label="AI Activities"
-            title="View AI Activities and results"
+            label="Activities"
+            title="View Activities and results"
             onClick={() => setActivitiesOpen(true)}
           />
           {active?.kind === "source" && (

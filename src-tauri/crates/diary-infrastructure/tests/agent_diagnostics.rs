@@ -148,7 +148,7 @@ impl Rig {
     }
     fn unsupported_version(&self) -> &'static str {
         match self.kind {
-            AgentKind::Codex => "codex-cli 9.0.0",
+            AgentKind::Codex => "codex-cli 0.166.0",
             AgentKind::Claude => "9.0.0 (Claude Code)",
             _ => "9.0.0",
         }
@@ -653,7 +653,7 @@ fn every_profile_status_is_logged_with_its_tag() {
     r.set("login", "boom");
     assert_eq!(tag(&r), StatusTag::Failed);
     r.set("login", "");
-    r.set("version", "codex-cli 9.0.0");
+    r.set("version", "codex-cli 0.166.0");
     assert_eq!(tag(&r), StatusTag::UnsupportedVersion);
     let gone = Rig::with(AgentKind::Codex, true, Some("/nonexistent/agent".into()));
     gone.agents.check(&gone.handle());

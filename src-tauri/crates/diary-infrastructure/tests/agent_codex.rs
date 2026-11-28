@@ -184,12 +184,42 @@ fn check_maps_each_status() {
 }
 
 #[test]
-fn unknown_version_is_unsupported() {
+fn minimum_and_newer_stable_versions_check_and_run() {
     let r = rig();
     for v in [
+        "codex-cli 0.167.0",
         "codex-cli 0.167.1",
+        "codex-cli 0.172.0",
+        "codex-cli 0.200.0",
         "codex-cli 1.0.0",
+        "codex-cli 10.0.0",
+    ] {
+        r.set("version", v);
+        assert_eq!(
+            r.adapter.check(&handle()).status,
+            ProfileStatus::Ready,
+            "{v}"
+        );
+        assert!(run(&r, chat_request()).is_ok(), "{v}");
+        assert!(run(&r, generate_request()).is_ok(), "{v}");
+    }
+}
+
+#[test]
+fn old_prerelease_and_malformed_versions_cannot_run() {
+    let r = rig();
+    for v in [
+        "codex-cli 0.166.99",
+        "codex-cli 0.17.0",
         "codex-cli 0.167.0-beta",
+        "codex-cli 0.172.0-alpha.1",
+        "codex-cli 0.172",
+        "codex-cli 0.172.0.1",
+        "codex-cli 0.172.x",
+        "codex-cli 0.0172.0",
+        "codex-cli +1.0.0",
+        "codex-cli 18446744073709551616.0.0",
+        "codex-cli 0.172.0 extra",
     ] {
         r.set("version", v);
         assert_eq!(
@@ -197,9 +227,32 @@ fn unknown_version_is_unsupported() {
             ProfileStatus::UnsupportedVersion,
             "{v}"
         );
+        assert_eq!(
+            code(run(&r, chat_request())),
+            AgentErrorCode::Unavailable,
+            "{v}"
+        );
+        assert!(!r.home().join("argv").exists(), "no inference for {v}");
     }
-    // A run refuses the same way instead of guessing at an unverified CLI's flags.
-    assert_eq!(code(run(&r, chat_request())), AgentErrorCode::Unavailable);
+}
+
+#[test]
+fn future_event_kinds_and_fields_do_not_hide_protocol_errors() {
+    use diary_infrastructure::agent::codex::summarize;
+    let future = br#"{"type":"thread.started","new_field":true}
+{"type":"future.event","payload":{}}
+{"type":"item.completed","item":{"type":"future_item"}}
+{"type":"turn.completed","new_usage_field":1}
+"#;
+    let ok = summarize(future);
+    assert!(ok.turn_completed && !ok.malformed && ok.failure.is_none());
+    assert_eq!(ok.unknown_events, 2);
+    let mut failed = future.to_vec();
+    failed.extend_from_slice(b"{\"type\":\"turn.failed\",\"error\":{\"message\":\"failed\"}}\n");
+    assert_eq!(summarize(&failed).failure, Some(AgentErrorCode::Failed));
+    failed.extend_from_slice(b"invalid json\n");
+    assert!(summarize(&failed).malformed);
+    assert!(!summarize(b"{\"type\":\"future.event\"}\n").turn_completed);
 }
 
 #[test]

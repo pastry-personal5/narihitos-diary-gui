@@ -715,3 +715,22 @@ fn notion_roots_are_independent_normalized_and_legacy_is_typed() {
         );
     }
 }
+
+#[test]
+fn illustrated_candidate_count_is_bounded_and_defaults_to_three() {
+    assert_eq!(parse(MINIMAL.as_bytes()).unwrap().illustrated.candidates, 3);
+    for count in [1, 12] {
+        assert_eq!(
+            parse(format!("{MINIMAL}illustrated: {{candidates: {count}}}\n").as_bytes())
+                .unwrap()
+                .illustrated
+                .candidates,
+            count
+        );
+    }
+    for count in [0, 13] {
+        assert!(
+            parse(format!("{MINIMAL}illustrated: {{candidates: {count}}}\n").as_bytes()).is_err()
+        );
+    }
+}

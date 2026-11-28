@@ -61,11 +61,11 @@ export function AIActivityDetails({
           {retry && <button onClick={retry}>Reconnect</button>}
         </p>
       )}
-      <section aria-label="AI Activities details">
+      <section aria-label="Activities details">
         {records.length === 0 && (
           <p>
-            No AI activities yet. Send a message in AI Chat or select snippets
-            and choose Generate to get started.
+            No activities yet. Send a message in AI Chat or select snippets and
+            choose Generate to get started.
           </p>
         )}
         <ul>
@@ -83,7 +83,7 @@ export function AIActivityDetails({
                   · {p.origin_date ?? "No document selected"} ·{" "}
                   {
                     {
-                      queued: "Waiting to start",
+                      queued: "Queued",
                       running: "In progress",
                       succeeded: "Finished",
                       failed: "Could not finish",
@@ -99,7 +99,9 @@ export function AIActivityDetails({
                     </p>
                     <p>
                       {PHASE_LABEL[p.phase ?? ""] ?? "Preparing"} ·{" "}
-                      {Math.floor(p.elapsed_ms / 1000)}s elapsed
+                      {job.state === "queued"
+                        ? "Waiting in queue"
+                        : `${Math.floor(p.elapsed_ms / 1000)}s elapsed`}
                       {p.last_agent_activity_at === null
                         ? " · Waiting for the AI Agent to respond"
                         : " · Response received from the AI Agent"}

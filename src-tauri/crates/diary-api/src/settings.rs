@@ -42,16 +42,15 @@ pub(crate) async fn reload_settings(
         Ok(id) => id,
         Err(e) => return app_error(e),
     };
-    let busy =
-        match s
-            .coordinator
-            .lock()
-            .expect("coordinator poisoned")
-            .list(id, s.now(), None, 200)
-        {
-            Ok(jobs) => jobs.iter().any(|job| !job.state.is_terminal()),
-            Err(e) => return app_error(e),
-        };
+    let busy = match s
+        .coordinator
+        .lock()
+        .expect("coordinator poisoned")
+        .has_active(id, s.now())
+    {
+        Ok(active) => active,
+        Err(e) => return app_error(e),
+    };
     // Paused or uncertain exports survive restarts, so the ledger decides, not session jobs.
     let busy = busy
         || s.exports

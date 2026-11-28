@@ -106,3 +106,60 @@ async fn reload_requires_an_open_session() {
         .unwrap();
     assert!(response.status().is_client_error());
 }
+
+#[tokio::test]
+async fn reload_ignores_queued_lanes_and_finds_active_jobs_beyond_the_first_page() {
+    let mut s = state();
+    let fake = Arc::new(FakeReloader(Mutex::new(Vec::new()), || {
+        diary_application::ReloadOutcome::Busy
+    }));
+    ServerState::set_reloader(&mut s, fake.clone());
+    {
+        let mut c = s.coordinator.lock().unwrap();
+        c.open(SESSION, s.now()).unwrap();
+        for i in 0..205 {
+            let id = format!("old-{i:03}");
+            let j = c
+                .admit(
+                    SESSION,
+                    s.now(),
+                    diary_application::Admission::new(
+                        &id,
+                        &"a".repeat(64),
+                        &id,
+                        0,
+                        diary_application::JobKind::Harness,
+                    ),
+                )
+                .unwrap();
+            c.cancel(SESSION, s.now(), &j.id).unwrap();
+        }
+        c.admit(
+            SESSION,
+            s.now(),
+            diary_application::Admission::new(
+                "waiting",
+                &"b".repeat(64),
+                "waiting",
+                0,
+                diary_application::JobKind::IllustratedRender,
+            ),
+        )
+        .unwrap();
+    }
+    router(s.clone())
+        .oneshot(owned_request("POST", "/api/v1/settings/reload"))
+        .await
+        .unwrap();
+    assert_eq!(*fake.0.lock().unwrap(), vec![false]);
+    s.coordinator
+        .lock()
+        .unwrap()
+        .start_next(SESSION, s.now(), diary_application::Lane::Image)
+        .unwrap();
+    router(s)
+        .oneshot(owned_request("POST", "/api/v1/settings/reload"))
+        .await
+        .unwrap();
+    assert_eq!(*fake.0.lock().unwrap(), vec![false, true]);
+}

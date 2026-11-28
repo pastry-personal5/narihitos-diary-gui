@@ -288,6 +288,7 @@ pub struct Generation {
     pub terminal: Option<JobState>,
     pub error: Option<AgentErrorCode>,
     pub candidate_index: Option<u8>,
+    pub queue_error: Option<&'static str>,
     pub started_at: u64,
     pub finished_at: Option<u64>,
     reservation: usize,
@@ -364,9 +365,6 @@ impl Store {
             let existing = self.get(a.session, &job.id).ok_or(Error::NotFound)?;
             return Ok((job, existing));
         }
-        if coordinator.active_agent(a.session, a.now)?.is_some() {
-            return Err(Error::Coordination(crate::Error::Busy));
-        }
         if self.jobs.len() >= MAX_JOBS {
             return Err(Error::DiscardRequired);
         }
@@ -375,9 +373,10 @@ impl Store {
             .values()
             .map(|g| g.lock().expect("generation poisoned").reservation)
             .sum();
-        let reservation = MAX_STORE_BYTES.saturating_sub(used);
-        // Reserve the frozen input, request clone, one preview, and at least one draft before inference.
-        if reservation < frozen.bytes() * 2 + MAX_TEXT_BYTES * 2 {
+        // Each generation, running or queued, reserves its own upper bound: the frozen input and
+        // request clone, one preview, and one draft per requested candidate.
+        let reservation = reservation(&frozen);
+        if used.saturating_add(reservation) > MAX_STORE_BYTES {
             return Err(Error::DiscardRequired);
         }
         let job = coordinator.admit(
@@ -404,6 +403,7 @@ impl Store {
             terminal: None,
             error: None,
             candidate_index: None,
+            queue_error: None,
             started_at: a.now,
             finished_at: None,
             reservation,
@@ -457,6 +457,10 @@ impl Store {
         }
         self.jobs.clear();
     }
+}
+
+fn reservation(frozen: &GenerationContext) -> usize {
+    frozen.bytes() * 2 + MAX_TEXT_BYTES * (1 + usize::from(frozen.count))
 }
 
 fn candidate_bytes(c: &Candidate) -> usize {
@@ -524,8 +528,9 @@ pub fn execute(
             match result {
                 Ok(AgentOutput::Candidate(c)) => {
                     let bytes = candidate_bytes(&c);
-                    if g.context.bytes() * 2 + MAX_TEXT_BYTES + g.output_bytes + bytes
-                        <= g.reservation
+                    if bytes <= MAX_TEXT_BYTES
+                        && g.context.bytes() * 2 + MAX_TEXT_BYTES + g.output_bytes + bytes
+                            <= g.reservation
                     {
                         g.output_bytes += bytes;
                         g.candidates[index] = Some(c);

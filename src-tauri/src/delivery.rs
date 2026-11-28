@@ -195,6 +195,7 @@ mod channel_tests {
                 sequence: 1,
                 state: crate::bridge::JobState::Running,
                 kind: crate::bridge::JobKind::Chat,
+                lane: Some(crate::bridge::Lane::Agent),
                 origin: None,
                 error_code: None,
                 progress: None,

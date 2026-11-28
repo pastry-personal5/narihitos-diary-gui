@@ -88,6 +88,9 @@ export function aiProgress(value: unknown, jobId: string): AiProgress {
         "profile_unavailable",
         "engine_unavailable",
         "source_busy",
+        "input_changed",
+        "review_active",
+        "engine_busy",
       ].includes(p.error_code as string)
     )
       return bad();
@@ -196,6 +199,10 @@ export function aiProgress(value: unknown, jobId: string): AiProgress {
 }
 
 const codes = [
+  "input_changed",
+  "review_active",
+  "engine_busy",
+  "profile_unavailable",
   "busy",
   "cancelled",
   "timeout",

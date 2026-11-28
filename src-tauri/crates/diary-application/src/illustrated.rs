@@ -33,6 +33,66 @@ pub trait Store: Send + Sync {
     -> Result<(), Error>;
     fn delete(&self, date: DiaryDate, version: &str, confirmed: bool) -> Result<(), Error>;
 }
+/// Durable candidate set; transient render reservations are reset when the server reopens it.
+#[derive(Clone)]
+pub struct Candidate {
+    pub id: String,
+    pub seed: u32,
+}
+#[derive(Clone)]
+pub struct CandidateSlot {
+    pub alt: String,
+    pub candidates: Vec<Candidate>,
+    pub pick: Option<String>,
+    pub owed: usize,
+    pub pending: usize,
+}
+#[derive(Clone)]
+pub struct CandidateSet {
+    pub entry: Entry,
+    pub slots: Vec<CandidateSlot>,
+    pub bytes: u64,
+}
+#[derive(Clone)]
+pub struct RenderTask {
+    pub generation: u64,
+    pub date: DiaryDate,
+    pub set_id: String,
+    pub slot: usize,
+    pub engine: String,
+    pub prompt: String,
+}
+pub trait Candidates: Send + Sync {
+    fn dates(&self) -> Result<Vec<DiaryDate>, Error>;
+    fn get(&self, date: DiaryDate) -> Result<Option<CandidateSet>, Error>;
+    fn create(&self, entry: Entry, alts: Vec<String>, count: usize) -> Result<(), Error>;
+    fn next(&self) -> Result<Option<RenderTask>, Error>;
+    fn defer(&self, task: &RenderTask) -> Result<(), Error>;
+    fn completed(
+        &self,
+        task: &RenderTask,
+        image: Option<(&str, u32, &std::path::Path)>,
+    ) -> Result<(), Error>;
+    fn reroll(
+        &self,
+        date: DiaryDate,
+        set: &str,
+        slot: usize,
+        count: usize,
+        request: &str,
+    ) -> Result<(), Error>;
+    fn pick(&self, date: DiaryDate, set: &str, slot: usize, candidate: &str) -> Result<(), Error>;
+    fn photo(
+        &self,
+        date: DiaryDate,
+        set: &str,
+        slot: usize,
+        candidate: &str,
+    ) -> Result<Vec<u8>, Error>;
+    fn publish(&self, date: DiaryDate, set: &str) -> Result<(), Error>;
+    fn discard(&self, date: DiaryDate, set: &str) -> Result<(), Error>;
+    fn drop_waiting(&self) -> Result<(), Error>;
+}
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct PromptSettings {
     pub trigger: String,
@@ -204,93 +264,7 @@ impl Creation<'_> {
         progress: &mut dyn FnMut(usize, usize),
         context: crate::diagnostics::DiagnosticContext,
     ) -> Result<(), Error> {
-        if self.cancel.is_cancelled() {
-            return Err(Error::Cancelled);
-        }
-        if !(1..=99).contains(&self.max_photos) || !self.settings.validate() {
-            return Err(Error::Invalid);
-        }
-        let Loaded::File {
-            revision,
-            header,
-            body,
-        } = self.authentic.capture_saved(&self.date).map_err(|e| {
-            if e == crate::authentic::StoreError::Reserved {
-                Error::SourceBusy
-            } else {
-                Error::Unavailable
-            }
-        })?
-        else {
-            return Err(Error::NotFound);
-        };
-        if self.runner.check(&self.profile).status != ProfileStatus::Ready {
-            return Err(Error::ProfileUnavailable);
-        }
-        if !matches!(self.images.check(&self.engine),Ok(Some(v)) if v.status==crate::image::Availability::Ready)
-        {
-            return Err(Error::EngineUnavailable);
-        }
-        let packet = Packet {
-            body,
-            date: self.date,
-            settings: self.settings.clone(),
-            max_photos: self.max_photos,
-        };
-        progress(0, 0);
-        let output = self
-            .runner
-            .run(
-                AgentRequest::new(self.profile.clone(), self.locale, Mode::Illustrated(packet))
-                    .with_diagnostics(context),
-                &mut Quiet,
-                &self.cancel,
-            )
-            .map_err(|_| {
-                if self.cancel.is_cancelled() {
-                    Error::Cancelled
-                } else {
-                    Error::Agent
-                }
-            })?;
-        let AgentOutput::Illustrated(plan) = output else {
-            return Err(Error::Agent);
-        };
-        plan.validate(self.max_photos)?;
-        // Validate the complete durable representation before starting expensive renders.
-        // Markdown blocks can consume appended photo slots, and slot overhead counts
-        // toward the body limit even when the agent's text alone fits.
-        let mut body = String::new();
-        let mut photos = Vec::new();
-        for (i, g) in plan.groups.iter().enumerate() {
-            body.push_str(&format!(
-                "{}\n\n![{}]({}/{:02}.png)\n\n",
-                g.text.trim(),
-                g.alt,
-                self.date,
-                i + 1
-            ));
-            photos.push(Photo {
-                seed: 0,
-                prompt: self.settings.compose(&g.prompt)?,
-            });
-        }
-        let mut entry = Entry {
-            id: self.id,
-            date: self.date,
-            created_at: self.created_at,
-            source_id: header.id,
-            source_revision: revision.sequence,
-            source_sha256: revision.sha256,
-            agent_profile: self.profile.alias,
-            image_engine: self.engine,
-            trigger: self.settings.trigger,
-            directives: self.settings.directives,
-            theme_count: plan.themes.len(),
-            photos,
-            body,
-        };
-        entry.render().map_err(|_| Error::Invalid)?;
+        let (mut entry, _) = self.text(context)?;
         let mut rendered = Vec::new();
         let total = entry.photos.len();
         progress(0, total);
@@ -325,6 +299,109 @@ impl Creation<'_> {
             &self.cancel,
         )
     }
+    pub fn text(
+        &self,
+        context: crate::diagnostics::DiagnosticContext,
+    ) -> Result<(Entry, Vec<String>), Error> {
+        let source = self.authentic.capture_saved(&self.date).map_err(|e| {
+            if e == crate::authentic::StoreError::Reserved {
+                Error::SourceBusy
+            } else {
+                Error::Unavailable
+            }
+        })?;
+        self.text_captured(context, source)
+    }
+    pub fn text_captured(
+        &self,
+        context: crate::diagnostics::DiagnosticContext,
+        source: Loaded,
+    ) -> Result<(Entry, Vec<String>), Error> {
+        if self.cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        if !(1..=99).contains(&self.max_photos) || !self.settings.validate() {
+            return Err(Error::Invalid);
+        }
+        let Loaded::File {
+            revision,
+            header,
+            body,
+        } = source
+        else {
+            return Err(Error::NotFound);
+        };
+        if self.runner.check(&self.profile).status != ProfileStatus::Ready {
+            return Err(Error::ProfileUnavailable);
+        }
+        if !self.images.list().iter().any(|v| v.id == self.engine) {
+            return Err(Error::EngineUnavailable);
+        }
+        let packet = Packet {
+            body,
+            date: self.date,
+            settings: self.settings.clone(),
+            max_photos: self.max_photos,
+        };
+        let output = self
+            .runner
+            .run(
+                AgentRequest::new(
+                    self.profile.clone(),
+                    self.locale.clone(),
+                    Mode::Illustrated(packet),
+                )
+                .with_diagnostics(context),
+                &mut Quiet,
+                &self.cancel,
+            )
+            .map_err(|_| {
+                if self.cancel.is_cancelled() {
+                    Error::Cancelled
+                } else {
+                    Error::Agent
+                }
+            })?;
+        let AgentOutput::Illustrated(plan) = output else {
+            return Err(Error::Agent);
+        };
+        plan.validate(self.max_photos)?;
+        // Validate the complete durable representation before starting expensive renders.
+        // Markdown blocks can consume appended photo slots, and slot overhead counts
+        // toward the body limit even when the agent's text alone fits.
+        let mut body = String::new();
+        let mut photos = Vec::new();
+        for (i, g) in plan.groups.iter().enumerate() {
+            body.push_str(&format!(
+                "{}\n\n![{}]({}/{:02}.png)\n\n",
+                g.text.trim(),
+                g.alt,
+                self.date,
+                i + 1
+            ));
+            photos.push(Photo {
+                seed: 0,
+                prompt: self.settings.compose(&g.prompt)?,
+            });
+        }
+        let entry = Entry {
+            id: self.id.clone(),
+            date: self.date,
+            created_at: self.created_at.clone(),
+            source_id: header.id,
+            source_revision: revision.sequence,
+            source_sha256: revision.sha256,
+            agent_profile: self.profile.alias.clone(),
+            image_engine: self.engine.clone(),
+            trigger: self.settings.trigger.clone(),
+            directives: self.settings.directives.clone(),
+            theme_count: plan.themes.len(),
+            photos,
+            body,
+        };
+        entry.render().map_err(|_| Error::Invalid)?;
+        Ok((entry, plan.groups.into_iter().map(|g| g.alt).collect()))
+    }
 }
 pub type SharedStore = Arc<dyn Store>;
 
@@ -332,6 +409,7 @@ pub type SharedStore = Arc<dyn Store>;
 pub struct Settings {
     pub engine: Option<String>,
     pub max_photos: usize,
+    pub candidates: usize,
 }
 pub struct JobProgress {
     pub session: String,

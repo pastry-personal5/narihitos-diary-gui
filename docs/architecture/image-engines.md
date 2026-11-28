@@ -2,9 +2,9 @@
 
 Status: Active
 
-Standalone local PNG generation uses an application port and a trusted command adapter. Diary creation and GUI integration follow separately.
+Standalone local PNG generation uses an application port and a trusted command adapter. Illustrated creation and its candidate picker use the same registry through independent text/image lanes.
 
-`diary-application::image` defines requests, disposable results, typed errors and a registry. A process-wide reservation rejects concurrent renders across registry instances. A registry locks its configuration through a render or probe; reload returns Busy rather than replacing that snapshot. Listing reads cached views and starts no process. Probes never receive a prompt. External GPU users are outside this reservation.
+`diary-application::image` defines requests, disposable results, typed errors and a registry. A process-wide reservation rejects concurrent renders across registry instances. A registry holds an operation lock through a render or probe; reload returns Busy rather than replacing that snapshot. Immutable prompt settings remain readable while a render runs. Listing reads cached views and starts no process. Probes never receive a prompt. External GPU users are outside this reservation.
 
 ## Configuration
 
@@ -85,3 +85,9 @@ All four Illustrated AI Agent prompt assets require every configured
 an agent completeness check. Directives constrain image staging; rewritten diary
 text remains faithful to the source. This is an agent instruction, not a runtime
 validator or automatic directive appender.
+
+## Illustrated candidate lane
+
+Illustrated text runs in the agent lane, captures the saved Authentic and engine prompt settings at admission, and writes a private durable candidate manifest before releasing its lane. Images use the independent image lane, one render per job, with random recorded seeds. Config `illustrated.candidates` is 1–12, default 3; Re-roll adds K images to that slot, up to 24 finished/pending candidates. Lane depth is 64. Owed renders are admitted automatically, round-robin across slots, as capacity frees. `engine_busy` (a concurrent probe) and `engine_unavailable` fail only that candidate. Image checks can be retried when the active operation finishes.
+
+Candidates live in `.diary/illustrated-candidates/<date>/` (one manifest per date, guarded by its set UUID) with private 0700 directories, 0600 manifests/PNGs and symlink-refusing reads. Atomic manifest replacement follows synced PNG adoption; restart removes partials/orphans and clears pending work. Publication reuses the journaled Illustrated pair transaction. Startup recognizes an already-published set UUID even if a crash occurred before marking/deleting the manifest.

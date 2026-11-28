@@ -99,6 +99,11 @@ impl Chat {
         }
     }
 
+    pub fn observe_started(&mut self, job: &str, now: u64) {
+        if let Some(turn) = self.turn.as_mut().filter(|t| t.job_id == job) {
+            turn.started_at = now;
+        }
+    }
     pub fn observe_completion(&mut self, job_id: &str, now: u64) {
         if let Some(turn) = self.turn.as_mut().filter(|t| t.job_id == job_id) {
             turn.finished_at.get_or_insert(now);

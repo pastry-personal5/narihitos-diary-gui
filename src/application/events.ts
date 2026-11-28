@@ -5,32 +5,42 @@ export const JOB_KINDS = [
   "paragraph_review",
   "generation",
   "illustrated",
+  "illustrated_render",
   "icloud_export",
   "notion_export",
   "import",
   "harness",
 ] as const;
+export const JOB_LANES = ["agent", "image"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 export type JobOrigin =
   { date: string } | { chat_id: string } | { operation_id: string };
 /** Shared kind and origin check for every job parser; throws on unknown or malformed values. */
 export function jobIdentity(job: Record<string, unknown>): {
   kind: JobKind;
+  lane?: "agent" | "image";
   origin?: JobOrigin;
 } {
   if (!JOB_KINDS.includes(job.kind as JobKind)) throw new Error("Invalid job");
   const kind = job.kind as JobKind;
-  if (job.origin === undefined) return { kind };
+  if (
+    job.lane !== undefined &&
+    !JOB_LANES.includes(job.lane as "agent" | "image")
+  )
+    throw new Error("Invalid job lane");
+  const lane = job.lane as "agent" | "image" | undefined;
+  if (job.origin === undefined) return { kind, lane };
   const o = job.origin;
   if (typeof o !== "object" || o === null || Array.isArray(o))
     throw new Error("Invalid job");
   const keys = Object.keys(o);
   const value = (o as Record<string, unknown>)[keys[0]];
   if (keys.length !== 1) throw new Error("Invalid job");
-  if (keys[0] === "date") return { kind, origin: { date: day(value) } };
-  if (keys[0] === "chat_id") return { kind, origin: { chat_id: id(value) } };
+  if (keys[0] === "date") return { kind, lane, origin: { date: day(value) } };
+  if (keys[0] === "chat_id")
+    return { kind, lane, origin: { chat_id: id(value) } };
   if (keys[0] === "operation_id")
-    return { kind, origin: { operation_id: id(value) } };
+    return { kind, lane, origin: { operation_id: id(value) } };
   throw new Error("Invalid job");
 }
 export type SnapshotJob = {
@@ -39,6 +49,7 @@ export type SnapshotJob = {
   sequence: number;
   state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   kind: JobKind;
+  lane?: "agent" | "image";
   origin?: JobOrigin;
 };
 export type StreamEvent =
@@ -62,6 +73,7 @@ export type StreamEvent =
         sequence: number;
         state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         kind: JobKind;
+        lane?: "agent" | "image";
         origin?: JobOrigin;
       };
     }

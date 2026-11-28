@@ -74,6 +74,9 @@ tag_enum!(EventCode {
     NotionHttp => "notion.http",
 });
 tag_enum!(ErrorTag {
+    InputChanged => "input_changed",
+    ReviewActive => "review_active",
+    EngineBusy => "engine_busy",
     AgentFailed => "agent_failed",
     RenderFailed => "render_failed",
     StorageFailed => "storage_failed",

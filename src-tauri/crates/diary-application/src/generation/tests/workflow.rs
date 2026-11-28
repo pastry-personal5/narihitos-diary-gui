@@ -62,7 +62,7 @@ fn workflow_replays_before_fresh_checks_and_does_not_execute_simultaneous_winner
         )
         .unwrap();
     assert!(first.execute);
-    assert_eq!(first.job.state, JobState::Running);
+    assert_eq!(first.job.state, JobState::Queued);
     assert_eq!(
         request
             .preflight(&mut c, &store, &reviews, "s", 0)
@@ -93,10 +93,12 @@ fn workflow_replays_before_fresh_checks_and_does_not_execute_simultaneous_winner
         Err(Error::Coordination(crate::Error::RequestMismatch))
     ));
     changed.request_id = "other".into();
-    assert!(matches!(
-        changed.preflight(&mut c, &store, &reviews, "s", 0),
-        Err(Error::Busy)
-    ));
+    assert!(
+        changed
+            .preflight(&mut c, &store, &reviews, "s", 0)
+            .unwrap()
+            .is_none()
+    );
 }
 #[test]
 fn workflow_capture_rejects_reload_during_profile_lookup() {
@@ -229,6 +231,7 @@ fn workflow_uses_same_capture_contract_with_an_alternative_provider() {
             context,
         )
         .unwrap();
+    c.start_next("s", 0, crate::Lane::Agent).unwrap();
     execute(&started.generation, &runner, &|| 0, &mut || {});
     assert_eq!(
         store
@@ -280,6 +283,7 @@ fn workflow_close_and_cancel_remain_authoritative_after_capture() {
         .unwrap();
     assert!(store.cancel_job("s", "j"));
     let runner = Fake::new(vec![]);
+    c.start_next("s", 0, crate::Lane::Agent).unwrap();
     execute(&started.generation, &runner, &|| 0, &mut || {});
     assert_eq!(
         store

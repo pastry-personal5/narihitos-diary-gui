@@ -2,7 +2,7 @@
 
 Status: Done (2026-11-16)
 
-Every background job (AI Chat, paragraph review, Draft generation, Illustrated creation, iCloud and Notion export, import) is tracked by the one session job coordinator, but the coordinator does not know what a job is. Each feature keeps a side table and the API finds a job's progress or cancel path by trying each feature in turn. This milestone gives every job a kind and an origin inside the server, replaces the per-feature lookup chains with one dispatch on kind, and splits four files near the size limit. It is a pure refactoring: the HTTP/bridge contract, UI and behavior do not change. Additions (the job kind in the UI contract and anything visible) are [P1-M39](milestone-39-job-additions-overview.md); queues are [P1-M38](milestone-38-job-lanes-overview.md). Order: M37, M39, M38.
+Every background job (AI Chat, paragraph review, Draft generation, Illustrated creation, iCloud and Notion export, import) is tracked by the one session job coordinator, but the coordinator does not know what a job is. Each feature keeps a side table and the API finds a job's progress or cancel path by trying each feature in turn. This milestone gives every job a kind and an origin inside the server, replaces the per-feature lookup chains with one dispatch on kind, and splits four files near the size limit. It is a pure refactoring: the HTTP/bridge contract, UI and behavior do not change. Additions (the job kind in the UI contract and anything visible) are [P1-M39](milestone-39-job-additions-overview.md); queues are [P1-M38](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md). Order: M37, M39, M38.
 
 ## Entry conditions
 
@@ -11,8 +11,8 @@ P1-M33–P1-M36 are Done. No feature work touches `diary-api/src/jobs.rs`, the c
 ## Owner decisions (2026-11-16)
 
 - **O1 - Purpose:** illustration, AI generation, AI review, AI Chat, iCloud and Notion export jobs will later be shown to the user as information. M37 refactors job management so that is a small step.
-- **O2 - Split:** M37 is refactoring only. Every addition goes to [P1-M39](milestone-39-job-additions-overview.md), which runs before [P1-M38](milestone-38-job-lanes-overview.md) queues.
-- **O3 - Approach for M38:** lanes live in the shared coordinator (approach 1 in the [M38 work plan](milestone-38-job-lanes-architecture.md#approaches)). M37 builds the registry that approach needs; its own design choice is in the [work plan](milestone-37-job-registry-architecture.md#approaches).
+- **O2 - Split:** M37 is refactoring only. Every addition goes to [P1-M39](milestone-39-job-additions-overview.md), which runs before [P1-M38](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md) queues.
+- **O3 - Approach for M38:** lanes live in the shared coordinator (approach 1 in the [M38 work plan](../archive/milestones/p1-m38/milestone-38-job-lanes-architecture.md#approaches)). M37 builds the registry that approach needs; its own design choice is in the [work plan](milestone-37-job-registry-architecture.md#approaches).
 - **O4 - Order:** M37, M39 and M38 run before P1-M32 closes, as M33–M36 did; release artifacts are refreshed afterwards.
 - **O5 - File splits:** split all four files near the 900-line M28 threshold: `src/application/navigation/resources.ts` (861), `src-tauri/src/main.rs` (858), `src-tauri/src/bridge.rs` (803) and `diary-application/src/generation/tests.rs` (941).
 - **O6 - Export kinds:** iCloud and Notion exports are two kinds, `icloud_export` and `notion_export`.

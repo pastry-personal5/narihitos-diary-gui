@@ -104,16 +104,9 @@ Generation preparation emits client debug events `ui.generation_preparing`, `ui.
 
 ## Illustrated generation records
 
-Illustrated creation emits `illustrated.admitted`, `illustrated.text_ready`,
-`illustrated.photo` and `illustrated.finished` server records. Each carries the
-creation request's trace ID, session and job ID; the worker's `agent.run` or
-`agent.blocked` record carries the same IDs. These diagnostic IDs are never
-included in provider input. Stage records are `info` so the default server log
-retains the timeline. Terminal failures are `warn`; success and cancellation are
-`info`. For `text_ready`, `n` is the total planned photos; for `photo`, `n` is the
-one-based photo being started. The terminal `err` distinguishes agent, render,
-storage, source and prerequisite failures. A finished record without `err` means
-success. Duplicate admission retries reuse the job without a second timeline.
+Illustrated text creation emits `illustrated.admitted`, `illustrated.text_ready` and `illustrated.finished` with the request trace, session and text-job ID. `text_ready.n` is the planned slot count. Agent adapter/validation records carry the same IDs. Duplicate admission retries do not emit a second timeline. A successful text job means its durable candidate set was written; it does not mean Publish completed.
+
+Every image candidate is a separate image-lane job. Its terminal `job.finished` record carries its own opaque job/session IDs and a closed render/engine/storage error when appropriate (`engine_busy`, `engine_unavailable`, `render_failed`, `storage_failed`). Success and cancellation use info; failures use warn. The candidate view exposes queued/running render IDs. No prompt, path, rendered content or arbitrary diagnostic text is recorded.
 
 Illustrated output rejection adds `agent.validation`, a closed rule tag, and
 `agent.group_index` when the rule concerns a specific one-based group. Rules
@@ -125,11 +118,4 @@ parser messages and field values are never recorded. Validation and acceptance
 rules are unchanged. Provider output and temporary response files remain
 unretained; no content-level debug mode is introduced.
 
-Use `trace --select recent:20` to find an `illustrated.finished` failure, then
-`trace --select job:<job-id>` for the full worker timeline, or
-`trace --select trace:<trace-id>` to correlate the creation request. The strict
-codec revalidates the added tags, rejects unknown values and continues reading
-older records without them. Failed validation appears before any photo record;
-render failure follows the corresponding photo record, and storage failure can
-follow the last photo. These records describe attempted stages, not durable
-recovery state.
+Use `trace --select recent:20` to find a failed `illustrated.finished` text job or `job.finished` render job, then `trace --select job:<job-id>` for its records. `trace --select trace:<trace-id>` correlates the text creation request. The strict codec revalidates tags and rejects unknown values. These records describe attempted stages; durable candidate manifests and the publication journal remain authoritative recovery state.

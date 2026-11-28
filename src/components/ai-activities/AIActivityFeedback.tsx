@@ -73,7 +73,7 @@ export function AIActivityFeedback({
   useEffect(() => {
     if (state.stale) return;
     for (const { job } of state.jobs.values()) {
-      if (!["queued", "running"].includes(job.state)) continue;
+      if (job.state !== "running") continue;
       // Older servers and jobs admitted before progress metadata was added may
       // not have an observation yet. They are still represented by the
       // activity status, but cannot produce progress-specific announcements.

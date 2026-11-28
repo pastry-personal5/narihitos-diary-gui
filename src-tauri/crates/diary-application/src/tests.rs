@@ -247,8 +247,8 @@ fn notification_retry_does_not_fabricate_new_job_sequences_or_events() {
 }
 
 #[test]
-fn agent_kinds_share_one_run_and_other_kinds_record_kind_and_origin() {
-    for (kind, agent) in [
+fn all_kinds_record_kind_and_origin_and_agent_jobs_queue() {
+    for (kind, _agent) in [
         (JobKind::Chat, true),
         (JobKind::ParagraphReview, true),
         (JobKind::Generation, true),
@@ -272,9 +272,7 @@ fn agent_kinds_share_one_run_and_other_kinds_record_kind_and_origin() {
             0,
             Admission::new("r2", DIGEST, "j2", 0, kind).origin(origin.clone()),
         );
-        if agent {
-            assert_eq!(second, Err(Error::Busy), "{kind:?}");
-        } else {
+        {
             let job = second.unwrap();
             assert_eq!((job.kind, job.origin), (kind, origin), "{kind:?}");
             assert_eq!(c.get("client", 0, "j2").unwrap().kind, kind);
@@ -299,4 +297,98 @@ fn fail_keeps_its_code_on_the_job() {
         "a failed job keeps its first code"
     );
     assert_eq!(c.get("client", 0, "job").unwrap().error_code, Some("limit"));
+}
+
+#[test]
+fn lanes_prioritize_interactive_work_and_hold_running_until_worker_acknowledges() {
+    let mut c = setup();
+    for (id, kind) in [
+        ("one", JobKind::Generation),
+        ("two", JobKind::Illustrated),
+        ("three", JobKind::Chat),
+        ("four", JobKind::ParagraphReview),
+    ] {
+        c.admit("client", 0, Admission::new(id, DIGEST, id, 0, kind))
+            .unwrap();
+    }
+    assert_eq!(
+        c.transition("client", 0, "one", JobState::Running),
+        Err(Error::InvalidTransition)
+    );
+    assert_eq!(
+        c.start_next("client", 0, Lane::Agent).unwrap().unwrap().id,
+        "three"
+    );
+    c.cancel("client", 0, "three").unwrap();
+    assert!(c.start_next("client", 0, Lane::Agent).unwrap().is_none());
+    c.release("client", 0, "three").unwrap();
+    assert_eq!(
+        c.start_next("client", 0, Lane::Agent).unwrap().unwrap().id,
+        "four"
+    );
+    c.transition("client", 0, "four", JobState::Succeeded)
+        .unwrap();
+    c.release("client", 0, "four").unwrap();
+    c.cancel("client", 0, "two").unwrap();
+    assert_eq!(
+        c.start_next("client", 0, Lane::Agent).unwrap().unwrap().id,
+        "one"
+    );
+}
+#[test]
+fn lane_depth_retry_reload_and_close_cover_all_waiting_jobs() {
+    let mut c = setup();
+    for i in 0..64 {
+        let id = format!("render-{i}");
+        let job = c
+            .admit(
+                "client",
+                0,
+                Admission::new(&id, DIGEST, &id, 0, JobKind::IllustratedRender),
+            )
+            .unwrap();
+        assert_eq!(job.state, JobState::Queued);
+    }
+    assert!(!c.has_active("client", 0).unwrap());
+    assert_eq!(
+        c.admit(
+            "client",
+            0,
+            Admission::new(
+                "overflow",
+                DIGEST,
+                "overflow",
+                0,
+                JobKind::IllustratedRender
+            )
+        ),
+        Err(Error::Limit)
+    );
+    assert_eq!(
+        c.admit(
+            "client",
+            0,
+            Admission::new("render-0", DIGEST, "retry", 0, JobKind::IllustratedRender)
+        )
+        .unwrap()
+        .id,
+        "render-0"
+    );
+    c.cancel("client", 0, "render-0").unwrap();
+    c.admit(
+        "client",
+        0,
+        Admission::new(
+            "replacement",
+            DIGEST,
+            "replacement",
+            0,
+            JobKind::IllustratedRender,
+        ),
+    )
+    .unwrap();
+    c.start_next("client", 0, Lane::Image).unwrap();
+    assert!(c.has_active("client", 0).unwrap());
+    assert_eq!(c.begin_close("client", 0).unwrap().len(), 64);
+    assert!(c.start_next("client", 0, Lane::Image).unwrap().is_none());
 }

@@ -94,7 +94,7 @@ fn progress_locked(
         "baseline_revision":g.context.baseline().map(|r|json!({"sequence":r.sequence,"sha256":r.sha256})),
         "candidate_index":g.candidate_index,"requested_count":c.requested,"finished_count":c.finished,"ready_count":c.ready,"failed_count":c.failed,"cancelled_count":c.cancelled,"not_started_count":c.not_started,
         "phase":chats::phase(snap.phase),"elapsed_ms":g.finished_at.unwrap_or_else(||s.now()).saturating_sub(g.started_at),"last_agent_activity_at":snap.last_activity_at,"silence_ms":g.finished_at.unwrap_or_else(||s.now()).saturating_sub(snap.last_activity_at.unwrap_or(g.started_at)),"cancellation_requested":g.cancellation_requested(),
-        "candidate_ids":g.slots.iter().enumerate().filter(|(_,slot)|**slot==Slot::Ready).map(|(i,_)|g.candidate_id(i)).collect::<Vec<_>>(),"error_code":g.error.map(AgentErrorCode::as_str)})
+        "candidate_ids":g.slots.iter().enumerate().filter(|(_,slot)|**slot==Slot::Ready).map(|(i,_)|g.candidate_id(i)).collect::<Vec<_>>(),"error_code":g.queue_error.or(g.error.map(AgentErrorCode::as_str))})
 }
 fn publish(s: &ServerState, c: &mut Coordinator, session: &str, job: &Job, ready: bool) {
     let kind = if ready {
@@ -230,34 +230,97 @@ pub(super) async fn start(
     }
     let running = job.clone();
     publish(&s, &mut c, &session, &running, false);
-    drop(c);
     let response = json!({"job":JobDto::from(running)});
-    tokio::task::spawn_blocking(move || {
-        let mut last_ready = 0;
-        let mut notify = || {
-            let ready = g.lock().expect("generation poisoned").counts().ready;
-            let mut c = s.coordinator.lock().expect("coordinator poisoned");
-            if let Ok(job) = c.touch(&session, s.now(), &job.id) {
-                publish(&s, &mut c, &session, &job, ready > last_ready)
-            } else {
-                g.lock().expect("generation poisoned").cancel();
-            }
-            last_ready = ready;
-        };
-        generation::execute(&g, &*runner, &|| s.now(), &mut notify);
-        let mut c = s.coordinator.lock().expect("coordinator poisoned");
-        let completed = s.generations.lock().expect("generations poisoned").finish(
-            &mut c,
-            &session,
-            s.now(),
-            &job.id,
-            &g,
-        );
-        if let Ok(job) = completed {
-            publish(&s, &mut c, &session, &job, false);
-            log_finished(&s, &session, &job, &g);
-        }
-    });
+    let worker = s.clone();
+    let worker_session = session.clone();
+    super::jobs::register(
+        &s,
+        &job.clone(),
+        Box::new(move || {
+            let s = worker;
+            tokio::task::spawn_blocking(move || {
+                let (date, baseline) = {
+                    let g = g.lock().unwrap();
+                    (g.context.date(), g.context.baseline().cloned())
+                };
+                let current = s
+                    .authentic
+                    .as_ref()
+                    .and_then(|a| a.capture_saved(&date).ok());
+                let changed = match current {
+                    Some(diary_application::authentic::Loaded::File { revision, .. }) => {
+                        baseline.as_ref() != Some(&revision)
+                    }
+                    Some(diary_application::authentic::Loaded::Virtual(_)) => baseline.is_some(),
+                    None => true,
+                };
+                let profile = g.lock().unwrap().context.profile().clone();
+                g.lock().unwrap().started_at = s.now();
+                let code = if runner.check(&profile).status
+                    != diary_application::agent::ProfileStatus::Ready
+                {
+                    Some("profile_unavailable")
+                } else if s.reviews.has_date(&session, &date) {
+                    Some("review_active")
+                } else if changed {
+                    Some("input_changed")
+                } else {
+                    None
+                };
+                if let Some(code) = code {
+                    {
+                        let mut generation = g.lock().unwrap();
+                        generation.terminal = Some(JobState::Failed);
+                        generation.queue_error = Some(code);
+                        generation.finished_at = Some(s.now());
+                        generation.shared.lock().unwrap().phase =
+                            Some(diary_application::agent::Phase::Finished);
+                    }
+                    {
+                        let mut c = s.coordinator.lock().unwrap();
+                        let _ = c.fail(&session, s.now(), &job.id, code);
+                        let _ = s.generations.lock().unwrap().settle(
+                            &mut c,
+                            &session,
+                            s.now(),
+                            &job.id,
+                        );
+                    }
+                    super::jobs::finish(&s, &session, &job.id, JobState::Failed);
+                    return;
+                }
+                let mut last_ready = 0;
+                let mut notify = || {
+                    let ready = g.lock().expect("generation poisoned").counts().ready;
+                    let mut c = s.coordinator.lock().expect("coordinator poisoned");
+                    if let Ok(job) = c.touch(&session, s.now(), &job.id) {
+                        publish(&s, &mut c, &session, &job, ready > last_ready)
+                    } else {
+                        g.lock().expect("generation poisoned").cancel();
+                    }
+                    last_ready = ready;
+                };
+                generation::execute(&g, &*runner, &|| s.now(), &mut notify);
+                let mut c = s.coordinator.lock().expect("coordinator poisoned");
+                let completed = s.generations.lock().expect("generations poisoned").finish(
+                    &mut c,
+                    &session,
+                    s.now(),
+                    &job.id,
+                    &g,
+                );
+                if let Ok(job) = completed {
+                    publish(&s, &mut c, &session, &job, false);
+                    log_finished(&s, &session, &job, &g);
+                }
+                drop(c);
+                let terminal = g.lock().unwrap().terminal.unwrap_or(JobState::Failed);
+                super::jobs::finish(&s, &session, &job.id, terminal);
+            });
+        }),
+    );
+    drop(c);
+    super::jobs::advance(&s, &worker_session, diary_application::Lane::Agent);
     (StatusCode::ACCEPTED, Json(response)).into_response()
 }
 fn log_finished(s: &ServerState, session: &str, job: &Job, g: &generation::Shared) {

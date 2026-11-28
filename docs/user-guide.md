@@ -12,9 +12,11 @@ Open **Settings → Server** to see the connection status or use **Connect**. Au
 
 Read-only Ayumi/Narihito date imports and timestamp-resolution choices are available through the server and typed bridge commands. Imports search source trees within shared scan limits and warn about misplaced timestamped files, including files outside the expected date directories. Listing pages stay fixed across file changes and server restarts; import again to refresh sources or apply timestamp choices. Narihito mobile recording snippets (schema 1) and manual text-only snippets (schema 2) can be saved from the Source tab (explicit Save only; the title is left unchanged; Ayumi sources stay read-only). Verified against the mobile app's own file format on this Mac, not against the phone app or iCloud. See the [P1-M10 acceptance record](archive/milestones/p1-m10/milestone-10-civil-date-imports-overview.md) and [snapshot hardening evidence](archive/milestones/p1-m10/milestone-10-import-hardening-overview.md).
 
+Codex requires stable `codex-cli` **0.167.0 or newer**. Newer stable releases are attempted automatically; an upstream protocol or model change can still cause a run to fail. After updating the CLI, use Settings → AI Agents → Check for version/sign-in status, then try a chat or generation to verify actual inference.
+
 Supported AI profiles are Codex, Claude Code, Qwen Code, and Apple's on-device Foundation Models. AI Chat is enabled: pick a ready Chat profile in Settings → AI Agents and send messages; each message carries the active source or Authentic buffer (including unsaved edits, shown as a context chip); while a Candidate tab is active, the Authentic buffer supplies context, the reply streams in as provisional text and Cancel stops it. The conversation is kept only in memory for the session. Settings → AI Agents shows provider-specific availability and supported-version or sign-in issues where detectable (Check runs no AI). To generate, include eligible snippets in the Explorer, select a Generation profile in Settings → AI Agents (readiness is checked in the background), then use Generate. Dirty selected sources require Save, Exclude or Cancel; the saved Entry is flushed before capture. Settings → Generation saves the candidate count (1–5, default 3). Prompt templates live in [assets/prompts/](../assets/prompts/README.md).
 
-**AI Activities** in the Main Toolbar Strip opens a spacious modal showing runs across dates, captured profile and
+**Activities** in the Main Toolbar Strip opens a spacious modal showing runs across dates, captured profile and
 language, progress and retained result indicators. View results navigates explicitly
 through the usual save guards; dismissing an indicator retains the result.
 Temporary connection loss marks activity stale. Reconnecting within the same live
@@ -37,8 +39,8 @@ recovering network access prompts another attempt. **Settings → Sources** list
 configured sources and can reveal the active server configuration folder in
 Finder.
 
-The Main Toolbar Strip provides **AI Activities**, **Trash Recovery** and the
-command palette. AI Activities lets you inspect or cancel work without stopping
+The Main Toolbar Strip provides **Activities**, **Trash Recovery** and the
+command palette. Activities lets you inspect or cancel work without stopping
 it when the window closes; Trash Recovery explains and records interrupted
 moves. The command palette shows shortcut hints and unavailable reasons; use
 arrow keys and Enter, click a command, or press Escape to close it. Pane
@@ -58,7 +60,7 @@ the session ends.
 
 Settings → Server holds configuration status and Reload configuration. Settings → Sources lists configured sources and reveals the active server configuration folder in macOS Finder. Settings → AI Agents holds the Agent profiles table and separate Chat, Generation and Paragraph Review profile cards. Profile choices apply to new AI runs. Each profile has a **Show progress using Global Messages** checkbox, on by default and remembered after restart. Enabled profiles report ongoing job and request/response turn stages every two seconds. Turn it off to stop periodic progress; completion, warnings and errors still appear.
 
-The AI Activities window has a top-right Close button and supports Escape. Bitmap (i) buttons open further explanations. Close an explanation to return to its info button. Closing AI Activities keeps work running, and the bottom status line shows what is running or waiting. Use Reconnect when observations are out of date. Profile choices remain in Settings → AI Agents.
+The Activities window has a top-right Close button and supports Escape. Bitmap (i) buttons open further explanations. Close an explanation to return to its info button. Closing Activities keeps work running, and the bottom status line shows what is running or waiting. Use Reconnect when observations are out of date. Profile choices remain in Settings → AI Agents.
 
 Generate, Chat and Review report their current request/response stage in Global Messages every two seconds when the running profile’s progress toggle is on, including preparation and unchanged waits. Interrupted observations report status unavailable until refreshed. Completion, warnings and errors remain visible when progress is off.
 
@@ -106,10 +108,11 @@ The optional private YAML `image_engines` map configures local PNG generators. S
 
 1. Save an Authentic diary for the working date. In Settings > AI Agents, choose a ready Generation profile and wait for the automatic image engine check to finish. Choose a Writing Language if it is unresolved.
 2. Choose **Create Illustrated Diary** in the toolbar or Command palette. Pending Authentic saves finish before capture. The action’s tooltip explains why creation is unavailable.
-3. Follow text preparation and photo progress in **AI Activities**. Use Cancel AI run there to request cancellation; the same dialog can be closed while work continues. Ordinary Authentic editing and autosave keep working.
-4. On success, a separate rendered, read-only Illustrated tab opens if you are still on that day. Otherwise Global Messages tells you where to open it. The **Illustrated** Explorer tab lists all published Illustrated dates, including dates whose Authentic file is absent.
+3. Follow queued/running text preparation in **Activities**. Chat and paragraph review go ahead of waiting long jobs. Ordinary editing and autosave keep working.
+4. When text is ready, the Illustrated tab opens if you are still on that day. It shows per-slot photo candidates as they render in the background. Pick one per slot, then **Publish Illustrated diary**. The Explorer lists both open sets and published dates.
+5. **Re-roll** adds more images for one slot with the same stored prompt and keeps earlier candidates. **Discard candidates** removes the set and cancels its remaining renders. Publish cancels unneeded renders and removes unpicked images.
 
-Creating again silently replaces the previous version only when the complete new version is published. Failure or cancellation before publication preserves the previous version. Cancellation can arrive too late to prevent publication; the displayed result follows the final server outcome. A quiet Global Message tells you when the saved Authentic changes after creation; nothing regenerates automatically.
+Publish silently replaces the previous version only after every slot has a pick. Finished candidates survive app/server restarts; queued work does not. Re-roll resumes a short slot. A set blocks another creation for the same date until published or discarded. Source changes show a notice; publishing remains allowed. Defaults are three candidates per slot and three more per re-roll (`illustrated.candidates: 1–12`, restart to change); each slot holds at most 24 finished/pending candidates.
 
 The viewer shows text and generated photos in order. Photos load as needed; an unavailable photo shows its description and Retry. A failed refresh keeps the previous text and releases its photos; reconnect or retry the refresh before loading them again. The viewer is read-only: no save or Paragraph Review. Use the separate selected-date Upload Illustrated Diary to Notion action for a published entry. AI Chat uses the working day’s open Authentic buffer when an Illustrated tab is active; if that buffer is closed, it shows No document. Reading links can be selected/copied; the viewer does not open them automatically.
 

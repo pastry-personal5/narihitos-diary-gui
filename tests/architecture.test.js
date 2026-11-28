@@ -132,6 +132,9 @@ describe("explicit command permission boundary", () => {
     "create_illustrated",
     "delete_illustrated",
     "read_illustrated_photo",
+    "get_illustrated_candidates",
+    "update_illustrated_candidates",
+    "read_illustrated_candidate_photo",
     "list_authentic",
     "load_authentic",
     "save_authentic",
@@ -248,7 +251,23 @@ it("keeps job kind strings equal on server, bridge and client", () => {
       .replace(/\] as const.*/su, "")
       .matchAll(/"([a-z_]+)"/gu),
   ].map((m) => m[1]);
-  expect(server).toHaveLength(8);
+  expect(server).toHaveLength(9);
   expect(bridge).toEqual(server);
   expect(client).toEqual(server);
+});
+
+it("keeps the closed lane list equal on server, bridge and client", () => {
+  const server = readFileSync("src-tauri/crates/diary-api/src/jobs.rs", "utf8");
+  const bridge = readFileSync("src-tauri/src/bridge/types.rs", "utf8");
+  const client = readFileSync("src/application/events.ts", "utf8");
+  for (const [name, variant] of [
+    ["agent", "Agent"],
+    ["image", "Image"],
+  ]) {
+    expect(server).toContain(`Lane::${variant} => "${name}"`);
+    expect(bridge).toMatch(
+      new RegExp(`pub enum Lane \\{[^}]*${variant}`, "su"),
+    );
+    expect(client).toMatch(new RegExp(`JOB_LANES = \\[[^\\]]*"${name}"`, "su"));
+  }
 });

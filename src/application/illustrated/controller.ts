@@ -1,4 +1,5 @@
 import { AuthenticError, type Bridge, type ProfileInfo } from "../bridge";
+import { IllustratedCandidates } from "./candidates";
 import type { AIActivitiesState } from "../ai-activities/store";
 import type { GlobalMessagesStore } from "../global-messages/store";
 import type { NavigationModel } from "../navigation/model";
@@ -23,6 +24,7 @@ export interface IllustratedState {
 }
 /** Catalog/admission only: durable tab payloads belong to ResourceCoordinator and jobs to AIActivitiesRuntime. */
 export class IllustratedController {
+  readonly candidates: IllustratedCandidates;
   state: IllustratedState = {
     dates: [],
     loading: false,
@@ -81,7 +83,7 @@ export class IllustratedController {
       );
     } catch {
       this.messages.add(
-        "Illustrated cancellation could not be confirmed. Check AI Activities after reconnecting.",
+        "Illustrated cancellation could not be confirmed. Check Activities after reconnecting.",
         "warning",
       );
     }
@@ -111,7 +113,15 @@ export class IllustratedController {
     private activities: () => AIActivitiesState,
     private admitted: (id: string) => void,
     private flush: (date: string) => Promise<boolean>,
-  ) {}
+  ) {
+    this.candidates = new IllustratedCandidates(
+      bridge,
+      async (date) => {
+        await this.published(date, this.epoch);
+      },
+      budget,
+    );
+  }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -124,6 +134,7 @@ export class IllustratedController {
     this.listeners.forEach((l) => l());
   }
   connect(online: boolean, writable: boolean) {
+    this.candidates.connect(online && writable);
     this.online = online;
     this.writable = writable;
     this.epoch++;
@@ -277,25 +288,29 @@ export class IllustratedController {
     date: string | null,
     profile: ProfileInfo | undefined,
     locale: string | null,
-    otherBusy = false,
   ) {
     if (!this.online) return "Connect to the server first.";
     if (!this.writable) return "Storage is unavailable or read-only.";
     if (!this.bridge.createIllustrated)
       return "Illustrated creation is unavailable.";
     if (!date) return "Choose a date.";
+    if (this.candidates.state.set?.date === date)
+      return "Publish or discard the waiting candidates first.";
     if (this.state.submitting || this.admission)
       return "Preparing Illustrated diary or checking its admission.";
     if (this.state.uncertain)
       return "Creation admission is uncertain. Retry the same request to check its outcome.";
     if (
-      otherBusy ||
       this.activities().stale ||
-      [...this.activities().jobs.values()].some(({ job }) =>
-        ["queued", "running"].includes(job.state),
+      [...this.activities().jobs.values()].some(
+        ({ job }) =>
+          illustratedRunning(job) &&
+          job.origin &&
+          "date" in job.origin &&
+          job.origin.date === date,
       )
     )
-      return "Wait for the active AI request or reconnect to refresh activity.";
+      return "Wait for this date’s Illustrated text job or reconnect to refresh activity.";
     const source = this.model.resources.resources.get(`authentic:${date}`);
     if (
       !(source?.session
@@ -331,7 +346,7 @@ export class IllustratedController {
     );
     if (this.state.checking)
       return "Wait for image engine readiness checks to finish.";
-    if (engine?.status !== "ready")
+    if (engine?.status !== "ready" && engine?.status !== "busy")
       return "Check the selected image engine in Settings before creating Illustrated diary.";
     return null;
   }
@@ -388,7 +403,7 @@ export class IllustratedController {
       this.admitted(ack.job_id);
       if (!known || ["queued", "running"].includes(known.state))
         this.messages.add(
-          `${request.date}: Illustrated creation started. Follow progress in AI Activities.`,
+          `${request.date}: Illustrated creation started. Follow progress in Activities.`,
         );
     } catch (error) {
       if (!this.current(epoch)) return;
@@ -404,9 +419,11 @@ export class IllustratedController {
       this.messages.add(
         uncertain
           ? `${request.date}: Illustrated creation could not be confirmed. Retry the same request to check admission.`
-          : code === "authentic_save"
-            ? "Finish saving the Authentic diary before creating Illustrated diary."
-            : `${request.date}: Illustrated creation could not start. Check the selected profile, engine and source.`,
+          : code === "busy"
+            ? `${request.date}: Publish or discard the waiting candidates first, or wait for this date's text job.`
+            : code === "authentic_save"
+              ? "Finish saving the Authentic diary before creating Illustrated diary."
+              : `${request.date}: Illustrated creation could not start. Check the selected profile, engine and source.`,
         "warning",
       );
     } finally {
@@ -442,7 +459,7 @@ export class IllustratedController {
       if (this.completed.size > 512)
         this.completed.delete(this.completed.values().next().value!);
       if (job.state === "succeeded")
-        void this.published(job.progress.origin_date, this.epoch);
+        void this.candidatesReady(job.progress.origin_date);
       else
         this.messages.add(
           `${job.progress.origin_date}: Illustrated creation ${job.state === "cancelled" ? "cancelled" : "failed"}. Any previous published version is preserved.`,
@@ -462,6 +479,13 @@ export class IllustratedController {
       if (!this.current(epoch)) return;
     }
     await this.checkSources();
+  }
+  private async candidatesReady(date: string) {
+    await this.refresh(true);
+    this.messages.add(
+      `${date}: Illustrated text ready. Pick a photo in every slot, then Publish.`,
+    );
+    if (this.model.resources.selectedDate === date) await this.open(date);
   }
   private async published(date: string, epoch: number) {
     await this.refresh(true);
@@ -484,9 +508,15 @@ export class IllustratedController {
     )
       return false;
     if (!this.current(epoch)) return false;
+    await this.candidates.open(date);
     const opened = await this.model.resources.openIllustrated(date);
     if (this.current(epoch) && opened) void this.checkSources();
-    return opened;
+    return (
+      opened ||
+      (this.model.resources.active?.kind === "illustrated" &&
+        this.model.resources.active.date === date &&
+        this.candidates.state.set?.date === date)
+    );
   }
   observeSources() {
     for (const r of this.model.resources.resources.values()) {
@@ -632,6 +662,7 @@ export class IllustratedController {
     return !this.disposed && this.online && epoch === this.epoch;
   }
   dispose() {
+    this.candidates.dispose();
     this.disposed = true;
     this.epoch++;
     this.listeners.clear();

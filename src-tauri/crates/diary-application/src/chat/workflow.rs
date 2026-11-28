@@ -57,6 +57,7 @@ pub struct TurnRequest {
     pub request_id: String,
     pub message: String,
     pub document: Option<ChatDocument>,
+    pub baseline_date: Option<String>,
 }
 impl TurnRequest {
     /// Idempotency only: preserve exact metadata framing and the existing prefixed std hash.
@@ -69,7 +70,13 @@ impl TurnRequest {
             };
             format!("{}|{}|{}", kind, d.date, d.unsaved)
         });
-        let parts = [&*self.chat_id, &*self.message, &*doc_meta, doc_text];
+        let parts = [
+            &*self.chat_id,
+            &*self.message,
+            &*doc_meta,
+            doc_text,
+            self.baseline_date.as_deref().unwrap_or(""),
+        ];
         (0u8..4)
             .map(|k| {
                 let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -142,6 +149,28 @@ impl PreparedTurn {
         now: u64,
         job_id: &str,
     ) -> Result<Job, Error> {
+        if let Some(job) = coordinator
+            .lookup_request(session, now, &self.input.request_id, &self.digest)
+            .map_err(Error::Coordination)?
+        {
+            return Ok(job);
+        }
+        let kind = match super::conversations::Purpose::of(&self.input.chat_id) {
+            super::conversations::Purpose::Chat => crate::JobKind::Chat,
+            super::conversations::Purpose::ParagraphReview => crate::JobKind::ParagraphReview,
+        };
+        if coordinator
+            .active_for(
+                session,
+                now,
+                kind,
+                &crate::JobOrigin::Chat(self.input.chat_id.clone()),
+            )
+            .map_err(Error::Coordination)?
+            .is_some()
+        {
+            return Err(Error::Coordination(crate::Error::Busy));
+        }
         coordinator
             .admit(
                 session,
@@ -162,6 +191,7 @@ impl PreparedTurn {
             )
             .map_err(Error::Coordination)
     }
+    /// Reserves the unsettled turn at admission; its captured run executes only after lane promotion.
     /// Caller holds coordinator before chat; capture/preparation never holds these locks together.
     pub fn start(
         self,
@@ -192,11 +222,8 @@ impl PreparedTurn {
             self.input.document.as_ref().map(|d| d.date.to_string()),
             now,
         );
-        let running = coordinator
-            .transition(session, now, &job.id, JobState::Running)
-            .expect("new admission");
         StartOutcome::Running(Box::new(StartedTurn {
-            running,
+            running: job.clone(),
             prepared: self.prepared,
             run,
             shared,
@@ -285,6 +312,7 @@ mod tests {
             request_id: "request".into(),
             message: "message".into(),
             document: None,
+            baseline_date: None,
         };
         let request = input.request(chats, "session").unwrap();
         input.prepare(request, &Runner).unwrap()
@@ -317,6 +345,7 @@ mod tests {
             request_id: "request".into(),
             message: "message".into(),
             document: None,
+            baseline_date: None,
         };
         assert!(matches!(
             input.request(&chats, "other-session"),
@@ -325,10 +354,14 @@ mod tests {
         assert_eq!(chats.as_ref().unwrap().profile.kind, AgentKind::Claude);
     }
     #[test]
-    fn retry_reuses_job_and_busy_cannot_be_bypassed_with_another_request() {
+    fn retry_reuses_job_and_another_conversation_queues() {
         let (mut c, mut chats) = setup();
         let first = prepared(&chats);
-        let job = first.admit(&mut c, "session", 0, "job").unwrap();
+        let _job = first.admit(&mut c, "session", 0, "job").unwrap();
+        let job = c
+            .start_next("session", 0, crate::Lane::Agent)
+            .unwrap()
+            .unwrap();
         let StartOutcome::Running(started) = first.start(&mut c, &mut chats, "session", 0, &job)
         else {
             panic!("chat remains open")
@@ -351,8 +384,10 @@ mod tests {
                     0,
                     crate::JobKind::Chat
                 )
-            ),
-            Err(crate::Error::Busy)
+            )
+            .unwrap()
+            .state,
+            crate::JobState::Queued
         );
         let result = crate::run::execute(
             &Runner,
@@ -379,7 +414,11 @@ mod tests {
         close(&mut chats, "other-session", "chat");
         assert!(chats.is_some());
         close(&mut chats, "session", "chat");
-        let job = turn.admit(&mut c, "session", 0, "job").unwrap();
+        let _job = turn.admit(&mut c, "session", 0, "job").unwrap();
+        let job = c
+            .start_next("session", 0, crate::Lane::Agent)
+            .unwrap()
+            .unwrap();
         let StartOutcome::Closed(Some(cancelled)) =
             turn.start(&mut c, &mut chats, "session", 0, &job)
         else {
@@ -387,13 +426,26 @@ mod tests {
         };
         assert_eq!(cancelled.state, JobState::Cancelled);
         assert!(chats.is_none());
-        assert!(c.active_agent("session", 0).unwrap().is_none());
+        assert!(
+            c.active_for(
+                "session",
+                0,
+                crate::JobKind::Chat,
+                &crate::JobOrigin::Chat("chat".into())
+            )
+            .unwrap()
+            .is_none()
+        );
     }
     #[test]
     fn cancellation_and_session_close_preserve_transcript_and_inference_gate() {
         let (mut c, mut chats) = setup();
         let turn = prepared(&chats);
-        let job = turn.admit(&mut c, "session", 0, "job").unwrap();
+        let _job = turn.admit(&mut c, "session", 0, "job").unwrap();
+        let job = c
+            .start_next("session", 0, crate::Lane::Agent)
+            .unwrap()
+            .unwrap();
         let StartOutcome::Running(started) = turn.start(&mut c, &mut chats, "session", 0, &job)
         else {
             panic!("chat remains open")

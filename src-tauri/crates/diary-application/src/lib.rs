@@ -28,7 +28,7 @@ pub const MAX_EVENT_BYTES: usize = 64 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
     ClientBusy,
-    /// Another agent run is active for this client.
+    /// The session is closing, or a per-feature rule refuses a second run.
     Busy,
     SessionExpired,
     RequestMismatch,
@@ -53,13 +53,16 @@ impl JobState {
     }
 }
 
-/// What a job is. Server-internal: dispatch and the single AI-run slot follow it.
+/// What a job is. Server-internal: dispatch and lanes follow it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JobKind {
     Chat,
     ParagraphReview,
     Generation,
+    /// Illustrated text job: writes the entry text and slot prompts.
     Illustrated,
+    /// One Illustrated photo candidate render.
+    IllustratedRender,
     IcloudExport,
     NotionExport,
     Import,
@@ -67,13 +70,45 @@ pub enum JobKind {
     Harness,
 }
 impl JobKind {
-    /// Chat, paragraph review, generation and Illustrated share one agent run per client.
-    pub fn uses_agent_slot(self) -> bool {
-        matches!(
-            self,
-            Self::Chat | Self::ParagraphReview | Self::Generation | Self::Illustrated
-        )
+    /// The queue a job waits in; kinds without a lane run as soon as they are admitted.
+    pub fn lane(self) -> Option<Lane> {
+        match self {
+            Self::Chat | Self::ParagraphReview | Self::Generation | Self::Illustrated => {
+                Some(Lane::Agent)
+            }
+            Self::IllustratedRender => Some(Lane::Image),
+            Self::IcloudExport | Self::NotionExport | Self::Import | Self::Harness => None,
+        }
     }
+    /// Interactive agent jobs start before queued long jobs.
+    fn interactive(self) -> bool {
+        matches!(self, Self::Chat | Self::ParagraphReview)
+    }
+}
+
+/// One running job per lane per client; the rest wait in admission order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Lane {
+    /// One AI CLI run at a time: chat, paragraph review, generation, Illustrated text.
+    Agent,
+    /// One image render at a time.
+    Image,
+}
+impl Lane {
+    /// Waiting jobs a lane accepts; a safety bound, not a user-facing queue size.
+    pub fn depth(self) -> usize {
+        match self {
+            Self::Agent => 8,
+            Self::Image => 64,
+        }
+    }
+}
+
+#[derive(Default)]
+struct LaneState {
+    /// Started job whose worker has not exited yet; it may already be terminal.
+    running: Option<String>,
+    queue: VecDeque<String>,
 }
 
 /// What a job works on.
@@ -157,8 +192,7 @@ struct Session {
     last_heartbeat: u64,
     closing: bool,
     jobs: BTreeMap<String, Job>,
-    /// The latest agent job; chat and generation share one run slot per client.
-    agent_job: Option<String>,
+    lanes: BTreeMap<Lane, LaneState>,
     requests: BTreeMap<String, Request>,
     published: BTreeMap<String, Event>,
     retained_bytes: usize,
@@ -254,7 +288,7 @@ impl Coordinator {
                     last_heartbeat: now,
                     closing: false,
                     jobs: BTreeMap::new(),
-                    agent_job: None,
+                    lanes: BTreeMap::new(),
                     requests: BTreeMap::new(),
                     published: BTreeMap::new(),
                     retained_bytes: 0,
@@ -276,9 +310,17 @@ impl Coordinator {
             .ok_or(Error::SessionExpired)
     }
 
-    pub fn begin_close(&mut self, id: &str, now: u64) -> Result<Option<Job>, Error> {
-        self.authorized(id, now)?.closing = true;
-        self.active_agent(id, now)
+    /// Marks the session closing (nothing starts any more) and returns every non-terminal laned
+    /// job, running or queued, for the caller to cancel. Unlaned jobs keep their own close path.
+    pub fn begin_close(&mut self, id: &str, now: u64) -> Result<Vec<Job>, Error> {
+        let session = self.authorized(id, now)?;
+        session.closing = true;
+        Ok(session
+            .jobs
+            .values()
+            .filter(|j| j.kind.lane().is_some() && !j.state.is_terminal())
+            .cloned()
+            .collect())
     }
     pub fn closing(&mut self, id: &str, now: u64) -> Result<bool, Error> {
         Ok(self.authorized(id, now)?.closing)
@@ -295,9 +337,8 @@ impl Coordinator {
         Ok(())
     }
 
-    /// Application port for admission; it is deliberately not an HTTP endpoint. For an agent
-    /// kind, after the idempotent lookup a second active agent job is `Busy` whatever its
-    /// request ID, so a retry with a new ID cannot bypass the gate.
+    /// Application port for admission; it is deliberately not an HTTP endpoint. A laned job is
+    /// returned `Queued` and waits in its lane until [`Self::start_next`] starts it.
     pub fn admit(&mut self, id: &str, now: u64, admission: Admission<'_>) -> Result<Job, Error> {
         let Admission {
             request_id,
@@ -307,7 +348,6 @@ impl Coordinator {
             kind,
             origin,
         } = admission;
-        let agent = kind.uses_agent_slot();
         validate_id(request_id)?;
         validate_id(job_id)?;
         if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -333,14 +373,14 @@ impl Coordinator {
         if session.jobs.contains_key(job_id) {
             return Err(Error::InvalidInput);
         }
-        if agent
-            && session
-                .agent_job
-                .as_ref()
-                .and_then(|j| session.jobs.get(j))
-                .is_some_and(|j| !j.state.is_terminal())
-        {
-            return Err(Error::Busy);
+        let lane = kind.lane();
+        if lane.is_some_and(|l| {
+            session
+                .lanes
+                .get(&l)
+                .is_some_and(|q| q.queue.len() >= l.depth())
+        }) {
+            return Err(Error::Limit);
         }
         let metadata_bytes = request_id.len() + digest.len() + job_id.len() + 2048;
         let bytes = reserved_bytes
@@ -350,13 +390,15 @@ impl Coordinator {
             .retained_bytes
             .checked_add(bytes)
             .ok_or(Error::Limit)?;
-        // Terminal jobs are retained for retries; bytes bound their metadata too.
-        if session
-            .jobs
-            .values()
-            .filter(|j| !j.state.is_terminal())
-            .count()
-            >= limits.optional_jobs
+        // Terminal jobs are retained for retries; bytes bound their metadata too. Queued laned
+        // jobs count toward their lane depth instead.
+        if (lane.is_none()
+            && session
+                .jobs
+                .values()
+                .filter(|j| !j.state.is_terminal() && !waiting(j))
+                .count()
+                >= limits.optional_jobs)
             || total > limits.retained_bytes
         {
             return Err(Error::Limit);
@@ -379,18 +421,88 @@ impl Coordinator {
             },
         );
         session.jobs.insert(job_id.into(), job.clone());
-        if agent {
-            session.agent_job = Some(job_id.into());
+        if let Some(lane) = lane {
+            session
+                .lanes
+                .entry(lane)
+                .or_default()
+                .queue
+                .push_back(job_id.into());
         }
         Ok(job)
     }
 
-    pub fn active_agent(&mut self, id: &str, now: u64) -> Result<Option<Job>, Error> {
-        let s = self.authorized(id, now)?;
-        Ok(s.agent_job
-            .as_ref()
-            .and_then(|id| s.jobs.get(id))
-            .filter(|j| !j.state.is_terminal())
+    pub fn lane_available(&mut self, id: &str, now: u64, lane: Lane) -> Result<bool, Error> {
+        let session = self.authorized(id, now)?;
+        Ok(!session.closing
+            && session
+                .lanes
+                .get(&lane)
+                .is_none_or(|q| q.queue.len() < lane.depth()))
+    }
+    /// Starts the lane's next job when nothing runs in it: the first interactive job in the
+    /// agent lane, otherwise the oldest. The only way a laned job becomes `Running`. Nothing
+    /// starts in a closing session.
+    pub fn start_next(&mut self, id: &str, now: u64, lane: Lane) -> Result<Option<Job>, Error> {
+        let session = self.authorized(id, now)?;
+        if session.closing {
+            return Ok(None);
+        }
+        let jobs = &mut session.jobs;
+        let Some(state) = session.lanes.get_mut(&lane) else {
+            return Ok(None);
+        };
+        if state.running.is_some() {
+            return Ok(None);
+        }
+        let interactive = state
+            .queue
+            .iter()
+            .position(|j| jobs.get(j).is_some_and(|j| j.kind.interactive()));
+        let Some(job_id) = state.queue.remove(interactive.unwrap_or(0)) else {
+            return Ok(None);
+        };
+        let job = jobs.get_mut(&job_id).ok_or(Error::NotFound)?;
+        job.sequence = job.sequence.checked_add(1).ok_or(Error::Limit)?;
+        job.state = JobState::Running;
+        state.running = Some(job_id);
+        Ok(Some(job.clone()))
+    }
+
+    /// The started job's worker exited: its lane may start the next job. Returns the lane.
+    pub fn release(&mut self, id: &str, now: u64, job_id: &str) -> Result<Option<Lane>, Error> {
+        let session = self.authorized(id, now)?;
+        Ok(session.lanes.iter_mut().find_map(|(lane, state)| {
+            (state.running.as_deref() == Some(job_id)).then(|| {
+                state.running = None;
+                *lane
+            })
+        }))
+    }
+
+    /// Whether any job other than a queued laned one is unfinished (settings reload).
+    pub fn has_active(&mut self, id: &str, now: u64) -> Result<bool, Error> {
+        Ok(self
+            .authorized(id, now)?
+            .jobs
+            .values()
+            .any(|j| !j.state.is_terminal() && !waiting(j)))
+    }
+
+    /// The unfinished job with this origin and kind, if any (one turn per chat, one creation
+    /// per date).
+    pub fn active_for(
+        &mut self,
+        id: &str,
+        now: u64,
+        kind: JobKind,
+        origin: &JobOrigin,
+    ) -> Result<Option<Job>, Error> {
+        Ok(self
+            .authorized(id, now)?
+            .jobs
+            .values()
+            .find(|j| j.kind == kind && &j.origin == origin && !j.state.is_terminal())
             .cloned())
     }
 
@@ -485,14 +597,25 @@ impl Coordinator {
         if job.state == state {
             return Ok(job.clone());
         }
+        let laned = job.kind.lane();
         if job.state.is_terminal()
             || (job.state == JobState::Queued && state == JobState::Succeeded)
+            // Only `start_next` starts a laned job.
+            || (laned.is_some() && state == JobState::Running)
         {
             return Err(Error::InvalidTransition);
         }
+        let leaves_queue = job.state == JobState::Queued;
         job.sequence = job.sequence.checked_add(1).ok_or(Error::Limit)?;
         job.state = state;
-        Ok(job.clone())
+        let job = job.clone();
+        // A queued job that ends never starts; a running one keeps its lane until `release`.
+        if let Some(lane) = laned.filter(|_| leaves_queue)
+            && let Some(q) = self.authorized(id, now)?.lanes.get_mut(&lane)
+        {
+            q.queue.retain(|j| *j != job.id);
+        }
+        Ok(job)
     }
 
     /// Fails a job with a stable code, kept on the job for `get`. Like `transition`, failing an
@@ -650,6 +773,11 @@ impl Coordinator {
                 .collect(),
         ))
     }
+}
+
+/// A laned job still waiting for its lane.
+fn waiting(job: &Job) -> bool {
+    job.state == JobState::Queued && job.kind.lane().is_some()
 }
 
 fn validate_id(value: &str) -> Result<(), Error> {

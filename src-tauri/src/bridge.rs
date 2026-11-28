@@ -3,7 +3,7 @@ mod calendar;
 mod chat;
 mod export;
 mod generation;
-mod illustrated;
+pub(crate) mod illustrated;
 mod images;
 pub use images::{ImageEngine, ImageEngines};
 mod imports;

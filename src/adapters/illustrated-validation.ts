@@ -139,3 +139,68 @@ export function illustratedPhotoDto(value: unknown): Uint8Array {
 export function illustratedAcceptedDto(value: unknown): { job_id: string } {
   return { job_id: importJobDto(obj(value).job).id };
 }
+
+export function illustratedCandidatesDto(
+  value: unknown,
+): import("../application/illustrated/contracts").CandidateSet {
+  if (typeof value !== "object" || value === null)
+    throw new Error("Invalid candidates");
+  const v =
+    value as import("../application/illustrated/contracts").CandidateSet;
+  const uuid = (s: unknown) =>
+    typeof s === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(s);
+  if (
+    typeof v.date !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/u.test(v.date) ||
+    !uuid(v.set_id) ||
+    typeof v.created_at !== "string" ||
+    typeof v.markdown !== "string" ||
+    v.markdown.length > 1024 * 1024 ||
+    typeof v.stale !== "boolean" ||
+    !Number.isSafeInteger(v.bytes) ||
+    v.bytes < 0 ||
+    !Array.isArray(v.slots) ||
+    !v.slots.length ||
+    v.slots.length > 99
+  )
+    throw new Error("Invalid candidates");
+  if (
+    v.renders !== undefined &&
+    (!Array.isArray(v.renders) ||
+      v.renders.length > 65 ||
+      v.renders.some(
+        (r) =>
+          !r ||
+          !uuid(r.id) ||
+          !Number.isInteger(r.slot) ||
+          r.slot < 1 ||
+          r.slot > v.slots.length ||
+          !["queued", "running"].includes(r.state),
+      ))
+  )
+    throw new Error("Invalid render jobs");
+  for (const [i, s] of v.slots.entries()) {
+    if (
+      !s ||
+      s.index !== i + 1 ||
+      typeof s.alt !== "string" ||
+      s.alt.length > 1024 ||
+      !Number.isSafeInteger(s.queued) ||
+      s.queued < 0 ||
+      !Array.isArray(s.candidates) ||
+      s.candidates.length + s.queued > 24 ||
+      s.candidates.some(
+        (c) =>
+          !c ||
+          !uuid(c.id) ||
+          !Number.isSafeInteger(c.seed) ||
+          c.seed < 0 ||
+          c.seed > 4294967295,
+      ) ||
+      (s.pick !== null && !s.candidates.some((c) => c.id === s.pick))
+    )
+      throw new Error("Invalid candidates");
+  }
+  return v;
+}

@@ -10,6 +10,7 @@ mod exports;
 mod generations;
 mod guard;
 mod illustrated;
+mod illustrated_candidates;
 mod images;
 mod imports;
 mod jobs;
@@ -77,6 +78,10 @@ pub struct ServerState {
         diary_application::illustrated::SharedStore,
         diary_application::illustrated::Settings,
     )>,
+    candidates: Option<Arc<dyn diary_application::illustrated::Candidates>>,
+    render_jobs: Mutex<std::collections::BTreeMap<String, illustrated_candidates::RenderJob>>,
+    render_admission: Mutex<()>,
+    starters: Mutex<std::collections::BTreeMap<String, Box<dyn FnOnce() + Send>>>,
     illustrated_jobs:
         Mutex<std::collections::BTreeMap<String, diary_application::illustrated::JobProgress>>,
     images: Arc<diary_application::image::Registry>,
@@ -125,6 +130,10 @@ impl ServerState {
             exports: None,
             export_jobs: Mutex::new(std::collections::BTreeMap::new()),
             illustrated: None,
+            candidates: None,
+            render_jobs: Mutex::new(Default::default()),
+            render_admission: Mutex::new(()),
+            starters: Mutex::new(Default::default()),
             illustrated_jobs: Mutex::new(Default::default()),
             images: Arc::new(Default::default()),
             profiles: None,
@@ -239,6 +248,19 @@ impl ServerState {
             .lease_ended = Some(hook);
     }
     fn lease_ended(&self) {
+        let queued: Vec<_> = self.starters.lock().unwrap().keys().cloned().collect();
+        self.starters.lock().unwrap().clear();
+        self.render_jobs.lock().unwrap().retain(|id, j| {
+            diary_application::agent::Run::from(j.cancel.clone()).request_cancel();
+            !queued.contains(id)
+        });
+        if let Some(store) = &self.candidates {
+            let _ = store.drop_waiting();
+        }
+        self.illustrated_jobs
+            .lock()
+            .unwrap()
+            .retain(|id, _| !queued.contains(id));
         // The chat and its transcript belong to the lease; a running turn is cancelled first.
         self.illustrated_jobs.lock().unwrap().retain(|_, job| {
             job.run.request_cancel();
@@ -280,6 +302,12 @@ impl ServerState {
         Arc::get_mut(state)
             .expect("startup precedes shared use")
             .agent_runner = Some(runner);
+    }
+    pub fn set_candidates(
+        state: &mut Arc<Self>,
+        store: Arc<dyn diary_application::illustrated::Candidates>,
+    ) {
+        Arc::get_mut(state).expect("startup unshared").candidates = Some(store);
     }
     pub fn set_illustrated(
         state: &mut Arc<Self>,
@@ -355,6 +383,7 @@ impl ServerState {
             .unwrap()
             .values()
             .any(|job| !job.terminal)
+            || !self.render_jobs.lock().unwrap().is_empty()
         {
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
@@ -424,6 +453,26 @@ pub fn router(state: Arc<ServerState>) -> Router {
             get(illustrated::read)
                 .post(illustrated::create)
                 .delete(illustrated::delete),
+        )
+        .route(
+            "/api/v1/illustrated/{date}/candidates",
+            get(illustrated_candidates::get).delete(illustrated_candidates::discard),
+        )
+        .route(
+            "/api/v1/illustrated/{date}/candidates/publish",
+            post(illustrated_candidates::publish),
+        )
+        .route(
+            "/api/v1/illustrated/{date}/candidates/{slot}/reroll",
+            post(illustrated_candidates::reroll),
+        )
+        .route(
+            "/api/v1/illustrated/{date}/candidates/{slot}/pick",
+            axum::routing::put(illustrated_candidates::pick),
+        )
+        .route(
+            "/api/v1/illustrated/{date}/candidates/{slot}/{candidate}",
+            get(illustrated_candidates::photo),
         )
         .route(
             "/api/v1/illustrated/{date}/photos/{n}",

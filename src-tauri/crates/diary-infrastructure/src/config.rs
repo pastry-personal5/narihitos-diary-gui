@@ -263,7 +263,8 @@ pub fn parse(bytes: &[u8]) -> Result<Config, ConfigError> {
         n.pages
             .sort_by_key(|p| matches!(p.kind, NotionKind::Illustrated));
     }
-    if !(1..=99).contains(&config.illustrated.max_photos)
+    if !(1..=12).contains(&config.illustrated.candidates)
+        || !(1..=99).contains(&config.illustrated.max_photos)
         || config
             .illustrated
             .engine
@@ -614,12 +615,18 @@ pub fn select_executable(
 #[derive(Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct IllustratedConfig {
+    #[serde(default = "default_candidates")]
+    pub candidates: usize,
     pub engine: Option<String>,
     pub max_photos: usize,
+}
+fn default_candidates() -> usize {
+    3
 }
 impl Default for IllustratedConfig {
     fn default() -> Self {
         Self {
+            candidates: 3,
             engine: None,
             max_photos: 4,
         }

@@ -106,12 +106,41 @@
       "effective engine selection",
     );
     await click("Go back");
+    async function publishCandidates() {
+      const set = await wait(async () => {
+        try {
+          const value = await invoke("get_illustrated_candidates", { date });
+          return (
+            value.slots.every(
+              (slot) => slot.queued === 0 && slot.candidates.length > 0,
+            ) && value
+          );
+        } catch {
+          return false;
+        }
+      }, "candidate rendering completion");
+      for (const slot of set.slots) {
+        const name = `Pick slot ${slot.index} candidate 1`;
+        await click(name);
+        await wait(
+          () => button(name)?.getAttribute("aria-pressed") === "true",
+          "candidate pick acknowledgement",
+        );
+      }
+      await click("Publish Illustrated diary");
+      await wait(
+        async () =>
+          (await invoke("read_illustrated", { date })).version === set.set_id,
+        "candidate publication",
+      );
+    }
     report("create");
     await click("Create Illustrated Diary");
     await wait(
       () => document.querySelector('[aria-label="Illustrated diary viewer"]'),
       "creation completion opens viewer",
     );
+    await publishCandidates();
     const first = await invoke("read_illustrated", { date });
     check(first.photos.length >= 1, "photo manifest");
     async function loadedPhotos() {
@@ -167,6 +196,7 @@
     );
     report("replace");
     await click("Create Illustrated Diary");
+    await publishCandidates();
     await wait(async () => {
       const entry = await invoke("read_illustrated", { date });
       return entry.version !== first.version;
@@ -190,7 +220,7 @@
       () =>
         document
           .querySelector('[aria-label="Global Messages"]')
-          ?.textContent.includes("Open it from the Illustrated tab"),
+          ?.textContent.includes("Illustrated text ready"),
       "background completion Global Message",
     );
     check(
@@ -201,6 +231,7 @@
     );
     await click("Illustrated tab");
     await click(`${date} · Illustrated`);
+    await publishCandidates();
     await loadedPhotos();
     report("reconnect");
     await click("Settings");

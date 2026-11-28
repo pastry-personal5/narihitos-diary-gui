@@ -263,7 +263,7 @@ async fn run() -> Result<(), &'static str> {
             Arc::new(diary_infrastructure::authentic::Sha256Hasher),
         );
     }
-    let illustrated_store: Option<diary_application::illustrated::SharedStore> =
+    let illustrated_store: Option<Arc<diary_infrastructure::illustrated::Store>> =
         if workspace.readiness == Readiness::Ready {
             Some(Arc::new(
                 diary_infrastructure::illustrated::Store::open(config.paths.entries_root.clone())
@@ -339,10 +339,12 @@ async fn run() -> Result<(), &'static str> {
         .map_err(|_| "image configuration unavailable")?;
     diary_api::ServerState::set_images(&mut state, images.clone());
     if let Some(store) = illustrated_store {
+        diary_api::ServerState::set_candidates(&mut state, store.clone());
         diary_api::ServerState::set_illustrated(
             &mut state,
             store,
             diary_application::illustrated::Settings {
+                candidates: config.illustrated.candidates,
                 engine: config.illustrated.engine.clone(),
                 max_photos: config.illustrated.max_photos,
             },

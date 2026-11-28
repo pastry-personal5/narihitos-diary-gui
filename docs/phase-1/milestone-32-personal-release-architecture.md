@@ -4,6 +4,19 @@ Status: Active
 
 Execute the [release checklist](milestone-32-personal-release-overview.md) against the final ordinary packaged app and standalone server. Reuse existing verification tools and application boundaries; fix demonstrated defects with code, regression coverage and docs together. Planning does not certify a capability or authorize new dependencies.
 
+## Codex upgrade compatibility follow-up (2026-11-25)
+
+Replace the Codex protocol exact string comparison with a dependency-free,
+strict numeric stable-version comparison against 0.167.0. Keep the existing
+fixed invocation, profile isolation, model pins, supervision and validated
+last-message contract. New JSON event kinds and extra fields remain tolerated;
+malformed JSON, missing completion, failures and invalid final output still fail.
+Regression tests exercise the minimum, installed and hypothetical future versions
+through both checks and execution. Run the existing env-gated live suite with
+synthetic data on installed 0.172.0, then the full gate. Future versions are
+attempted without an upper bound; this is not a guarantee of upstream protocol
+or model compatibility.
+
 ## Illustrated generation diagnostics follow-up (2026-11-14)
 
 Extend the existing typed logging and read-only trace paths for the observed

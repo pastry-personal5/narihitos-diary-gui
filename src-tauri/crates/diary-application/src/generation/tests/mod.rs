@@ -52,7 +52,7 @@ fn coordinator() -> Coordinator {
     c
 }
 fn admit(store: &mut Store, coord: &mut Coordinator, id: &str, f: GenerationContext) -> Shared {
-    let (job, g) = store
+    let (_job, g) = store
         .admit(
             coord,
             Admission {
@@ -65,9 +65,7 @@ fn admit(store: &mut Store, coord: &mut Coordinator, id: &str, f: GenerationCont
             f,
         )
         .unwrap();
-    coord
-        .transition("s", 0, &job.id, JobState::Running)
-        .unwrap();
+    coord.start_next("s", 0, crate::Lane::Agent).unwrap();
     g
 }
 fn candidate() -> Result<AgentOutput, AgentError> {
@@ -124,6 +122,7 @@ fn terminal(store: &Store, c: &mut Coordinator, g: &Shared) {
     let id = g.job_id.clone();
     drop(g);
     c.transition("s", 0, &id, state).unwrap();
+    c.release("s", 0, &id).unwrap();
     store.settle(c, "s", 0, &id).unwrap();
 }
 struct Imports {

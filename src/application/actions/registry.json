@@ -63,8 +63,8 @@
     },
     {
       "id": "ai.activity.open",
-      "label": "Open AI Activities",
-      "info": "Opens the AI Activities dialog with run details and results.",
+      "label": "Open Activities",
+      "info": "Opens the Activities dialog with run details and results.",
       "scope": "app",
       "defaults": []
     },

@@ -31,10 +31,8 @@ export class ChatParagraphReviewer implements ParagraphReviewer {
     if (!this.available) throw new Error("unavailable");
     const requestId = crypto.randomUUID();
     let jobId: string | null = null;
-    let lastStage: string | null | undefined;
     const progress = (stage: string | null) => {
-      if (local.signal.aborted || stage === lastStage) return;
-      lastStage = stage;
+      if (local.signal.aborted) return;
       request.onProgress?.({ requestId, jobId, stage });
     };
     let id: string | null = null;
@@ -81,15 +79,24 @@ export class ChatParagraphReviewer implements ParagraphReviewer {
         request.locale,
       );
       progress("starting_agent");
-      jobId = (await this.transport.sendChat!(id, requestId, message, null))
-        .job_id;
+      jobId = (
+        await this.transport.sendChat!(
+          id,
+          requestId,
+          message,
+          null,
+          request.baselineDate,
+        )
+      ).job_id;
       progress("waiting_for_output");
       while (!local.signal.aborted) {
         const result = await this.transport.getChat!(id);
         if (local.signal.aborted) throw new Error("cancelled");
+        if (result.turn?.state === "queued") progress("queued");
         if (result.turn?.state === "running") progress(result.turn.stage);
-        if (result.turn && result.turn.state !== "running") {
-          if (result.turn.state !== "done") throw new Error("review_failed");
+        if (result.turn && !["queued", "running"].includes(result.turn.state)) {
+          if (result.turn.state !== "done")
+            throw new Error(result.turn.error_code ?? "review_failed");
           return (
             result.transcript.filter((item) => item.role === "assistant").at(-1)
               ?.text ?? ""

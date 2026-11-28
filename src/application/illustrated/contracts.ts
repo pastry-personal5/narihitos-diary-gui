@@ -42,6 +42,17 @@ export interface IllustratedProgress {
 }
 /** Optional in older/fake bridges; absence leaves the feature unavailable. */
 export interface IllustratedBridge {
+  getIllustratedCandidates?(date: string): Promise<CandidateSet>;
+  updateIllustratedCandidates?(
+    date: string,
+    input: CandidateUpdate,
+  ): Promise<void>;
+  readIllustratedCandidatePhoto?(
+    date: string,
+    setId: string,
+    slot: number,
+    candidate: string,
+  ): Promise<Uint8Array>;
   listIllustrated?(): Promise<string[]>;
   readIllustrated?(date: string): Promise<IllustratedEntry>;
   createIllustrated?(
@@ -59,3 +70,27 @@ export interface IllustratedBridge {
 }
 export const illustratedRunning = (job: SnapshotJob) =>
   job.kind === "illustrated" && ["queued", "running"].includes(job.state);
+
+export interface CandidateSet {
+  renders?: { id: string; slot: number; state: "queued" | "running" }[];
+  date: string;
+  set_id: string;
+  created_at: string;
+  markdown: string;
+  stale: boolean;
+  bytes: number;
+  slots: {
+    index: number;
+    alt: string;
+    pick: string | null;
+    queued: number;
+    candidates: { id: string; seed: number }[];
+  }[];
+}
+export interface CandidateUpdate {
+  setId: string;
+  action: "reroll" | "pick" | "publish" | "discard";
+  slot?: number;
+  candidateId?: string;
+  requestId?: string;
+}

@@ -147,7 +147,7 @@ describe("generation preparation and session controller", () => {
     expect(controller.state.jobs.size).toBe(0);
     expect(server.bridge.startGeneration).toHaveBeenCalledTimes(1);
   });
-  it("shows disabled reasons for selection, ineligible selection, profile and chat busy", async () => {
+  it("shows disabled reasons for selection, ineligible selection, profile while unrelated chat queues", async () => {
     const { server, controller } = await readyGeneration();
     vi.mocked(server.preparation.selected).mockReturnValue([]);
     expect(controller.reason("2026-11-06", "ko-KR")).toMatch(
@@ -157,7 +157,9 @@ describe("generation preparation and session controller", () => {
       /ineligible/,
     );
     vi.mocked(server.preparation.chatRunning).mockReturnValue(true);
-    expect(controller.reason("2026-11-06", "ko-KR")).toMatch(/AI Chat/);
+    expect(controller.reason("2026-11-06", "ko-KR")).toMatch(
+      /Select at least one/,
+    );
     vi.mocked(server.preparation.chatRunning).mockReturnValue(false);
     controller.selectProfile("missing");
     expect(controller.reason("2026-11-06", "ko-KR")).toMatch(/No ready/);

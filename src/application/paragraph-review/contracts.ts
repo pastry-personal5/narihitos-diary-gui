@@ -20,6 +20,7 @@ export interface ParagraphReviewEditor {
   focus(): void;
 }
 export interface ParagraphReviewRequest {
+  baselineDate?: string;
   text: string;
   context: ParagraphReviewSnippet[] | Promise<ParagraphReviewSnippet[]>;
   profile: { alias: string; type: string };
@@ -43,6 +44,7 @@ export interface ParagraphReviewer {
   review(request: ParagraphReviewRequest, signal: AbortSignal): Promise<string>;
 }
 export interface ParagraphReviewContext {
+  date?: string;
   editor: ParagraphReviewEditor | null;
   profile: ParagraphReviewRequest["profile"] | null;
   locale: string | null;

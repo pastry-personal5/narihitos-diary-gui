@@ -87,7 +87,7 @@ fn shared_transient_cap_charges_generation_and_preserves_metadata() {
     let mut c = Coordinator::new(
         "i".into(),
         Limits {
-            retained_bytes: MAX_STORE_BYTES - 1,
+            retained_bytes: reservation(&frozen(1)) - 1,
             ..Limits::default()
         },
     );

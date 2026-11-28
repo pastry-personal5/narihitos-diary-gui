@@ -22,8 +22,7 @@ it("shows brief live activity and never claims stale work is still running", () 
     );
   baseline([]);
   const ui = render(<AIActivityStatus store={store} />);
-  const status = () =>
-    screen.getByLabelText("AI Activities status").textContent;
+  const status = () => screen.getByLabelText("Activities status").textContent;
   expect(status()).toBe("AI idle");
   ui.rerender(
     <AIActivityStatus store={store} preparing="Sending AI Chat message" />,
@@ -59,6 +58,6 @@ it("shows brief live activity and never claims stale work is still running", () 
   );
   expect(status()).toBe("AI idle · 1 unread results");
   expect(
-    screen.getByLabelText("AI Activities status").getAttribute("aria-live"),
+    screen.getByLabelText("Activities status").getAttribute("aria-live"),
   ).toBe("off");
 });

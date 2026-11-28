@@ -201,3 +201,199 @@ mod tests {
         );
     }
 }
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateSet {
+    pub date: String,
+    pub set_id: String,
+    pub created_at: String,
+    pub markdown: String,
+    pub stale: bool,
+    pub bytes: u64,
+    pub slots: Vec<CandidateSlot>,
+    #[serde(default)]
+    pub renders: Vec<CandidateRender>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateRender {
+    pub id: String,
+    pub slot: usize,
+    pub state: String,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateSlot {
+    pub index: usize,
+    pub alt: String,
+    pub pick: Option<String>,
+    pub queued: usize,
+    pub candidates: Vec<CandidateImage>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateImage {
+    pub id: String,
+    pub seed: u32,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CandidateAction {
+    Reroll,
+    Pick,
+    Publish,
+    Discard,
+}
+impl Bridge {
+    pub async fn get_illustrated_candidates(
+        &self,
+        date: String,
+    ) -> Result<CandidateSet, AuthenticError> {
+        if !date_shape(&date) {
+            return Err(invalid());
+        }
+        let v: CandidateSet = self
+            .authentic(
+                Method::GET,
+                &format!("/illustrated/{date}/candidates"),
+                None,
+            )
+            .await?;
+        let uuid = diary_application::diagnostics::valid_uuid;
+        if v.renders.len() > 65
+            || v.renders.iter().any(|r| {
+                !super::valid_id(&r.id)
+                    || r.slot == 0
+                    || r.slot > v.slots.len()
+                    || !["queued", "running"].contains(&r.state.as_str())
+            })
+            || v.date != date
+            || !uuid(&v.set_id)
+            || v.markdown.len() > 1024 * 1024
+            || v.slots.is_empty()
+            || v.slots.len() > 99
+            || v.slots.iter().enumerate().any(|(i, s)| {
+                s.index != i + 1
+                    || s.alt.len() > 1024
+                    || s.candidates.len() + s.queued > 24
+                    || s.candidates.iter().any(|c| !uuid(&c.id))
+                    || s.pick
+                        .as_ref()
+                        .is_some_and(|id| !s.candidates.iter().any(|c| &c.id == id))
+            })
+        {
+            return Err(invalid());
+        }
+        Ok(v)
+    }
+    pub async fn update_illustrated_candidates(
+        &self,
+        date: String,
+        set_id: String,
+        action: CandidateAction,
+        slot: Option<u8>,
+        candidate_id: Option<String>,
+        request_id: Option<String>,
+    ) -> Result<(), AuthenticError> {
+        if !date_shape(&date)
+            || !diary_application::diagnostics::valid_uuid(&set_id)
+            || slot.is_some_and(|n| n == 0 || n > 99)
+            || candidate_id
+                .as_ref()
+                .is_some_and(|id| !diary_application::diagnostics::valid_uuid(id))
+            || request_id.as_ref().is_some_and(|id| !super::valid_id(id))
+        {
+            return Err(invalid());
+        }
+        let (method, suffix) = match action {
+            CandidateAction::Reroll if slot.is_some() && request_id.is_some() => {
+                (Method::POST, format!("/{}/reroll", slot.unwrap()))
+            }
+            CandidateAction::Pick if slot.is_some() && candidate_id.is_some() => {
+                (Method::PUT, format!("/{}/pick", slot.unwrap()))
+            }
+            CandidateAction::Publish => (Method::POST, "/publish".into()),
+            CandidateAction::Discard => (Method::DELETE, String::new()),
+            _ => return Err(invalid()),
+        };
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Ack {
+            ok: bool,
+        }
+        let ack: Ack = self
+            .authentic(
+                method,
+                &format!("/illustrated/{date}/candidates{suffix}"),
+                Some(json!({"set_id":set_id,"candidate_id":candidate_id,"request_id":request_id})),
+            )
+            .await?;
+        if !ack.ok {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+    pub async fn read_illustrated_candidate_photo(
+        &self,
+        date: String,
+        set_id: String,
+        slot: u8,
+        candidate: String,
+    ) -> Result<Vec<u8>, AuthenticError> {
+        let uuid = diary_application::diagnostics::valid_uuid;
+        if !date_shape(&date) || !uuid(&set_id) || !uuid(&candidate) || slot == 0 || slot > 99 {
+            return Err(invalid());
+        }
+        let c = self.connection.lock().await;
+        let d = c
+            .discovery
+            .as_ref()
+            .ok_or_else(|| AuthenticError::new("disconnected"))?;
+        let url = format!(
+            "{}/api/v1/illustrated/{date}/candidates/{slot}/{candidate}?set_id={set_id}",
+            d.origin
+        );
+        let token = d.token.clone();
+        let session = c.session.clone().ok_or_else(invalid)?;
+        drop(c);
+        let mut r = self
+            .client
+            .get(url)
+            .bearer_auth(token)
+            .header("x-diary-session", session)
+            .header("x-diary-trace-id", super::new_trace())
+            .send()
+            .await
+            .map_err(|_| invalid())?;
+        if !r.status().is_success()
+            || r.headers()
+                .get("content-type")
+                .and_then(|s| s.to_str().ok())
+                != Some("image/png")
+        {
+            return Err(invalid());
+        }
+        let mut bytes = vec![];
+        while let Some(chunk) = r.chunk().await.map_err(|_| invalid())? {
+            if bytes.len() + chunk.len() > 32 * 1024 * 1024 {
+                return Err(invalid());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return Err(invalid());
+        }
+        Ok(bytes)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CandidateChange {
+    pub set_id: String,
+    pub action: CandidateAction,
+    pub slot: Option<u8>,
+    pub candidate_id: Option<String>,
+    pub request_id: Option<String>,
+}

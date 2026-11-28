@@ -15,6 +15,7 @@ export interface ChatContext {
 export function activitySummary(c: AIChatController, now: number): string {
   const { chat, startedAt } = c.state;
   if (!c.running) return "";
+  if (chat?.turn?.state === "queued") return "AI Chat: Queued";
   const stage = chat?.turn?.stage ? STAGE_TEXT[chat.turn.stage] : "Submitting";
   const secs =
     startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));

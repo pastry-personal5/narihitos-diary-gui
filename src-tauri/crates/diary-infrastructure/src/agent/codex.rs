@@ -1,4 +1,4 @@
-//! Codex adapter for `codex-cli 0.167.0` only: status check, fixed-argv one-shot run, NDJSON event
+//! Codex adapter for stable `codex-cli >= 0.167.0`: status check, fixed-argv one-shot run, NDJSON event
 //! parsing and error mapping. Every flag lives in `argv`; no diary or chat text ever reaches argv,
 //! logs or `AgentError`. Output is accepted only through the M16 validators and `Run`.
 use super::{
@@ -14,7 +14,24 @@ use diary_application::agent::*;
 use serde_json::Value;
 use std::{ffi::OsString, os::unix::fs::OpenOptionsExt, path::Path, sync::Arc};
 
-pub const SUPPORTED_VERSION: &str = "codex-cli 0.167.0";
+/// Oldest supported stable CLI; newer releases use the same validated protocol.
+pub const MINIMUM_VERSION: (u64, u64, u64) = (0, 167, 0);
+
+fn stable_version(text: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = text.strip_prefix("codex-cli ")?.split('.');
+    let mut component = || {
+        let part = parts.next()?;
+        if part.is_empty()
+            || !part.bytes().all(|b| b.is_ascii_digit())
+            || (part.len() > 1 && part.starts_with('0'))
+        {
+            return None;
+        }
+        part.parse::<u64>().ok()
+    };
+    let version = (component()?, component()?, component()?);
+    parts.next().is_none().then_some(version)
+}
 
 pub use super::host::{GENERATION_SCHEMA, classify, sweep_stale_runs};
 
@@ -148,7 +165,7 @@ impl CodexAdapter {
 }
 
 impl Codex {
-    /// Fixed argv for 0.167.0. Values come from assets and private paths only.
+    /// Stable exec protocol argv, available since the minimum supported version. Values come from assets and private paths only.
     fn argv(
         model: &str,
         effort: &str,
@@ -200,7 +217,7 @@ impl Protocol for Codex {
             vec![("CODEX_HOME".into(), home.as_os_str().to_owned())],
         )
     }
-    /// `Ok` only for the allowlisted version.
+    /// Attempt newer stable releases without an upper bound; runs still validate the protocol.
     fn version(&self, ctx: &AgentProtocolContext, cancel: &CancelToken) -> Result<(), Reason> {
         let (o, text) = ctx
             .probe(&["--version"], cancel)
@@ -209,7 +226,7 @@ impl Protocol for Codex {
             return Err(probe_fault(&o));
         }
         let first = text.lines().next().unwrap_or_default().trim();
-        if first == SUPPORTED_VERSION {
+        if stable_version(first).is_some_and(|v| v >= MINIMUM_VERSION) {
             Ok(())
         } else if first.starts_with("codex-cli ") {
             Err(Reason::VersionUnsupported)

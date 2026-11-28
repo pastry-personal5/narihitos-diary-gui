@@ -17,7 +17,6 @@ export function AIChat({
   connected,
   locale,
   context,
-  otherRun = null,
   coordinated = false,
 }: {
   controller: AIChatController;
@@ -46,15 +45,13 @@ export function AIChat({
       ? "AI Chat is unavailable."
       : !connected
         ? "The server is disconnected."
-        : otherRun
-          ? `An AI run is active for ${otherRun}; wait for it or cancel it.`
-          : !s.profile
-            ? "No chat-capable profile is configured."
-            : !locale
-              ? "Choose a Writing Language in Settings."
-              : running
-                ? "A reply is in progress."
-                : null;
+        : !s.profile
+          ? "No chat-capable profile is configured."
+          : !locale
+            ? "Choose a Writing Language in Settings."
+            : running
+              ? "A reply is in progress."
+              : null;
   function submit() {
     if (reason) return;
     if (clearCommand) {

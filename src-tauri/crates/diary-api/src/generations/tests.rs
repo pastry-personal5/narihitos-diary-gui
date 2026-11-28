@@ -236,7 +236,7 @@ impl PromptResolver for Runner {
 }
 impl AgentRunner for Runner {
     fn check(&self, _: &ProfileHandle) -> ProfileCheck {
-        unreachable!()
+        ProfileStatus::Ready.into()
     }
     fn run_prepared(
         &self,
@@ -520,7 +520,7 @@ async fn refusals_and_failure_reports_a_code_and_no_text() {
     }
 }
 #[tokio::test]
-async fn cancel_preserves_busy_until_acknowledged_and_drops_late_success() {
+async fn cancel_holds_lane_until_acknowledged_and_drops_late_success() {
     for kind in AgentKind::ALL {
         let f = setup(kind, true, false, false);
         f.runner.ack.store(false, Ordering::SeqCst);
@@ -539,8 +539,8 @@ async fn cancel_preserves_busy_until_acknowledged_and_drops_late_success() {
         assert_eq!(
             call(&f.s, "POST", "/api/v1/generations", Some(input("other", 1)))
                 .await
-                .1["error"]["code"],
-            "busy"
+                .1["job"]["state"],
+            "queued"
         );
         assert_eq!(
             call(&f.s, "DELETE", &format!("/api/v1/generations/{id}"), None)
@@ -882,4 +882,88 @@ async fn terminal_generation_cancel_returns_current_job_with_progress() {
     assert_eq!(v["sequence"], done["job"]["sequence"]);
     assert!(v["progress"].is_object(), "{v}");
     assert_ne!(v["cancellation_requested"], true);
+}
+
+fn hold_agent_lane(s: &Arc<ServerState>) {
+    let mut c = s.coordinator.lock().unwrap();
+    c.admit(
+        SESSION,
+        s.now(),
+        diary_application::Admission::new(
+            "blocker",
+            &"b".repeat(64),
+            "blocker",
+            0,
+            JobKind::Generation,
+        ),
+    )
+    .unwrap();
+    c.start_next(SESSION, s.now(), diary_application::Lane::Agent)
+        .unwrap();
+}
+#[tokio::test]
+async fn queued_generation_rechecks_baseline_before_any_agent_call() {
+    let f = setup(AgentKind::Codex, false, false, false);
+    hold_agent_lane(&f.s);
+    let id = start(&f, "waiting", 1).await;
+    assert_eq!(
+        call(&f.s, "GET", &format!("/api/v1/jobs/{id}"), None)
+            .await
+            .1["state"],
+        "queued"
+    );
+    f.entry.present.store(true, Ordering::SeqCst);
+    crate::jobs::finish(&f.s, SESSION, "blocker", JobState::Succeeded);
+    let result = terminal(&f, &id).await;
+    assert_eq!(result["job"]["state"], "failed");
+    assert_eq!(result["progress"]["error_code"], "input_changed");
+    assert_eq!(f.runner.calls.load(Ordering::SeqCst), 0);
+}
+#[tokio::test]
+async fn queued_paragraph_review_rechecks_saved_entry_before_any_agent_call() {
+    let f = setup(AgentKind::Codex, false, false, false);
+    hold_agent_lane(&f.s);
+    let (status, chat) = call(
+        &f.s,
+        "POST",
+        "/api/v1/chats",
+        Some(json!({"profile":"main","locale":"en-US","purpose":"paragraph_review"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let chat = chat["chat_id"].as_str().unwrap();
+    let (status,accepted)=call(&f.s,"POST",&format!("/api/v1/chats/{chat}/turns"),Some(json!({"request_id":"review-wait","message":"review paragraph","document":null,"baseline_date":"2026-11-06"}))).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let id = accepted["job"]["id"].as_str().unwrap();
+    f.entry.present.store(true, Ordering::SeqCst);
+    crate::jobs::finish(&f.s, SESSION, "blocker", JobState::Succeeded);
+    for _ in 0..100 {
+        let job = call(&f.s, "GET", &format!("/api/v1/jobs/{id}"), None)
+            .await
+            .1;
+        if job["state"] == "failed" {
+            assert_eq!(job["error_code"], "input_changed");
+            assert_eq!(f.runner.calls.load(Ordering::SeqCst), 0);
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    panic!("queued paragraph review did not finish");
+}
+
+#[tokio::test]
+async fn queued_generation_rejects_a_new_draft_review_without_another_agent_call() {
+    let mut f = setup(AgentKind::Codex, false, false, false);
+    ServerState::set_review_hasher(&mut f.s, Arc::new(TestHash));
+    let candidate = ready_candidate(&f).await;
+    let calls = f.runner.calls.load(Ordering::SeqCst);
+    hold_agent_lane(&f.s);
+    let waiting = start(&f, "wait-for-review-check", 1).await;
+    let (status, view) = review_start(&f, &candidate).await;
+    assert_eq!(status, StatusCode::CREATED, "{view}");
+    crate::jobs::finish(&f.s, SESSION, "blocker", JobState::Succeeded);
+    let result = terminal(&f, &waiting).await;
+    assert_eq!(result["job"]["state"], "failed");
+    assert_eq!(result["progress"]["error_code"], "review_active");
+    assert_eq!(f.runner.calls.load(Ordering::SeqCst), calls);
 }

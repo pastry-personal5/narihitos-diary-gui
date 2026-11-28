@@ -1,3 +1,4 @@
+import { IllustratedCandidates } from "../illustrated/IllustratedCandidates";
 import type { IllustratedController } from "../../application/illustrated/controller";
 import type { ComponentProps } from "react";
 import type { createAppControllers } from "../../application/controllers";
@@ -124,13 +125,19 @@ export function TabbedEditor({
               Delete Illustrated diary
             </button>
           </div>
+          {illustrated && active.date && (
+            <IllustratedCandidates
+              controller={illustrated.candidates}
+              date={active.date}
+            />
+          )}
           {active.loading && <p role="status">Loading Illustrated diary…</p>}
           {active.stale && (
             <p>
               Retained copy; reconnect or refresh to check the current version.
             </p>
           )}
-          {active.error && (
+          {active.error && active.error !== "not_found" && (
             <p role="alert">
               Illustrated diary could not be refreshed.{" "}
               <button onClick={() => void model.resources.retryActiveLoad()}>

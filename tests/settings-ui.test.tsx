@@ -562,7 +562,7 @@ it("orders Settings categories and persists independent ready indicator toggles"
   const adapter = bridge(fake);
   const first = render(<App bridge={adapter} />);
   await waitFor(() =>
-    expect(screen.getByLabelText("AI Activities status")).toBeTruthy(),
+    expect(screen.getByLabelText("Activities status")).toBeTruthy(),
   );
   await openSettings("Status Line");
   const nav = screen.getByRole("navigation", { name: "Settings sections" });
@@ -647,7 +647,7 @@ it("hides and restores the ready label without hiding operational status", async
   await waitFor(() =>
     expect(within(footer).queryByText("Chat ready")).toBeNull(),
   );
-  expect(within(footer).getByLabelText("AI Activities status")).toBeTruthy();
+  expect(within(footer).getByLabelText("Activities status")).toBeTruthy();
   fireEvent.click(toggle);
   await waitFor(() =>
     expect(within(footer).getByText("Chat ready")).toBeTruthy(),

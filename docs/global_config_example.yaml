@@ -36,3 +36,7 @@ notion: # omit to disable Notion export
       root_page_id: "01234567-89ab-cdef-0123-456789abcdef"
     - type: illustrated
       root_page_id: "01234567-89ab-cdef-0123-456789abcdee"
+
+illustrated:
+  max_photos: 4
+  candidates: 3 # 1–12 per slot; Re-roll adds this many; restart to change

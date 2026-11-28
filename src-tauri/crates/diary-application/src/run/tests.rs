@@ -147,7 +147,7 @@ fn coordinator() -> Coordinator {
 }
 
 #[test]
-fn second_run_is_busy() {
+fn second_run_queues() {
     let mut c = coordinator();
     c.admit(
         "client",
@@ -160,8 +160,10 @@ fn second_run_is_busy() {
             "client",
             0,
             crate::Admission::new("r2", OTHER, "j2", 10, crate::JobKind::Chat)
-        ),
-        Err(Error::Busy)
+        )
+        .unwrap()
+        .state,
+        JobState::Queued
     );
     // An import-style job is not an agent run and is not blocked.
     c.admit(
@@ -170,14 +172,16 @@ fn second_run_is_busy() {
         crate::Admission::new("r3", OTHER, "j3", 10, crate::JobKind::Import),
     )
     .unwrap();
-    c.transition("client", 0, "j1", JobState::Running).unwrap();
+    c.start_next("client", 0, crate::Lane::Agent).unwrap();
     assert_eq!(
         c.admit(
             "client",
             0,
             crate::Admission::new("r4", OTHER, "j4", 10, crate::JobKind::Chat)
-        ),
-        Err(Error::Busy)
+        )
+        .unwrap()
+        .state,
+        JobState::Queued
     );
     c.transition("client", 0, "j1", JobState::Succeeded)
         .unwrap();

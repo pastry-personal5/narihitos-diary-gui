@@ -82,23 +82,23 @@ describe("scaffold shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Entry tab" }));
     expect(screen.getByText("No saved dates yet.")).toBeTruthy();
   });
-  it("opens AI Activities and its bitmap explanations with keyboard focus restoration", async () => {
+  it("opens Activities and its bitmap explanations with keyboard focus restoration", async () => {
     render(<App bridge={bridge()} />);
     const opener = within(
       screen.getByLabelText("Main Toolbar Strip"),
-    ).getByRole("button", { name: "AI Activities" });
+    ).getByRole("button", { name: "Activities" });
     expect(screen.queryByLabelText("AI Activity")).toBeNull();
-    expect(screen.getByLabelText("AI Activities status").textContent).toContain(
+    expect(screen.getByLabelText("Activities status").textContent).toContain(
       "unavailable",
     );
     opener.focus();
     fireEvent.click(opener);
-    const dialog = screen.getByRole("dialog", { name: "AI Activities" });
+    const dialog = screen.getByRole("dialog", { name: "Activities" });
     const close = within(dialog).getByRole("button", {
-      name: "Close AI Activities",
+      name: "Close Activities",
     });
     expect(document.activeElement).toBe(close);
-    expect(within(dialog).getByText(/No AI activities yet/)).toBeTruthy();
+    expect(within(dialog).getByText(/No activities yet/)).toBeTruthy();
     const info = within(dialog).getByRole("button", {
       name: "About progress and cancellation",
     });
@@ -116,7 +116,7 @@ describe("scaffold shell", () => {
     );
     fireEvent.keyDown(explanation, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(info));
-    expect(screen.getByRole("dialog", { name: "AI Activities" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Activities" })).toBeTruthy();
     fireEvent.click(
       within(dialog).getByRole("button", {
         name: "About results and session storage",
@@ -130,9 +130,7 @@ describe("scaffold shell", () => {
     fireEvent.keyDown(close, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(opener));
     fireEvent.click(opener);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Close AI Activities" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Close Activities" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
   it("opens Trash Recovery from the toolbar and keeps recovery controls out of Global Messages", async () => {

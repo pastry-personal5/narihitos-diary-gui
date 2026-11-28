@@ -105,6 +105,7 @@ pub struct Registry {
     shutdown: Arc<AtomicBool>,
     views: Mutex<Vec<EngineView>>,
     entries: Mutex<BTreeMap<String, Entry>>,
+    operation: Mutex<()>,
 }
 impl Registry {
     /// Shared with process adapters, including replacements installed by reload.
@@ -118,7 +119,7 @@ impl Registry {
     /// Call on a blocking worker before releasing the workspace lock.
     pub fn shutdown_and_wait(&self) {
         self.shutdown();
-        drop(self.entries.lock().unwrap());
+        drop(self.operation.lock().unwrap());
     }
 
     /// Holds the same lock as render/probe for an atomic configuration replacement.
@@ -126,7 +127,8 @@ impl Registry {
         &self,
         engines: Vec<(String, String, Arc<dyn ImageEngine>)>,
     ) -> Result<(), EngineError> {
-        let mut entries = self.entries.try_lock().map_err(|_| EngineError::Busy)?;
+        let _operation = self.operation.try_lock().map_err(|_| EngineError::Busy)?;
+        let mut entries = self.entries.lock().unwrap();
         if self.shutdown.load(Ordering::SeqCst) {
             return Err(EngineError::Cancelled);
         }
@@ -170,18 +172,28 @@ impl Registry {
         self.views.lock().unwrap().clone()
     }
     pub fn check(&self, id: &str) -> Result<Option<EngineView>, EngineError> {
-        let mut entries = self.entries.try_lock().map_err(|_| EngineError::Busy)?;
+        let _operation = self.operation.try_lock().map_err(|_| EngineError::Busy)?;
         if self.shutdown.load(Ordering::SeqCst) {
             return Err(EngineError::Cancelled);
         }
-        let Some(e) = entries.get_mut(id) else {
+        let engine = {
+            self.entries
+                .lock()
+                .unwrap()
+                .get(id)
+                .map(|e| e.engine.clone())
+        };
+        let Some(engine) = engine else {
             return Ok(None);
         };
-        e.status = e.engine.check();
+        let status = engine.check();
+        let mut entries = self.entries.lock().unwrap();
+        let e = entries.get_mut(id).ok_or(EngineError::Unavailable)?;
+        e.status = status;
         let v = EngineView {
             id: id.into(),
             label: e.label.clone(),
-            status: e.status,
+            status,
         };
         if let Some(cached) = self.views.lock().unwrap().iter_mut().find(|v| v.id == id) {
             *cached = v.clone();
@@ -190,11 +202,17 @@ impl Registry {
     }
     pub fn render(&self, id: &str, request: &RenderRequest) -> Result<Rendered, EngineError> {
         request.validate()?;
-        let entries = self.entries.try_lock().map_err(|_| EngineError::Busy)?;
+        let _operation = self.operation.try_lock().map_err(|_| EngineError::Busy)?;
         if self.shutdown.load(Ordering::SeqCst) {
             return Err(EngineError::Cancelled);
         }
-        let e = entries.get(id).ok_or(EngineError::Unavailable)?;
+        let engine = self
+            .entries
+            .lock()
+            .unwrap()
+            .get(id)
+            .map(|e| e.engine.clone())
+            .ok_or(EngineError::Unavailable)?;
         RENDERING
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .map_err(|_| EngineError::Busy)?;
@@ -212,7 +230,7 @@ impl Registry {
             previous,
         };
         request.validate()?;
-        let result = e.engine.render(request)?;
+        let result = engine.render(request)?;
         if request.cancel.is_cancelled() || self.shutdown.load(Ordering::SeqCst) {
             return Err(EngineError::Cancelled);
         }

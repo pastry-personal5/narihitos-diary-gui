@@ -155,7 +155,7 @@ it("keeps named textual progress available with reduced motion", () => {
       />,
     );
     const details = screen.getByRole("region", {
-      name: "AI Activities details",
+      name: "Activities details",
     });
     expect(details.textContent).toContain("Writing Language: ko-KR");
     expect(details.textContent).toContain("Receiving the response");

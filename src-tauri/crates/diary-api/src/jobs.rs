@@ -8,6 +8,8 @@ pub(crate) struct JobDto {
     state: &'static str,
     kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    lane: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     origin: Option<OriginDto>,
 }
 /// Externally tagged: `{"date": …}`, `{"chat_id": …}` or `{"operation_id": …}`.
@@ -21,11 +23,16 @@ enum OriginDto {
 impl From<Job> for JobDto {
     fn from(job: Job) -> Self {
         Self {
+            lane: job.kind.lane().map(|l| match l {
+                diary_application::Lane::Agent => "agent",
+                diary_application::Lane::Image => "image",
+            }),
             kind: match job.kind {
                 JobKind::Chat => "chat",
                 JobKind::ParagraphReview => "paragraph_review",
                 JobKind::Generation => "generation",
                 JobKind::Illustrated => "illustrated",
+                JobKind::IllustratedRender => "illustrated_render",
                 JobKind::IcloudExport => "icloud_export",
                 JobKind::NotionExport => "notion_export",
                 JobKind::Import => "import",
@@ -55,7 +62,8 @@ pub(crate) fn job_value(s: &ServerState, session: &str, job: Job) -> Value {
         JobKind::Chat => chats::progress(s, session, &job),
         JobKind::Illustrated => illustrated::progress(s, session, &job.id),
         // Paragraph review exposes its state through its own polling adapter.
-        JobKind::ParagraphReview
+        JobKind::IllustratedRender
+        | JobKind::ParagraphReview
         | JobKind::IcloudExport
         | JobKind::NotionExport
         | JobKind::Import
@@ -158,6 +166,45 @@ pub(crate) async fn cancel_job(
             {
                 None
             }
+            Ok(current) if current.state == JobState::Queued && current.kind.lane().is_some() => {
+                s.starters.lock().unwrap().remove(&current.id);
+                if current.kind == JobKind::Generation {
+                    let store = s.generations.lock().unwrap();
+                    if let Some(g) = store.get(id, &current.id) {
+                        let mut g = g.lock().unwrap();
+                        g.cancel();
+                        g.terminal = Some(JobState::Cancelled);
+                        g.finished_at = Some(s.now());
+                    }
+                }
+                if let JobOrigin::Chat(chat_id) = &current.origin {
+                    let _ = diary_application::chat::workflow::finish(
+                        &mut s.conversations.for_id(chat_id).lock().unwrap(),
+                        &current.id,
+                        Err(diary_application::agent::AgentErrorCode::Cancelled.into()),
+                        s.now(),
+                    );
+                }
+
+                if let Some(render) = s.render_jobs.lock().unwrap().remove(&current.id)
+                    && let Some(store) = &s.candidates
+                {
+                    let _ = store.completed(&render.task, None);
+                }
+                if let Some(p) = s.illustrated_jobs.lock().unwrap().get_mut(&current.id) {
+                    p.terminal = true;
+                    p.error = Some(diary_application::illustrated::Error::Cancelled);
+                }
+                let response = cancel_generic(&s, &mut c, id, &current, &trace);
+                if current.kind == JobKind::Generation {
+                    let _ = s
+                        .generations
+                        .lock()
+                        .unwrap()
+                        .settle(&mut c, id, s.now(), &current.id);
+                }
+                Some(response)
+            }
             // Feature arms return `None` when their worker state is gone: generic path.
             Ok(current) => Some(
                 match current.kind {
@@ -165,6 +212,9 @@ pub(crate) async fn cancel_job(
                     JobKind::Generation => generations::cancel(&s, &mut c, id, &current),
                     JobKind::Chat | JobKind::ParagraphReview => {
                         chats::cancel(&s, &mut c, id, &current)
+                    }
+                    JobKind::IllustratedRender => {
+                        super::illustrated_candidates::cancel(&s, &mut c, id, &current)
                     }
                     JobKind::IcloudExport
                     | JobKind::NotionExport
@@ -175,6 +225,16 @@ pub(crate) async fn cancel_job(
             ),
         }
     };
+    let current = { s.coordinator.lock().unwrap().get(id, s.now(), &job) };
+    if let Ok(current) = current
+        && current.state.is_terminal()
+        && let Some(lane) = current.kind.lane()
+    {
+        advance(&s, id, lane);
+        if lane == diary_application::Lane::Image {
+            super::illustrated_candidates::schedule(&s, id);
+        }
+    }
     match handled {
         Some(response) => response,
         None => exports::cancel(&s, id, &job).await,
@@ -402,5 +462,167 @@ mod dto_tests {
         let envelope = json!({"instance_id":id,"session_id":id,"event_id":u64::MAX,"job_id":id,"job_sequence":u64::MAX,"kind":"job_changed","payload":JobDto::from(j)});
         let bytes = serde_json::to_vec(&envelope).unwrap().len();
         assert!(bytes < diary_application::MAX_EVENT_BYTES);
+    }
+}
+
+/// Called with the coordinator held, after admission and before releasing it.
+pub(crate) fn register(s: &ServerState, job: &Job, starter: Box<dyn FnOnce() + Send>) {
+    let old = s.starters.lock().unwrap().insert(job.id.clone(), starter);
+    assert!(old.is_none(), "one starter per admission");
+}
+pub(crate) fn advance(s: &Arc<ServerState>, session: &str, lane: diary_application::Lane) {
+    let starter = {
+        let mut c = s.coordinator.lock().unwrap();
+        let Ok(Some(job)) = c.start_next(session, s.now(), lane) else {
+            return;
+        };
+        imports::publish(s, &mut c, session, &job);
+        s.starters.lock().unwrap().remove(&job.id)
+    };
+    // Fixtures may admit jobs without workers; production routes always register one.
+    if let Some(start) = starter {
+        start();
+    }
+}
+/// Worker acknowledgement: terminal notification precedes releasing the shared execution host.
+pub(crate) fn finish(s: &Arc<ServerState>, session: &str, id: &str, state: JobState) {
+    let lane = {
+        let mut c = s.coordinator.lock().unwrap();
+        if let Ok(j) = c.transition(session, s.now(), id, state) {
+            imports::publish(s, &mut c, session, &j);
+        }
+        c.release(session, s.now(), id).ok().flatten()
+    };
+    if let Some(lane) = lane {
+        advance(s, session, lane);
+    }
+}
+
+#[cfg(test)]
+mod lane_tests {
+    use super::*;
+    use diary_application::{Admission, Lane};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    const SESSION: &str = "07249746-e280-4d51-a86a-cbcb198ee101";
+    #[test]
+    fn starters_run_once_after_each_acknowledgement_and_cancelled_waiters_never_run() {
+        let s = crate::tests::state();
+        let calls = Arc::new(AtomicUsize::new(0));
+        {
+            let mut c = s.coordinator.lock().unwrap();
+            c.open(SESSION, s.now()).unwrap();
+            for id in ["first", "second", "cancelled", "last"] {
+                let j = c
+                    .admit(
+                        SESSION,
+                        s.now(),
+                        Admission::new(id, &"a".repeat(64), id, 0, JobKind::Generation),
+                    )
+                    .unwrap();
+                let calls = calls.clone();
+                register(
+                    &s,
+                    &j,
+                    Box::new(move || {
+                        calls.fetch_add(1, Ordering::SeqCst);
+                    }),
+                );
+            }
+            c.cancel(SESSION, s.now(), "cancelled").unwrap();
+            s.starters.lock().unwrap().remove("cancelled");
+        }
+        advance(&s, SESSION, Lane::Agent);
+        advance(&s, SESSION, Lane::Agent);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        finish(&s, SESSION, "first", JobState::Succeeded);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        finish(&s, SESSION, "second", JobState::Failed);
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+        finish(&s, SESSION, "last", JobState::Cancelled);
+        advance(&s, SESSION, Lane::Agent);
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+        assert!(s.starters.lock().unwrap().is_empty());
+    }
+    #[tokio::test]
+    async fn close_removes_queued_render_starters_and_does_not_leave_a_worker_to_drain() {
+        use tower::ServiceExt;
+        let s = crate::tests::state();
+        let date = diary_domain::authentic::DiaryDate::parse("2026-11-16").unwrap();
+        {
+            let mut c = s.coordinator.lock().unwrap();
+            c.open(SESSION, s.now()).unwrap();
+            let job = c
+                .admit(
+                    SESSION,
+                    s.now(),
+                    Admission::new(
+                        "waiting-render",
+                        &"a".repeat(64),
+                        "waiting-render",
+                        0,
+                        JobKind::IllustratedRender,
+                    ),
+                )
+                .unwrap();
+            s.render_jobs.lock().unwrap().insert(
+                job.id.clone(),
+                super::super::illustrated_candidates::RenderJob {
+                    session: SESSION.into(),
+                    cancel: diary_application::agent::CancelToken::default(),
+                    task: diary_application::illustrated::RenderTask {
+                        generation: 1,
+                        date,
+                        set_id: "set".into(),
+                        slot: 0,
+                        engine: "engine".into(),
+                        prompt: "stored".into(),
+                    },
+                },
+            );
+            register(
+                &s,
+                &job,
+                Box::new(|| panic!("closing waiter must not start")),
+            );
+        }
+        let mut request = crate::tests::request("DELETE", &format!("/api/v1/sessions/{SESSION}"));
+        request
+            .headers_mut()
+            .insert("x-diary-session", SESSION.parse().unwrap());
+        let response = router(s.clone()).oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert!(s.render_jobs.lock().unwrap().is_empty());
+        assert!(s.starters.lock().unwrap().is_empty());
+        tokio::time::timeout(Duration::from_secs(1), s.drain_illustrated())
+            .await
+            .unwrap();
+    }
+    #[test]
+    fn lease_end_drops_never_started_illustrated_date_reservations() {
+        let s = crate::tests::state();
+        let date = diary_domain::authentic::DiaryDate::parse("2026-11-16").unwrap();
+        {
+            let mut c = s.coordinator.lock().unwrap();
+            c.open(SESSION, s.now()).unwrap();
+            let j = c
+                .admit(
+                    SESSION,
+                    s.now(),
+                    Admission::new("queued", &"a".repeat(64), "queued", 0, JobKind::Illustrated),
+                )
+                .unwrap();
+            s.illustrated_jobs.lock().unwrap().insert(
+                j.id.clone(),
+                diary_application::illustrated::JobProgress::new(SESSION.into(), date),
+            );
+            register(
+                &s,
+                &j,
+                Box::new(|| panic!("ended lease must not start queued work")),
+            );
+        }
+        s.lease_ended();
+        assert!(s.starters.lock().unwrap().is_empty());
+        assert!(s.illustrated_jobs.lock().unwrap().is_empty());
     }
 }

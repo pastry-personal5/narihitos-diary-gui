@@ -9,7 +9,6 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use diary_application::JobState;
 use diary_application::agent::{AgentErrorCode, ChatDocument, DocumentKind, Locale, Phase, Role};
 use diary_application::chat::{Outcome, workflow};
 use diary_application::{Coordinator, Job};
@@ -59,6 +58,7 @@ pub(super) struct Turn {
     request_id: String,
     message: String,
     document: Option<Doc>,
+    baseline_date: Option<String>,
 }
 
 pub(super) fn phase(p: Option<Phase>) -> Value {
@@ -208,11 +208,29 @@ pub(super) async fn turn(
         Err(r) => return r,
     };
     let conversation_id = chat_id.clone();
+    let baseline = if let Some(date) = b.baseline_date.as_ref() {
+        let Some(date) = DiaryDate::parse(date) else {
+            return failure(StatusCode::BAD_REQUEST, "invalid_input");
+        };
+        let Some(authentic) = &s.authentic else {
+            return failure(StatusCode::SERVICE_UNAVAILABLE, "unavailable");
+        };
+        match authentic.capture_saved(&date) {
+            Ok(diary_application::authentic::Loaded::File { revision, .. }) => {
+                Some((date, Some(revision)))
+            }
+            Ok(diary_application::authentic::Loaded::Virtual(_)) => Some((date, None)),
+            _ => return failure(StatusCode::CONFLICT, "source_busy"),
+        }
+    } else {
+        None
+    };
     let input = workflow::TurnRequest {
         chat_id,
         request_id: b.request_id,
         message: b.message,
         document,
+        baseline_date: b.baseline_date,
     };
     let request = match input.request(
         &s.conversations
@@ -235,7 +253,7 @@ pub(super) async fn turn(
         Err(e) => return workflow_error(&s, e),
     };
     let response = json!({"job":JobDto::from(job.clone())});
-    if job.state != JobState::Queued {
+    if job.id != job_id {
         return (StatusCode::ACCEPTED, Json(response)).into_response();
     }
     let started = prepared.start(
@@ -264,43 +282,94 @@ pub(super) async fn turn(
         }
     };
     imports::publish(&s, &mut c, &session, &running);
+    let worker = s.clone();
+    let worker_session = session.clone();
+    // Register under the coordinator lock so promotion cannot race admission.
+    super::jobs::register(
+        &s,
+        &job.clone(),
+        Box::new(move || {
+            let s = worker;
+            tokio::task::spawn_blocking(move || {
+                if let Some(chat) = s
+                    .conversations
+                    .for_id(&conversation_id)
+                    .lock()
+                    .unwrap()
+                    .as_mut()
+                {
+                    chat.observe_started(&job.id, s.now());
+                }
+                let notify_state = s.clone();
+                let (notify_session, notify_job) = (session.clone(), job.id.clone());
+                let mut notify = move || {
+                    let mut c = notify_state
+                        .coordinator
+                        .lock()
+                        .expect("coordinator poisoned");
+                    if let Ok(j) = c.touch(&notify_session, notify_state.now(), &notify_job) {
+                        imports::publish(&notify_state, &mut c, &notify_session, &j);
+                    }
+                };
+                let clock_state = s.clone();
+                let profile = prepared.request().profile().clone();
+                let input_changed = baseline.is_some_and(|(date, expected)| {
+                    match s
+                        .authentic
+                        .as_ref()
+                        .and_then(|a| a.capture_saved(&date).ok())
+                    {
+                        Some(diary_application::authentic::Loaded::File { revision, .. }) => {
+                            expected.as_ref() != Some(&revision)
+                        }
+                        Some(diary_application::authentic::Loaded::Virtual(_)) => {
+                            expected.is_some()
+                        }
+                        _ => true,
+                    }
+                });
+                let result = if run.token().is_cancelled() {
+                    Err(diary_application::agent::AgentErrorCode::Cancelled.into())
+                } else if input_changed {
+                    {
+                        let mut c = s.coordinator.lock().unwrap();
+                        let _ = c.fail(&session, s.now(), &job.id, "input_changed");
+                    }
+                    Err(diary_application::agent::AgentErrorCode::Unavailable.into())
+                } else if runner.check(&profile).status
+                    != diary_application::agent::ProfileStatus::Ready
+                {
+                    {
+                        let mut c = s.coordinator.lock().unwrap();
+                        let _ = c.fail(&session, s.now(), &job.id, "profile_unavailable");
+                    }
+                    Err(diary_application::agent::AgentErrorCode::Unavailable.into())
+                } else {
+                    diary_application::run::execute(
+                        &*runner,
+                        prepared,
+                        &run,
+                        &shared,
+                        &move || clock_state.now(),
+                        &mut notify,
+                    )
+                };
+                let terminal = workflow::finish(
+                    &mut s
+                        .conversations
+                        .for_id(&conversation_id)
+                        .lock()
+                        .expect("chat poisoned"),
+                    &job.id,
+                    result,
+                    s.now(),
+                );
+                super::jobs::finish(&s, &session, &job.id, terminal);
+            });
+        }),
+    );
     drop(c);
-    tokio::task::spawn_blocking(move || {
-        let notify_state = s.clone();
-        let (notify_session, notify_job) = (session.clone(), job.id.clone());
-        let mut notify = move || {
-            let mut c = notify_state
-                .coordinator
-                .lock()
-                .expect("coordinator poisoned");
-            if let Ok(j) = c.touch(&notify_session, notify_state.now(), &notify_job) {
-                imports::publish(&notify_state, &mut c, &notify_session, &j);
-            }
-        };
-        let clock_state = s.clone();
-        let result = diary_application::run::execute(
-            &*runner,
-            prepared,
-            &run,
-            &shared,
-            &move || clock_state.now(),
-            &mut notify,
-        );
-        let terminal = workflow::finish(
-            &mut s
-                .conversations
-                .for_id(&conversation_id)
-                .lock()
-                .expect("chat poisoned"),
-            &job.id,
-            result,
-            s.now(),
-        );
-        let mut c = s.coordinator.lock().expect("coordinator poisoned");
-        if let Ok(j) = c.transition(&session, s.now(), &job.id, terminal) {
-            imports::publish(&s, &mut c, &session, &j);
-        }
-    });
+    super::jobs::advance(&s, &worker_session, diary_application::Lane::Agent);
     (StatusCode::ACCEPTED, Json(response)).into_response()
 }
 
@@ -313,6 +382,7 @@ pub(super) async fn get(
         Ok(id) => id,
         Err(r) => return r,
     };
+    let mut coordinator = s.coordinator.lock().unwrap();
     let guard = s
         .conversations
         .for_id(&chat_id)
@@ -327,11 +397,26 @@ pub(super) async fn get(
     let turn = chat.turn().map(|t| {
         let snap = t.shared.lock().expect("snapshot poisoned");
         let (state, code) = match t.outcome {
-            Outcome::Running => ("running", None),
+            Outcome::Running => (
+                if coordinator
+                    .get(&session, s.now(), &t.job_id)
+                    .is_ok_and(|j| j.state == diary_application::JobState::Queued)
+                {
+                    "queued"
+                } else {
+                    "running"
+                },
+                None,
+            ),
             Outcome::Done => ("done", None),
             Outcome::Failed(AgentErrorCode::Cancelled) => ("cancelled", None),
             Outcome::Failed(c) => ("failed", Some(c.as_str())),
         };
+        let code = coordinator
+            .get(&session, s.now(), &t.job_id)
+            .ok()
+            .and_then(|j| j.error_code)
+            .or(code);
         json!({"job_id":t.job_id,"state":state,"error_code":code,"stage":phase(snap.phase),
             "revision":snap.revision,
             "provisional":(t.outcome == Outcome::Running).then(|| snap.text.clone())})
@@ -355,6 +440,23 @@ pub(super) async fn close(
         Ok(id) => id,
         Err(r) => return r,
     };
+    let mut c = s.coordinator.lock().unwrap();
+    let kind = match diary_application::chat::conversations::Purpose::of(&chat_id) {
+        diary_application::chat::conversations::Purpose::Chat => diary_application::JobKind::Chat,
+        _ => diary_application::JobKind::ParagraphReview,
+    };
+    if let Ok(Some(job)) = c.active_for(
+        &session,
+        s.now(),
+        kind,
+        &diary_application::JobOrigin::Chat(chat_id.clone()),
+    ) && job.state == diary_application::JobState::Queued
+    {
+        s.starters.lock().unwrap().remove(&job.id);
+        if let Ok(j) = c.cancel(&session, s.now(), &job.id) {
+            imports::publish(&s, &mut c, &session, &j);
+        }
+    }
     workflow::close(
         &mut s
             .conversations
@@ -427,12 +529,13 @@ fn conversation_progress(
         Outcome::Failed(code) => Some(code.as_str()),
         _ => None,
     };
+    let code = job.error_code.or(code);
     Some(json!({
         "kind":"chat", "job_id":job.id, "request_id":request_id,
         "instance_id":s.instance_id, "session_id":session, "chat_id":chat.id,
         "origin_date":turn.origin_date, "profile_id":chat.profile.alias,
         "locale":chat.locale.as_str(), "phase":phase(snap.phase),
-        "elapsed_ms":turn.finished_at.unwrap_or_else(||s.now()).saturating_sub(turn.started_at),
+        "elapsed_ms":if job.state == diary_application::JobState::Queued { 0 } else { turn.finished_at.unwrap_or_else(||s.now()).saturating_sub(turn.started_at) },
         "last_agent_activity_at":snap.last_activity_at,
         "silence_ms":turn.finished_at.unwrap_or_else(||s.now()).saturating_sub(snap.last_activity_at.unwrap_or(turn.started_at)),
         "cancellation_requested":turn.run.token().is_cancelled(), "error_code":code

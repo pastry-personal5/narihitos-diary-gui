@@ -16,7 +16,7 @@ This is the canonical vocabulary for visible user interface components, and thei
 | Date tab            | `dateTab`            | Civil-date selection                                                                                                                                                                                  |
 | Snippet tab         | `snippetTab`         | Source-grouped snippet hierarchy and inclusion checkboxes                                                                                                                                             |
 | Draft tab           | `draftTab`           | Authentic access and the transient generated candidates for the selected date; choosing one activates its Editor tab                                                                                  |
-| Illustrated tab     | `illustratedTab`     | Published Illustrated diary dates; opens the separate read-only Illustrated Editor tab                                                                                                                |
+| Illustrated tab     | `illustratedTab`     | Published Illustrated diary dates and open candidate sets; opens the Illustrated Editor tab and its per-slot picker                                                                                   |
 | Entry tab           | `entryTab`           | Saved Authentic files by date                                                                                                                                                                         |
 | Tabbed Editor       | `tabbedEditor`       | Body-only Markdown editor, read-only Candidate/Illustrated tabs and review views                                                                                                                      |
 | Global Messages     | `globalMessages`     | Pane below the Tabbed Editor listing notices and global messages to the user, oldest first, newest at the bottom                                                                                      |
@@ -35,7 +35,7 @@ This is the canonical vocabulary for visible user interface components, and thei
 | Paragraph review    | `paragraphReview`    | Candidate review of paragraph or indivisible Markdown structure changes against saved Authentic                                                                                                       |
 | Review controls     | `reviewControls`     | Per-unit Accept/Reject controls shown during Paragraph review                                                                                                                                         |
 | Create Empty        | `createEmpty`        | Explicitly save an empty Authentic file for the selected date if it does not exist                                                                                                                    |
-| AI Activities       | `aiActivity`         | Toolbar button and modal dialog: run details, guidance, Cancel and result access                                                                                                                      |
+| Activities          | `aiActivity`         | Toolbar button and modal dialog: run details, guidance, Cancel and result access                                                                                                                      |
 | Connection status   | `connectionStatus`   | Local server connection indicator in Settings > Server                                                                                                                                                |
 | Save status         | `saveStatus`         | Dirty/saving/saved/failed/conflict feedback in Global Messages, based on the acknowledged revision                                                                                                    |
 | Profile selector    | `profileSelector`    | Selection control inside the Chat profile, Generation profile or Paragraph Review profile card in Settings > AI Agents                                                                                |
@@ -44,14 +44,14 @@ This is the canonical vocabulary for visible user interface components, and thei
 | Pane separator      | `paneSeparator`      | Resizable, keyboard-operable boundary between Explorer, Tabbed Editor, AI Chat and Global Messages (the last resizes height)                                                                          |
 | Trash Recovery      | `trashRecovery`      | Main Toolbar Strip button and modal dialog for saved Trash results, unfinished moves and recovery guidance; separate from Global Messages                                                             |
 | Completion message  | `completionMessage`  | One polite in-app message per AI completion, with View results; posted to Global Messages                                                                                                             |
-| Results badge       | `resultsBadge`       | Marker in the AI Activities dialog and bottom status line that completed AI results await, until opened or dismissed                                                                                  |
+| Results badge       | `resultsBadge`       | Marker in the Activities dialog and bottom status line that completed AI results await, until opened or dismissed                                                                                     |
 | Confirmation dialog | `confirmationDialog` | Explicit confirmation for moving a snippet to Trash, discarding edits or replacing export output                                                                                                      |
 | Settings card       | `settingsCard`       | Titled group in a Settings category (Server, Sources, Agent profiles, Chat profile, Generation profile, Paragraph Review profile, Image engines, Advanced, Generation, Writing Language, Status Line) |
 | Profile table       | `profileTable`       | Agent profiles with status SF Symbol, reason and per-row Check; refreshed by background checks                                                                                                        |
 | Advanced card       | `advancedCard`       | Settings card listing what currently blocks Chat, Generate or saving                                                                                                                                  |
 | Export preview      | `exportPreview`      | Fresh preview shown before replacing externally changed iCloud/Notion output                                                                                                                          |
 
-Casing: named regions use Title Case (Standard Layout, Icon Bar, Tabbed Editor, Main Content, AI Activities); sub-parts and controls use sentence case (Date tab, Editor tab, Settings sidebar, Settings card, Command palette). "Tab" alone is ambiguous: say Explorer tab (Date, Snippet, Draft, Entry, Illustrated) or Editor tab.
+Casing: named regions use Title Case (Standard Layout, Icon Bar, Tabbed Editor, Main Content, Activities); sub-parts and controls use sentence case (Date tab, Editor tab, Settings sidebar, Settings card, Command palette). "Tab" alone is ambiguous: say Explorer tab (Date, Snippet, Draft, Entry, Illustrated) or Editor tab.
 
 Draft and Entry are navigation terms, not two persisted asset kinds. Use these names for control labels and accessibility; use ordinary action verbs such as Save, Generate, Export, Accept and Reject for commands.
 
@@ -63,7 +63,7 @@ AI Chat context (`aiChatContext`) is the thin-bordered box at the top left of th
 
 ## AI terminology
 
-Use **AI Agents** for the configured providers collectively and for the Settings category; use **AI Agent** for one provider. Do not use “assistant” or “AI assistant” as user-facing names for them. AI Chat names the conversation surface, AI Activities names the activity dialog, and Chat profile, Generation profile, Paragraph Review profile and Agent profiles retain their distinct card names. AI Chat labels completed replies **AI Agent** and streaming replies **AI Agent (provisional)**; reply announcements also use AI Agent. Code/API transcript roles such as `assistant` are technical schema values, not canonical visible component names.
+Use **AI Agents** for the configured providers collectively and for the Settings category; use **AI Agent** for one provider. Do not use “assistant” or “AI assistant” as user-facing names for them. AI Chat names the conversation surface, Activities names the activity dialog (formerly AI Activities; do not use the old name), and Chat profile, Generation profile, Paragraph Review profile and Agent profiles retain their distinct card names. AI Chat labels completed replies **AI Agent** and streaming replies **AI Agent (provisional)**; reply announcements also use AI Agent. Code/API transcript roles such as `assistant` are technical schema values, not canonical visible component names.
 
 ## Trash Recovery controls
 
@@ -107,7 +107,7 @@ Use these exact category names in the Settings sidebar, in this order. A categor
 | Server configuration                  | `serverConfiguration`       | Card in Sources containing the action to reveal the active configuration folder                                                                      |
 | Reveal configuration folder in Finder | `revealConfigurationFolder` | Open the folder containing the active server configuration file in macOS Finder                                                                      |
 
-Profile choices are configured in Settings > AI Agents. AI Activities in the Main Toolbar Strip opens run status and result access.
+Profile choices are configured in Settings > AI Agents. Activities in the Main Toolbar Strip opens run status and result access.
 
 ## Candidate style terms
 
@@ -136,3 +136,5 @@ Transport jobs, HTTP sessions, transcript role `assistant`, source identities,
 provider kinds and generation styles retain their distinct technical meanings.
 
 Illustrated (`illustrated`) names the separate immutable, photo-bearing diary version for a date. **Create Illustrated Diary** (`illustrated.create`) is the toolbar/palette action; **Delete Illustrated diary** (`illustrated.delete`) opens version-bound confirmation. **Image engines** (`imageEngines`) is the status/probe card in Settings > AI Agents. The dedicated Illustrated Explorer tab and an Illustrated Editor tab are different navigation surfaces.
+
+Illustrated **photo candidates** are durable images within a slot. **Pick** selects one image; **Re-roll** adds candidates using its stored prompt. **Publish Illustrated diary** needs one pick per slot. **Discard candidates** deletes the open set. **Queued** means waiting in a lane and offers Cancel without elapsed time. Lane grouping in Activities belongs to M40.
