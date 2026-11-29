@@ -43,6 +43,10 @@
     revoked++;
     return originalRevoke(url);
   };
+  let activitiesHost = null;
+  const originalOpen = window.open.bind(window);
+  window.open = (...args) => (activitiesHost = originalOpen(...args));
+  let activitiesWindow;
   try {
     check(location.origin === "tauri://localhost", "packaged origin");
     await wait(
@@ -229,6 +233,27 @@
         ?.textContent.includes("Illustrated"),
       "background completion preserves focus/date",
     );
+    report("activities");
+    await click("Activities");
+    // Native window when WebKit allows the scripted open, else the inline panel.
+    const panel = await wait(
+      () =>
+        [activitiesHost?.document, document]
+          .map((d) =>
+            d?.querySelector('[role="dialog"][aria-label="Activities"]'),
+          )
+          .find(Boolean),
+      "Activities opens",
+    );
+    activitiesWindow = panel.ownerDocument === document ? "inline" : "native";
+    await wait(
+      () =>
+        panel.textContent.includes("Finished") &&
+        panel.textContent.includes("Illustrated"),
+      "Activities lists the finished Illustrated job",
+    );
+    panel.querySelector('button[aria-label="Close Activities"]').click();
+    await wait(() => !panel.isConnected, "Activities closes");
     await click("Illustrated tab");
     await click(`${date} · Illustrated`);
     await publishCandidates();
@@ -346,6 +371,7 @@
       urlsRevoked: revoked,
       packagedOrigin: true,
       remoteImageBlocked: true,
+      activitiesWindow,
     };
   } catch (error) {
     window.__illustratedSmoke = {
