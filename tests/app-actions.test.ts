@@ -54,6 +54,16 @@ async function setup() {
   return { graph, context, state };
 }
 describe("shared application action policy", () => {
+  it("opens Activities from ai.activity.open", async () => {
+    const { context } = await setup();
+    const openActivities = vi.fn();
+    const handler = createAppActions({ ...context, openActivities }).handlers[
+      "ai.activity.open"
+    ];
+    expect(handler.reason).toBeNull();
+    handler.run();
+    expect(openActivities).toHaveBeenCalledOnce();
+  });
   it("admits selected-date Illustrated upload without a saved Authentic, viewer, profile or engine and rechecks retained handlers", async () => {
     const { graph, context, state } = await setup();
     const date = "2026-11-06";

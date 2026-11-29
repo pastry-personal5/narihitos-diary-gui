@@ -124,6 +124,9 @@ pub struct Job {
     pub error_code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub progress: Option<progress::AiProgress>,
+    /// 1-based promotion order of a queued laned job (list and get reads only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub queue_position: Option<u16>,
 }
 pub(super) fn job_error<'de, D: serde::Deserializer<'de>>(
     d: D,
@@ -186,6 +189,12 @@ impl Job {
         match &self.progress {
             None => true,
             Some(progress::AiProgress::Illustrated(p)) => {
+                p.instance_id == instance && p.session_id == session
+            }
+            Some(progress::AiProgress::Export(p)) => {
+                p.instance_id == instance && p.session_id == session
+            }
+            Some(progress::AiProgress::Render(p)) => {
                 p.instance_id == instance && p.session_id == session
             }
             Some(progress::AiProgress::Chat(p)) => {

@@ -22,6 +22,7 @@ export interface AppActionContext {
   server?(): ServerSettings | undefined;
   openPalette(): void;
   openSettings(): void;
+  openActivities?(): void;
 }
 /** One policy for toolbar, palette and shortcuts; UI supplies focus/modal effects. */
 function deriveAppActions(context: AppActionContext) {
@@ -34,6 +35,7 @@ function deriveAppActions(context: AppActionContext) {
     illustrated,
     openPalette,
     openSettings,
+    openActivities,
   } = context;
   const connection = context.connection(),
     user = context.user();
@@ -190,7 +192,10 @@ function deriveAppActions(context: AppActionContext) {
           return generator.start(date, locale, user?.generation_count ?? 3);
       },
     },
-    "ai.activity.open": { reason: later("Activities"), run: () => {} },
+    "ai.activity.open": {
+      reason: openActivities ? null : later("Activities"),
+      run: () => openActivities?.(),
+    },
     "ai.run.cancel": {
       reason:
         generator.running || chat.running || illustrated?.canCancel

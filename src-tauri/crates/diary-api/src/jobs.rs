@@ -61,15 +61,40 @@ pub(crate) fn job_value(s: &ServerState, session: &str, job: Job) -> Value {
         JobKind::Generation => generations::progress(s, session, &job),
         JobKind::Chat => chats::progress(s, session, &job),
         JobKind::Illustrated => illustrated::progress(s, session, &job.id),
-        // Paragraph review exposes its state through its own polling adapter.
-        JobKind::IllustratedRender
-        | JobKind::ParagraphReview
-        | JobKind::IcloudExport
-        | JobKind::NotionExport
-        | JobKind::Import
-        | JobKind::Harness => None,
+        JobKind::ParagraphReview => chats::review_progress(s, session, &job),
+        JobKind::IllustratedRender => {
+            super::illustrated_candidates::render_progress(s, session, &job.id)
+        }
+        JobKind::IcloudExport | JobKind::NotionExport => exports::progress(s, session, &job.id),
+        JobKind::Import | JobKind::Harness => None,
     };
     with_progress(JobDto::from(job), progress)
+}
+/// 1-based promotion order of every queued laned job. Read under the coordinator lock with the
+/// job values it belongs to; not part of `JobDto`, so events stay unchanged.
+fn queue_positions(
+    c: &mut Coordinator,
+    s: &ServerState,
+    session: &str,
+) -> std::collections::BTreeMap<String, usize> {
+    [
+        diary_application::Lane::Agent,
+        diary_application::Lane::Image,
+    ]
+    .into_iter()
+    .flat_map(|lane| {
+        let ids = c
+            .queue_positions(session, s.now(), lane)
+            .unwrap_or_default();
+        ids.into_iter().zip(1..)
+    })
+    .collect()
+}
+fn with_position(mut value: Value, positions: &std::collections::BTreeMap<String, usize>) -> Value {
+    if let Some(p) = value["id"].as_str().and_then(|id| positions.get(id)) {
+        value["queue_position"] = json!(p);
+    }
+    value
 }
 /// Flattens progress into the job value. `JobDto` keys go in last, so `kind`, `state`, `id` and
 /// `sequence` always come from the job.
@@ -111,7 +136,8 @@ pub(crate) async fn list_jobs(
             } else {
                 None
             };
-            Json(json!({"jobs":jobs.into_iter().map(|j| job_value(&s,id,j)).collect::<Vec<_>>(),"next_cursor":next,"event_cursor":coordinator.event_cursor()})).into_response()
+            let positions = queue_positions(&mut coordinator, &s, id);
+            Json(json!({"jobs":jobs.into_iter().map(|j| with_position(job_value(&s,id,j),&positions)).collect::<Vec<_>>(),"next_cursor":next,"event_cursor":coordinator.event_cursor()})).into_response()
         }
         Err(e) => app_error(e),
     }
@@ -125,15 +151,12 @@ pub(crate) async fn get_job(
         Ok(id) => id,
         Err(e) => return app_error(e),
     };
-    match s
-        .coordinator
-        .lock()
-        .expect("coordinator poisoned")
-        .get(id, s.now(), &job)
-    {
+    let mut c = s.coordinator.lock().expect("coordinator poisoned");
+    match c.get(id, s.now(), &job) {
         Ok(job) => {
             let code = job.error_code;
-            let mut value = job_value(&s, id, job);
+            let positions = queue_positions(&mut c, &s, id);
+            let mut value = with_position(job_value(&s, id, job), &positions);
             if let Some(code) = code {
                 value["error_code"] = json!(code);
             }
@@ -449,8 +472,8 @@ mod dto_tests {
         assert_eq!(value["sequence"], 1);
         assert_eq!(value["phase"], "p");
         assert_eq!(value["progress"], progress);
-        // Export jobs carry no progress (O4).
-        let dto = JobDto::from(job(JobKind::NotionExport, JobOrigin::None));
+        // Import jobs carry no progress.
+        let dto = JobDto::from(job(JobKind::Import, JobOrigin::None));
         assert!(with_progress(dto, None).get("progress").is_none());
     }
 
@@ -596,6 +619,87 @@ mod lane_tests {
         tokio::time::timeout(Duration::from_secs(1), s.drain_illustrated())
             .await
             .unwrap();
+    }
+    async fn get(s: &Arc<ServerState>, path: &str) -> Value {
+        use tower::ServiceExt;
+        let mut request = crate::tests::request("GET", path);
+        request
+            .headers_mut()
+            .insert("x-diary-session", SESSION.parse().unwrap());
+        let response = router(s.clone()).oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+    #[tokio::test]
+    async fn reads_carry_queue_position_and_render_progress_without_prompt() {
+        let s = crate::tests::state();
+        let date = diary_domain::authentic::DiaryDate::parse("2026-11-16").unwrap();
+        {
+            let mut c = s.coordinator.lock().unwrap();
+            c.open(SESSION, s.now()).unwrap();
+            for (id, kind) in [
+                ("gen", JobKind::Generation),
+                ("chat", JobKind::Chat),
+                ("render", JobKind::IllustratedRender),
+            ] {
+                c.admit(
+                    SESSION,
+                    s.now(),
+                    Admission::new(id, &"a".repeat(64), id, 0, kind),
+                )
+                .unwrap();
+            }
+            s.render_jobs.lock().unwrap().insert(
+                "render".into(),
+                super::super::illustrated_candidates::RenderJob {
+                    session: SESSION.into(),
+                    cancel: diary_application::agent::CancelToken::default(),
+                    task: diary_application::illustrated::RenderTask {
+                        generation: 1,
+                        date,
+                        set_id: "set".into(),
+                        slot: 2,
+                        engine: "private-engine".into(),
+                        prompt: "private prompt".into(),
+                    },
+                },
+            );
+        }
+        let list = get(&s, "/api/v1/jobs").await;
+        let position = |id: &str| {
+            list["jobs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|j| j["id"] == id)
+                .unwrap()["queue_position"]
+                .clone()
+        };
+        // The later interactive job is promoted first.
+        assert_eq!((position("chat"), position("gen")), (json!(1), json!(2)));
+        assert_eq!(position("render"), json!(1));
+        let render = get(&s, "/api/v1/jobs/render").await;
+        assert_eq!(
+            render["progress"],
+            json!({"kind":"illustrated_render","job_id":"render","instance_id":s.instance_id,
+                "session_id":SESSION,"date":"2026-11-16","set_id":"set","slot":2})
+        );
+        assert_eq!(render["kind"], "illustrated_render");
+        assert!(!list.to_string().contains("private"));
+        s.coordinator
+            .lock()
+            .unwrap()
+            .start_next(SESSION, s.now(), Lane::Agent)
+            .unwrap();
+        let chat = get(&s, "/api/v1/jobs/chat").await;
+        assert!(
+            chat.get("queue_position").is_none(),
+            "running jobs have none"
+        );
+        assert_eq!(get(&s, "/api/v1/jobs/gen").await["queue_position"], 1);
     }
     #[test]
     fn lease_end_drops_never_started_illustrated_date_reservations() {

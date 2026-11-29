@@ -1,5 +1,40 @@
 import { useSyncExternalStore } from "react";
 import type { AIActivitiesStore } from "../../application/ai-activities/store";
+import { agentProgress } from "../../application/ai-activities/progress";
+import {
+  KIND_LABEL,
+  jobDate,
+  paused,
+} from "../../application/ai-activities/rows";
+import type { SnapshotJob } from "../../application/events";
+
+/** One line for the first active job of any kind. */
+function line(job: SnapshotJob) {
+  const p = job.progress;
+  const agent = agentProgress(job);
+  const verb =
+    job.state === "queued"
+      ? "Queued"
+      : agent?.cancellation_requested ||
+          (p?.kind === "illustrated" && p.phase === "stopping")
+        ? "Stopping"
+        : paused(job)
+          ? "Waiting for confirmation for"
+          : (agent?.silence_ms ?? 0) >= 30_000
+            ? "Waiting for"
+            : "Running";
+  if (agent?.kind === "chat") return `${verb} AI Chat`;
+  const date = jobDate(job);
+  const what =
+    job.kind === "illustrated"
+      ? "Illustrated diary"
+      : KIND_LABEL[job.kind].replace(/^Generation$/u, "generation");
+  const photo =
+    p?.kind === "illustrated" && p.phase === "photo"
+      ? ` · photo ${p.photo_index} of ${p.photo_count}`
+      : "";
+  return `${verb} ${what}${date ? ` for ${date}` : ""}${photo}`;
+}
 
 export function AIActivityStatus({
   store,
@@ -22,15 +57,14 @@ export function AIActivityStatus({
     (record) => record.unread,
   ).length;
   const job = active[0]?.job;
-  const progress = job?.progress;
   const message = state.stale
-    ? "AI status unavailable · reconnect to refresh"
+    ? "Activities status unavailable · reconnect to refresh"
     : preparing ||
-      (job && progress
-        ? `${job.state === "queued" ? "Queued" : (progress.kind === "illustrated" ? progress.phase === "stopping" : progress.cancellation_requested) ? "Stopping" : progress.kind !== "illustrated" && (progress.silence_ms ?? 0) >= 30_000 ? "Waiting for" : "Running"} ${progress.kind === "chat" ? "AI Chat" : progress.kind === "illustrated" ? `Illustrated diary for ${progress.origin_date}${progress.phase === "photo" ? ` · photo ${progress.photo_index} of ${progress.photo_count}` : ""}` : `generation for ${progress.origin_date}`}${counts}`
+      (job
+        ? `${line(job)}${counts}`
         : unread
-          ? `AI idle · ${unread} unread results`
-          : "AI idle");
+          ? `Idle · ${unread} unread results`
+          : "Idle");
   const tone = state.stale
     ? "unavailable"
     : preparing || active.length

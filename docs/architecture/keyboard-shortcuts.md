@@ -20,7 +20,7 @@ Factory defaults. Shortcuts use macOS names; the stored key names are `Command`,
 | `source.trash`           | Move a source diary snippet and related files to Trash                                 | `snippetTree` | Shift+Backspace, Shift+ForwardDelete, Command+Backspace, Command+ForwardDelete |
 | `source.refresh`         | Refresh imported snippets                                                              | `app`         | none                                                                           |
 | `generate.start`         | Generate candidates                                                                    | `app`         | none                                                                           |
-| `ai.activity.open`       | Open Activities from the Main Toolbar Strip                                            | `app`         | none                                                                           |
+| `ai.activity.open`       | Open Activities from the Main Toolbar Strip                                            | `app`         | Shift+Command+A                                                                |
 | `ai.run.cancel`          | Cancel the active AI job; keep completed candidates                                    | `app`         | none                                                                           |
 | `ai.results.open`        | View the selected job's results after normal date/save guards                          | `app`         | none                                                                           |
 | `ai.results.discard`     | Explicitly discard completed transient results after review guards                     | `app`         | none                                                                           |
@@ -55,7 +55,7 @@ Bindings are a presentation preference kept in the `keybindings` section of [use
 
 ## Required evidence
 
-Unit tests for registry defaults, the four `source.trash` defaults, override merge with new actions, reserved keys, `app` versus `snippetTree` overlap conflicts, reassign, empty list and invalid or corrupt file. UI tests for the table columns, modified marker, capture, Escape and reset. Actual WKWebView checks that Shift+Command+P, the four trash shortcuts (including ForwardDelete) and Command+S reach the registry, that editor text deletion is unaffected when the Snippet tree is not focused, and that IME composition is never intercepted. Mocks cannot establish the native key events; P1-M12 delivered only the unit and UI tests, so the WKWebView checks remain open for P1-M13/P1-M32.
+Unit tests for registry defaults, the four `source.trash` defaults, override merge with new actions, reserved keys, `app` versus `snippetTree` overlap conflicts, reassign, empty list and invalid or corrupt file. UI tests for the table columns, modified marker, capture, Escape and reset. Actual WKWebView checks that Shift+Command+P, Shift+Command+A (added by P1-M40), the four trash shortcuts (including ForwardDelete) and Command+S reach the registry, that editor text deletion is unaffected when the Snippet tree is not focused, and that IME composition is never intercepted. Mocks cannot establish the native key events; P1-M12 delivered only the unit and UI tests, so the WKWebView checks remain open for P1-M13/P1-M32.
 
 ## Command palette overlay
 

@@ -1,4 +1,4 @@
-//! Closed, body-less progress projection. Ordinary jobs have no progress.
+//! Closed, body-less progress projection. Import and harness jobs have no progress.
 use super::{Job, JobKind, JobOrigin, JobState, generation, valid_id};
 use diary_application::agent::{AgentErrorCode, Locale};
 use serde::{Deserialize, Serialize};
@@ -8,8 +8,43 @@ use serde::{Deserialize, Serialize};
 pub enum AiProgress {
     Illustrated(IllustratedProgress),
     Generation(generation::Progress),
+    /// Chat and paragraph-review progress share one shape; `kind` tells them apart.
     Chat(ChatProgress),
+    Export(ExportProgress),
+    Render(RenderProgress),
 }
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExportProgress {
+    pub kind: String,
+    pub job_id: String,
+    pub instance_id: String,
+    pub session_id: String,
+    pub target: String,
+    pub content_kind: String,
+    pub date: String,
+    pub reason: Option<String>,
+    pub stage: Option<String>,
+    pub photos_uploaded: u32,
+    pub paused: bool,
+    pub uncertain: bool,
+}
+
+/// `slot` is 0-based.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenderProgress {
+    pub kind: String,
+    pub job_id: String,
+    pub instance_id: String,
+    pub session_id: String,
+    pub date: String,
+    pub set_id: String,
+    pub slot: u32,
+}
+/// Photos per Illustrated version (`diary_domain::illustrated::MAX_PHOTOS`).
+const MAX_PHOTOS: u32 = 99;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -59,6 +94,8 @@ pub struct WireJob {
     #[serde(default, deserialize_with = "super::types::job_error")]
     error_code: Option<String>,
     progress: Option<AiProgress>,
+    #[serde(default)]
+    queue_position: Option<u16>,
 }
 
 impl TryFrom<WireJob> for Job {
@@ -110,7 +147,7 @@ impl TryFrom<WireJob> for Job {
             }
             None => true,
             Some(AiProgress::Chat(p)) => {
-                p.kind == "chat"
+                ["chat", "paragraph_review"].contains(&p.kind.as_str())
                     && p.job_id == w.id
                     && valid_id(&p.chat_id)
                     && p.origin_date
@@ -162,16 +199,56 @@ impl TryFrom<WireJob> for Job {
                             && r.sha256.bytes().all(|b| b.is_ascii_hexdigit())
                     })
             }
+            Some(AiProgress::Export(p)) => {
+                p.kind == "export"
+                    && p.job_id == w.id
+                    && valid_id(&p.instance_id)
+                    && valid_id(&p.session_id)
+                    && super::validate::date_shape(&p.date)
+                    && ["authentic", "illustrated"].contains(&p.content_kind.as_str())
+                    && p.reason.as_deref().is_none_or(tag)
+                    && p.stage.as_deref().is_none_or(tag)
+                    && p.photos_uploaded <= MAX_PHOTOS
+                    && !(p.paused && p.uncertain)
+            }
+            Some(AiProgress::Render(p)) => {
+                p.kind == "illustrated_render"
+                    && p.job_id == w.id
+                    && valid_id(&p.instance_id)
+                    && valid_id(&p.session_id)
+                    && valid_id(&p.set_id)
+                    && super::validate::date_shape(&p.date)
+                    && p.slot < MAX_PHOTOS
+            }
         };
         // Progress belongs to the job's own kind.
         let matches_kind = match &w.progress {
             None => true,
             Some(AiProgress::Illustrated(_)) => w.kind == JobKind::Illustrated,
             Some(AiProgress::Generation(_)) => w.kind == JobKind::Generation,
-            Some(AiProgress::Chat(_)) => w.kind == JobKind::Chat,
+            Some(AiProgress::Chat(p)) => match p.kind.as_str() {
+                "chat" => w.kind == JobKind::Chat,
+                _ => w.kind == JobKind::ParagraphReview,
+            },
+            Some(AiProgress::Export(p)) => match p.target.as_str() {
+                "icloud" => w.kind == JobKind::IcloudExport,
+                "notion" => w.kind == JobKind::NotionExport,
+                _ => false,
+            },
+            Some(AiProgress::Render(_)) => w.kind == JobKind::IllustratedRender,
         };
         if !valid || !matches_kind {
             return Err("invalid job progress");
+        }
+        let depth = match expected_lane {
+            Some(super::Lane::Agent) => 8,
+            Some(super::Lane::Image) => 64,
+            None => 0,
+        };
+        if w.queue_position
+            .is_some_and(|p| p == 0 || p > depth || !matches!(w.state, JobState::Queued))
+        {
+            return Err("invalid queue position");
         }
         let origin_valid = match &w.origin {
             None => true,
@@ -190,8 +267,14 @@ impl TryFrom<WireJob> for Job {
             origin: w.origin,
             error_code: w.error_code,
             progress: w.progress,
+            queue_position: w.queue_position,
         })
     }
+}
+
+/// A short lower-case code such as `send_upload` or `apply_failed`.
+fn tag(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 40 && s.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
 }
 
 fn common(
@@ -326,6 +409,68 @@ mod tests {
         let mut wire = chat();
         wire["kind"] = json!("paragraph_review");
         assert!(serde_json::from_value::<Job>(wire).is_err());
+    }
+    #[test]
+    fn export_review_and_render_progress_round_trip_and_match_their_kind() {
+        let export = json!({"id":"j","sequence":2,"state":"running","kind":"notion_export",
+            "origin":{"operation_id":"op"},"progress":{"kind":"export","job_id":"j",
+            "instance_id":"i","session_id":"s","target":"notion","content_kind":"illustrated",
+            "date":"2026-11-15","reason":null,
+            "stage":"send_upload","photos_uploaded":3,"paused":false,"uncertain":false}});
+        let mut review = chat();
+        review["kind"] = json!("paragraph_review");
+        review["progress"]["kind"] = json!("paragraph_review");
+        let render = json!({"id":"j","sequence":1,"state":"queued","kind":"illustrated_render",
+            "lane":"image","queue_position":64,"progress":{"kind":"illustrated_render",
+            "job_id":"j","instance_id":"i","session_id":"s","date":"2026-11-16",
+            "set_id":"set","slot":98}});
+        for wire in [&export, &review, &render] {
+            let job: Job = serde_json::from_value(wire.clone()).unwrap();
+            assert!(job.owned_by("i", "s") && !job.owned_by("i", "foreign"));
+            assert_eq!(&serde_json::to_value(job).unwrap(), wire);
+        }
+        let bad = |wire: &serde_json::Value, path: &[&str], value: serde_json::Value| {
+            let mut w = wire.clone();
+            let mut at = &mut w;
+            for key in &path[..path.len() - 1] {
+                at = &mut at[*key];
+            }
+            at[path[path.len() - 1]] = value;
+            serde_json::from_value::<Job>(w).is_err()
+        };
+        for (wire, path, value) in [
+            (&export, &["kind"][..], json!("icloud_export")),
+            (&export, &["progress", "target"][..], json!("dropbox")),
+            (&export, &["progress", "photos_uploaded"][..], json!(100)),
+            (&export, &["progress", "date"][..], json!("15-11-2026")),
+            (&export, &["progress", "stage"][..], json!("../x")),
+            (&export, &["progress", "reason"][..], json!("Private Text")),
+            (&export, &["progress", "content_kind"][..], json!("audio")),
+            (&export, &["progress", "job_id"][..], json!("other")),
+            (&export, &["progress", "title"][..], json!("private")),
+            (&review, &["kind"][..], json!("chat")),
+            (&review, &["progress", "kind"][..], json!("review")),
+            (&render, &["kind"][..], json!("illustrated")),
+            (&render, &["progress", "slot"][..], json!(99)),
+            (&render, &["progress", "prompt"][..], json!("private")),
+            (&render, &["queue_position"][..], json!(65)),
+            (&render, &["queue_position"][..], json!(0)),
+            (&render, &["state"][..], json!("running")),
+        ] {
+            assert!(bad(wire, path, value.clone()), "{path:?} = {value}");
+        }
+        let mut both = export.clone();
+        both["progress"]["paused"] = json!(true);
+        both["progress"]["uncertain"] = json!(true);
+        assert!(serde_json::from_value::<Job>(both).is_err());
+        // Agent lane depth is 8; unlaned jobs never carry a position.
+        let queued = |kind: &str, position: u16| {
+            serde_json::from_value::<Job>(json!({"id":"j","sequence":1,"state":"queued",
+                "kind":kind,"queue_position":position}))
+        };
+        assert!(queued("generation", 8).is_ok());
+        assert!(queued("generation", 9).is_err());
+        assert!(queued("import", 1).is_err());
     }
     #[test]
     fn invalid_progress_is_refused() {

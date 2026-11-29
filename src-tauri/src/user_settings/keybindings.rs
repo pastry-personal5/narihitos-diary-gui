@@ -257,7 +257,7 @@ mod tests {
             ("illustrated.create", "app", s(&[])),
             ("illustrated.delete", "app", s(&[])),
             ("generate.start", "app", s(&[])),
-            ("ai.activity.open", "app", s(&[])),
+            ("ai.activity.open", "app", s(&["Shift+Command+A"])),
             ("ai.run.cancel", "app", s(&[])),
             ("ai.results.open", "app", s(&[])),
             ("ai.results.discard", "app", s(&[])),

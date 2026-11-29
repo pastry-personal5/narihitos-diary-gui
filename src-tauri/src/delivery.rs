@@ -199,6 +199,7 @@ mod channel_tests {
                 origin: None,
                 error_code: None,
                 progress: None,
+                queue_position: None,
             }],
             first: true,
             complete: true,

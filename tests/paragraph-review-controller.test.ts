@@ -114,3 +114,50 @@ describe("paragraph targeting policy", () => {
     expect(paragraphAt(body, -1)).toBeNull();
   });
 });
+
+describe("paragraph review messages after M40 (Q8)", () => {
+  it("leaves a failed review job to Activities but reports a request without a job", async () => {
+    const admitted = setup(async (input) => {
+      input.onProgress?.({
+        requestId: "r",
+        jobId: "j",
+        stage: "waiting_for_output",
+      });
+      throw new Error("agent_failed");
+    });
+    await admitted.controller.start();
+    expect(admitted.notify).not.toHaveBeenCalled();
+    // An empty reply follows a succeeded job, which Activities never announces.
+    const empty = setup(async (input) => {
+      input.onProgress?.({ requestId: "r", jobId: "j", stage: "finished" });
+      return "";
+    });
+    await empty.controller.start();
+    expect(empty.notify).toHaveBeenCalledWith(
+      "Paragraph review could not finish. Your Draft is unchanged; try again.",
+      "error",
+    );
+    const refused = setup(async () => {
+      throw new Error("busy");
+    });
+    await refused.controller.start();
+    expect(refused.notify).toHaveBeenCalledWith(
+      "Paragraph review could not finish. Your Draft is unchanged; try again.",
+      "error",
+    );
+  });
+  it("keeps the editor-result messages", async () => {
+    const same = setup(async () => "Original");
+    await same.controller.start();
+    expect(same.notify).toHaveBeenCalledWith(
+      "AI suggested no changes to this paragraph.",
+      "info",
+    );
+    const ready = setup(async () => "Improved");
+    await ready.controller.start();
+    expect(ready.notify).toHaveBeenCalledWith(
+      expect.stringMatching(/^Paragraph suggestion ready/),
+      "info",
+    );
+  });
+});

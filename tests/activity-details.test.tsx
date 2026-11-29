@@ -31,13 +31,12 @@ it("exposes frozen details, preserves unread on refused navigation", async () =>
     />,
   );
   expect(screen.getByText(/Writing Language: ko-KR/)).not.toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "View results" }));
+  fireEvent.click(screen.getByRole("button", { name: /^View results/ }));
   await waitFor(() => expect(view).toHaveBeenCalledTimes(1));
   expect(store.state.jobs.get("j")?.unread).toBe(true);
-  fireEvent.click(
-    screen.getByRole("button", { name: "Dismiss result indicator" }),
-  );
-  expect(store.state.jobs.size).toBe(1);
+  // Dismiss removes the row, never its results (M40 Q3).
+  fireEvent.click(screen.getByRole("button", { name: /^Dismiss Generation/ }));
+  expect(store.state.jobs.size).toBe(0);
 });
 
 afterEach(cleanup);
@@ -120,7 +119,7 @@ it("ignores an old-session View acknowledgement and never moves editor focus on 
   await waitFor(() => expect(store.state.jobs.get("j")?.unread).toBe(true));
   expect(document.activeElement).toBe(editor);
   expect([editor.selectionStart, editor.selectionEnd]).toEqual([2, 5]);
-  fireEvent.click(screen.getByRole("button", { name: "View results" }));
+  fireEvent.click(screen.getByRole("button", { name: /^View results/ }));
   baseline("replacement", true);
   resolve(true);
   await Promise.resolve();
@@ -159,9 +158,7 @@ it("keeps named textual progress available with reduced motion", () => {
     });
     expect(details.textContent).toContain("Writing Language: ko-KR");
     expect(details.textContent).toContain("Receiving the response");
-    expect(
-      screen.getByRole("button", { name: "Cancel AI run" }),
-    ).not.toBeNull();
+    expect(screen.getByRole("button", { name: /^Cancel / })).not.toBeNull();
     expect(["", "none"]).toContain(getComputedStyle(details).animationName);
   } finally {
     window.matchMedia = original;
@@ -194,7 +191,7 @@ it("keeps explicit cancel, discard and reconnect actions with error feedback", a
       retry={retry}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Cancel AI run" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Cancel / }));
   await waitFor(() =>
     expect(screen.getByRole("alert").textContent).toContain(
       "could not be completed",
@@ -213,7 +210,7 @@ it("keeps explicit cancel, discard and reconnect actions with error feedback", a
     />,
   );
   expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Cancel AI run" })
+    screen.getByRole<HTMLButtonElement>("button", { name: /^Cancel / })
       .disabled,
   ).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));

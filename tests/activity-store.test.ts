@@ -24,7 +24,7 @@ it("restores historical results silently and dismisses attention without deletin
   const store = new AIActivitiesStore();
   snapshot(store, [done]);
   expect(store.state.jobs.get("j")?.unread).toBe(true);
-  expect(store.state.announcement).toBe("");
+  expect(store.state.announcements).toEqual([]);
   store.dismiss("j");
   snapshot(store, [done]);
   expect(store.state.jobs.get("j")?.unread).toBe(false);
@@ -39,11 +39,13 @@ it("keeps partial baseline staged and announces a new completion after disconnec
   expect(store.state.stale).toBe(true);
   snapshot(store, [], false, true);
   expect(store.state.jobs.get("j")?.job.state).toBe("succeeded");
-  expect(store.state.announcement).toContain("succeeded");
-  const announcement = store.state.announcement;
+  expect(store.state.announcements.map((a) => a.text)).toEqual([
+    expect.stringContaining("succeeded"),
+  ]);
+  const announcements = store.state.announcements;
   snapshot(store, [active]);
   expect(store.state.jobs.get("j")?.job.state).toBe("succeeded");
-  expect(store.state.announcement).toBe(announcement);
+  expect(store.state.announcements).toStrictEqual(announcements);
 });
 
 it("counts each completion once even when consecutive outcomes have identical text", () => {

@@ -21,8 +21,8 @@ export function ExportDialog({ controller }: { controller: ExportController }) {
       </p>
       {s.phase === "working" && s.contentKind === "illustrated" && (
         <div role="status" className="notice">
-          Uploading Illustrated diary for {s.date}. See Global Messages for
-          progress.
+          Uploading Illustrated diary for {s.date}. Follow progress in
+          Activities.
           <button onClick={() => void controller.cancel()}>Stop upload</button>
         </div>
       )}

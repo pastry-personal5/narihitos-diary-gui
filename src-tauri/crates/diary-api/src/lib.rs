@@ -73,7 +73,7 @@ pub struct ServerState {
     source_writer: Option<Arc<dyn diary_application::source::SourceWriter>>,
     source_trash: Option<Arc<dyn diary_application::source_trash::SourceTrash>>,
     exports: Option<Arc<dyn diary_application::export::Exports>>,
-    export_jobs: Mutex<std::collections::BTreeMap<String, (String, u64, &'static str)>>,
+    export_jobs: Mutex<std::collections::BTreeMap<String, exports::ExportJob>>,
     illustrated: Option<(
         diary_application::illustrated::SharedStore,
         diary_application::illustrated::Settings,
@@ -235,7 +235,7 @@ impl ServerState {
                 .lock()
                 .expect("export jobs poisoned")
                 .get(r.operation_id.as_str())
-                .map(|m| m.0.clone());
+                .map(|m| m.session.clone());
             if let Some(session) = session {
                 exports::sync(&s, &session, r);
             }

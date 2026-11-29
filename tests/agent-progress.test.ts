@@ -66,6 +66,7 @@ it("suppresses disabled profiles independently and includes chat turn identity",
     id: "chat-job",
     sequence: 1,
     state: "running",
+    kind: "chat",
     progress: {
       kind: "chat",
       job_id: "chat-job",

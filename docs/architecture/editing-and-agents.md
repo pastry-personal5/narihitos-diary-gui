@@ -76,8 +76,10 @@ Activities does not replace controllers. Navigation owns calendar/import
 selection and retained resources, receives a message sink, and publishes source
 move reconciliation. SourceTrashController coordinates deletion guards and
 recovery separately from navigation. GlobalMessagesStore owns only bounded
-notices. AIActivitiesRuntime observes jobs/results independently of mounted
-feature panes. Settings and AI Agents consume application interfaces; shared
+notices. AIActivitiesRuntime observes jobs of every kind independently of mounted
+feature panes, and its store is the one announcer of job outcomes (exports,
+imports and paragraph-review failure included); feature controllers keep only
+click-time refusals and editor results. Settings and AI Agents consume application interfaces; shared
 profile wording lives in application, outside the polling hook.
 
 The outer [controller hook](../../src/components/useAppControllers.ts) creates

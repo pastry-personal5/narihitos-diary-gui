@@ -54,12 +54,19 @@ impl ExportCoordinatorState {
             .export_chunk(&job.id, "applying", None)
             .map_err(stored)?;
         self.hit("before_apply")?;
-        let applied = adapter.apply_snapshot(&job.snapshot, job.write, &job.expected, &|| {
-            self.cancels
-                .lock()
-                .map(|c| c.contains(job.id.as_str()))
-                .unwrap_or(true)
-        });
+        let applied = adapter.apply_snapshot(
+            &job.snapshot,
+            job.write,
+            &job.expected,
+            &|| {
+                self.cancels
+                    .lock()
+                    .map(|c| c.contains(job.id.as_str()))
+                    .unwrap_or(true)
+            },
+            // Loads the operation on this worker thread, outside any API lock.
+            &|| self.notify(&job.id),
+        );
         self.hit("after_apply")?;
         if applied == Applied::Failed {
             self.db

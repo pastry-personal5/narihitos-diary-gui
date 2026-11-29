@@ -16,9 +16,13 @@ Codex requires stable `codex-cli` **0.167.0 or newer**. Newer stable releases ar
 
 Supported AI profiles are Codex, Claude Code, Qwen Code, and Apple's on-device Foundation Models. AI Chat is enabled: pick a ready Chat profile in Settings → AI Agents and send messages; each message carries the active source or Authentic buffer (including unsaved edits, shown as a context chip); while a Candidate tab is active, the Authentic buffer supplies context, the reply streams in as provisional text and Cancel stops it. The conversation is kept only in memory for the session. Settings → AI Agents shows provider-specific availability and supported-version or sign-in issues where detectable (Check runs no AI). To generate, include eligible snippets in the Explorer, select a Generation profile in Settings → AI Agents (readiness is checked in the background), then use Generate. Dirty selected sources require Save, Exclude or Cancel; the saved Entry is flushed before capture. Settings → Generation saves the candidate count (1–5, default 3). Prompt templates live in [assets/prompts/](../assets/prompts/README.md).
 
-**Activities** in the Main Toolbar Strip opens a spacious modal showing runs across dates, captured profile and
-language, progress and retained result indicators. View results navigates explicitly
-through the usual save guards; dismissing an indicator retains the result.
+**Activities** in the Main Toolbar Strip (or Shift+Command+A) opens a spacious modal showing every
+background job across dates: AI Chat, generation, paragraph review and Illustrated in the AI lane,
+Illustrated photos in the Image lane, then exports, imports and finished jobs. Queued jobs show
+their place in line. Cancel stops a queued or running job; Open goes to its date, AI Chat or the
+Export dialog (use it to confirm a paused export or resolve an unknown outcome). View results
+navigates explicitly through the usual save guards; Dismiss removes a finished row and keeps its
+results. Job outcomes, including export and import results, appear once in Global Messages.
 Temporary connection loss marks activity stale. Reconnecting within the same live
 lease discovers retained work without generating again; a server restart or expired
 lease loses transient results. Packaged macOS recovery and responsiveness evidence

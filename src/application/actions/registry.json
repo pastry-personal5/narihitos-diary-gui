@@ -64,9 +64,9 @@
     {
       "id": "ai.activity.open",
       "label": "Open Activities",
-      "info": "Opens the Activities dialog with run details and results.",
+      "info": "Opens the Activities dialog with every background job and its results.",
       "scope": "app",
-      "defaults": []
+      "defaults": ["Shift+Command+A"]
     },
     {
       "id": "ai.run.cancel",

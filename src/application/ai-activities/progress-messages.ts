@@ -1,7 +1,7 @@
 import type { GenerationController } from "../generation/controller";
 import type { AIChatController } from "../ai-chat/controller";
 import type { ParagraphReviewController } from "../paragraph-review/controller";
-import type { ChatProgress } from "./progress";
+import { agentProgress, type ChatProgress } from "./progress";
 import type { GenerationProgress } from "../generation/contracts";
 import type { SnapshotJob } from "../events";
 import type { GlobalMessagesStore } from "../global-messages/store";
@@ -73,10 +73,10 @@ export class AgentProgressMessages {
         ): job is SnapshotJob & {
           progress: ChatProgress | GenerationProgress;
         } => {
-          const p = job.progress;
+          // Paragraph review keeps its own controller as the message source.
+          const p = agentProgress(job);
           return (
             !!p &&
-            p.kind !== "illustrated" &&
             job.state === "running" &&
             p.phase !== "finished" &&
             agentProgressEnabled(this.preferences, p.profile_id)

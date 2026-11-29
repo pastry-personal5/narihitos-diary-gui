@@ -2,6 +2,7 @@ import { SessionBudget } from "../navigation/budget";
 import type { Bridge } from "../bridge";
 import type { SnapshotJob, StreamEvent } from "../events";
 import { AIActivitiesStore } from "./store";
+import { resultKind } from "./rows";
 /** Uses the native paginated baseline/replay owner; never starts inference. */
 export class AIActivitiesRuntime {
   readonly store: AIActivitiesStore;
@@ -91,6 +92,8 @@ export class AIActivitiesRuntime {
     if (this.timer) clearTimeout(this.timer);
     if (!this.connected) return;
     for (const { job } of this.store.state.jobs.values()) {
+      // Up to 64 queued renders: admission and start already publish `job_changed`.
+      if (job.kind === "illustrated_render" && job.state === "queued") continue;
       if (["queued", "running"].includes(job.state)) void this.read(job.id);
     }
     this.timer = setTimeout(this.tick, 1000);
@@ -119,7 +122,7 @@ export class AIActivitiesRuntime {
         this.retryAt.set(id, Date.now() + 30_000);
         return;
       }
-      if (known && !job.progress)
+      if (known && !job.progress && resultKind(job.kind))
         this.unavailable(
           id,
           [...this.store.state.jobs.values()].map((r) => r.job),

@@ -20,6 +20,7 @@ export function jobIdentity(job: Record<string, unknown>): {
   kind: JobKind;
   lane?: "agent" | "image";
   origin?: JobOrigin;
+  queue_position?: number;
 } {
   if (!JOB_KINDS.includes(job.kind as JobKind)) throw new Error("Invalid job");
   const kind = job.kind as JobKind;
@@ -29,18 +30,35 @@ export function jobIdentity(job: Record<string, unknown>): {
   )
     throw new Error("Invalid job lane");
   const lane = job.lane as "agent" | "image" | undefined;
-  if (job.origin === undefined) return { kind, lane };
+  const position = job.queue_position;
+  if (
+    position !== undefined &&
+    (lane === undefined ||
+      job.state !== "queued" ||
+      !Number.isSafeInteger(position) ||
+      (position as number) < 1 ||
+      (position as number) > (lane === "image" ? 64 : 8))
+  )
+    throw new Error("Invalid queue position");
+  return {
+    kind,
+    lane,
+    ...jobOrigin(job),
+    ...(position === undefined ? {} : { queue_position: position as number }),
+  };
+}
+function jobOrigin(job: Record<string, unknown>): { origin?: JobOrigin } {
+  if (job.origin === undefined) return {};
   const o = job.origin;
   if (typeof o !== "object" || o === null || Array.isArray(o))
     throw new Error("Invalid job");
   const keys = Object.keys(o);
   const value = (o as Record<string, unknown>)[keys[0]];
   if (keys.length !== 1) throw new Error("Invalid job");
-  if (keys[0] === "date") return { kind, lane, origin: { date: day(value) } };
-  if (keys[0] === "chat_id")
-    return { kind, lane, origin: { chat_id: id(value) } };
+  if (keys[0] === "date") return { origin: { date: day(value) } };
+  if (keys[0] === "chat_id") return { origin: { chat_id: id(value) } };
   if (keys[0] === "operation_id")
-    return { kind, lane, origin: { operation_id: id(value) } };
+    return { origin: { operation_id: id(value) } };
   throw new Error("Invalid job");
 }
 export type SnapshotJob = {
@@ -51,6 +69,8 @@ export type SnapshotJob = {
   kind: JobKind;
   lane?: "agent" | "image";
   origin?: JobOrigin;
+  /** 1-based promotion order while queued; list and get reads only. */
+  queue_position?: number;
 };
 export type StreamEvent =
   | {

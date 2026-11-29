@@ -18,6 +18,8 @@ struct Stub {
     failure: Option<ExportError>,
     unfinished: bool,
     confirms: Mutex<u32>,
+    /// Service reads of an operation; job routes must not make any.
+    reads: std::sync::atomic::AtomicUsize,
 }
 fn result(checkpoint: u64, state: ExportState) -> ExportResult {
     ExportResult {
@@ -87,6 +89,7 @@ impl Exports for Stub {
         Ok(result(3, ExportState::Cancelled))
     }
     fn operation(&self, id: &OperationId) -> Result<Option<ExportResult>, ExportError> {
+        self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let (c, s) = *self.now.lock().unwrap();
         Ok((id.as_str() == OP).then(|| result(c, s)))
     }
@@ -108,6 +111,7 @@ fn setup(failure: Option<ExportError>, unfinished: bool) -> (Arc<ServerState>, A
         failure,
         unfinished,
         confirms: Mutex::new(0),
+        reads: Default::default(),
     });
     ServerState::set_exports(&mut s, stub.clone());
     s.coordinator
@@ -340,7 +344,7 @@ async fn export_cancel_requires_the_live_lease() {
     let (status, body) = call(&s, r).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
     assert_ne!(stub.now.lock().unwrap().1, ExportState::Cancelled);
-    assert_eq!(s.export_jobs.lock().unwrap()[OP].0, SESSION);
+    assert_eq!(s.export_jobs.lock().unwrap()[OP].session, SESSION);
 }
 
 #[tokio::test]
@@ -396,6 +400,7 @@ async fn reload_is_busy_while_a_ledger_export_is_unfinished() {
                 failure: None,
                 unfinished,
                 confirms: Mutex::new(0),
+                reads: Default::default(),
             }),
         );
         ServerState::set_reloader(&mut fresh, reloader.clone());
@@ -409,4 +414,73 @@ async fn reload_is_busy_while_a_ledger_export_is_unfinished() {
         call(&s, req("POST", "/api/v1/settings/reload", None, true)).await;
         assert_eq!(*reloader.0.lock().unwrap(), vec![unfinished]);
     }
+}
+
+// Rows read export progress from the `sync` cache: no service read under the coordinator lock.
+#[tokio::test]
+async fn export_jobs_carry_cached_progress_and_each_photo_publishes() {
+    let (s, stub) = setup(None, false);
+    let mut r = result(1, ExportState::Running);
+    r.target = Target::Notion;
+    sync(&s, SESSION, &r);
+    let sequence = |s: &Arc<ServerState>| {
+        s.coordinator
+            .lock()
+            .unwrap()
+            .get(SESSION, s.now(), OP)
+            .unwrap()
+            .sequence
+    };
+    let before = sequence(&s);
+    for photos in [1, 2] {
+        r.progress = Some(ExportProgress {
+            stage: "send_upload".into(),
+            photos_uploaded: photos,
+        });
+        sync(&s, SESSION, &r);
+        sync(&s, SESSION, &r);
+    }
+    assert_eq!(
+        sequence(&s),
+        before + 2,
+        "one event per photo, none for repeats"
+    );
+    let reads = stub.reads.load(std::sync::atomic::Ordering::SeqCst);
+    let (status, body) = call(&s, req("GET", "/api/v1/jobs", None, true)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let job = &body["jobs"][0];
+    assert_eq!(
+        job["kind"], "notion_export",
+        "JobDto keys win over progress keys"
+    );
+    assert_eq!(
+        job["progress"],
+        json!({"kind":"export","job_id":OP,"instance_id":s.instance_id,"session_id":SESSION,
+            "target":"notion","content_kind":"authentic","date":"2026-11-05","reason":null,
+            "stage":"send_upload","photos_uploaded":2,
+            "paused":false,"uncertain":false})
+    );
+    let (_, got) = call(&s, req("GET", &format!("/api/v1/jobs/{OP}"), None, true)).await;
+    assert_eq!(got["progress"], job["progress"]);
+    assert_eq!(stub.reads.load(std::sync::atomic::Ordering::SeqCst), reads);
+    for (state, paused, uncertain) in [
+        (ExportState::NeedsConfirmation, true, false),
+        (ExportState::Uncertain, false, true),
+    ] {
+        r.state = state;
+        r.checkpoint += 1;
+        sync(&s, SESSION, &r);
+        let (_, got) = call(&s, req("GET", &format!("/api/v1/jobs/{OP}"), None, true)).await;
+        assert_eq!(
+            (
+                got["progress"]["paused"].as_bool(),
+                got["progress"]["uncertain"].as_bool()
+            ),
+            (Some(paused), Some(uncertain))
+        );
+    }
+    assert!(
+        !body.to_string().contains(&"b".repeat(64)),
+        "no revision in progress"
+    );
 }

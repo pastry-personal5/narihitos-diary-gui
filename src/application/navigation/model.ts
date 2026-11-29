@@ -79,24 +79,18 @@ export class NavigationModel {
           sourceDate,
           this.imports.view(sourceDate),
         );
+      // Activities announces import outcomes; only the coverage detail it cannot see is said here.
       const date = this.resources.selectedDate;
-      if (date) {
-        const v = this.imports.view(date);
-        if (v.phase === "ready")
-          this.messages.add(
-            `${date}: Import ready${v.partial ? "; more results are available" : ""}${v.page?.incomplete ? "; scan coverage is incomplete" : ""}.`,
-            "info",
-            true,
-          );
-        else if (v.phase === "failed")
-          this.messages.add(
-            `${date}: Import failed. Retry or refresh to continue.`,
-            "error",
-            true,
-          );
-        else if (v.phase === "cancelled")
-          this.messages.add(`${date}: Import cancelled.`, "warning", true);
-      }
+      const v = date ? this.imports.view(date) : null;
+      const detail =
+        v?.phase === "ready"
+          ? [
+              v.partial && "more import results are available",
+              v.page?.incomplete && "import scan coverage is incomplete",
+            ].filter(Boolean)
+          : [];
+      if (detail.length)
+        this.messages.add(`${date}: ${detail.join("; ")}.`, "info", true);
       this.emit();
     });
     this.resources.subscribe(() => {

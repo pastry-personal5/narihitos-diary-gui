@@ -283,6 +283,7 @@ pub trait ExportAdapter: Send + Sync {
         write: Write,
         expected: &Observation,
         _cancelled: &dyn Fn() -> bool,
+        _progressed: &dyn Fn(),
     ) -> Applied {
         self.apply(&snapshot.date, &snapshot.bytes, write, expected)
     }

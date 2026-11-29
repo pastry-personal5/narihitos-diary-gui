@@ -454,6 +454,21 @@ mod tests {
         let e = entry(OLD);
         (t, s, e)
     }
+    // M40 B03: a cancelled render (completed without an image) is not owed again, so the
+    // top-up never re-admits it; the set's remaining owed renders still come next.
+    #[test]
+    fn a_cancelled_render_is_never_handed_out_again() {
+        let (_t, s, e) = setup();
+        Candidates::create(&s, e.clone(), vec!["walk".into()], 2).unwrap();
+        let first = Candidates::next(&s).unwrap().unwrap();
+        Candidates::completed(&s, &first, None).unwrap();
+        let second = Candidates::next(&s).unwrap().unwrap();
+        assert_eq!(second.slot, first.slot, "the other owed render of the slot");
+        Candidates::completed(&s, &second, None).unwrap();
+        assert!(Candidates::next(&s).unwrap().is_none());
+        let slot = &Candidates::get(&s, e.date).unwrap().unwrap().slots[0];
+        assert_eq!((slot.owed, slot.pending), (0, 0));
+    }
     #[test]
     fn candidates_reroll_pick_publish_and_restart_preserve_finished_images() {
         let (t, s, e) = setup();

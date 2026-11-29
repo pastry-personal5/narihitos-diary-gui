@@ -140,7 +140,6 @@ export function createAppControllers(
     flush: settleAuthentic(model),
     notify: (text, severity) => messages.add(text, severity),
     newId: () => crypto.randomUUID(),
-    verbose: true,
   });
 
   let disposed = false;

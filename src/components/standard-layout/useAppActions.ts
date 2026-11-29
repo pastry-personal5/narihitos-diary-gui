@@ -27,6 +27,7 @@ export function useAppActions({
   exporter,
   setPaletteOpen,
   setSettingsOpen,
+  setActivitiesOpen,
 }: {
   model: NavigationModel;
   messages: GlobalMessagesStore;
@@ -42,6 +43,7 @@ export function useAppActions({
   exporter: ExportController;
   setPaletteOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setActivitiesOpen?: (open: boolean) => void;
 }) {
   const context: AppActionContext = {
     model,
@@ -59,6 +61,9 @@ export function useAppActions({
         setPaletteOpen(true);
     },
     openSettings: () => setSettingsOpen(true),
+    ...(setActivitiesOpen
+      ? { openActivities: () => setActivitiesOpen(true) }
+      : {}),
   };
   const actions = createAppActions(context);
   const { handlers } = actions;

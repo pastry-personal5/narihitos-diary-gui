@@ -5,9 +5,9 @@ import { ModalDialog } from "../ModalDialog";
 
 const HELP = {
   "Progress and cancellation":
-    "An AI Agent may take a while to respond. Elapsed time measures how long the request has been running; it is not an estimate of time remaining. Cancel AI run asks the agent to stop and waits for acknowledgement. Completed candidates remain available. Closing this window does not stop an activity. You can keep editing or change dates while it runs.",
+    "Activities lists every background job: AI work in the AI lane, Illustrated photos in the Image lane, then exports and imports. Queued jobs show their place in line; AI Chat and paragraph review go ahead of queued generation. Elapsed time measures how long a request has been running; it is not an estimate of time remaining. Cancel asks the job to stop and waits for acknowledgement; completed candidates remain available, and a cancelled Notion upload keeps what it already created. Closing this window does not stop a job. You can keep editing or change dates while it runs.",
   "Results and session storage":
-    "View results opens the original date for generation, or returns you to AI Chat. Dismiss result indicator marks a result as seen and keeps its content. Discard generation results removes those temporary suggestions from this session; it does not change your Authentic file or source snippets. Chat and candidates are temporary and may be lost when the session ends. Profile choices live in Settings → AI Agents.",
+    "Open goes to the job's date, AI Chat or the Export dialog. View results opens the original date for generation or Illustrated, or returns you to AI Chat. Dismiss removes a finished row and keeps its results; Dismiss all finished removes every finished row. Discard generation results removes those temporary suggestions from this session; it does not change your Authentic file or source snippets. Chat and candidates are temporary and may be lost when the session ends. Profile choices live in Settings → AI Agents.",
 };
 
 export function AIActivitiesDialog({
@@ -31,7 +31,9 @@ export function AIActivitiesDialog({
       >
         <header className="ai-activities-header">
           <div>
-            <p className="ai-activities-eyebrow">AI Agents &amp; results</p>
+            <p className="ai-activities-eyebrow">
+              Background jobs &amp; results
+            </p>
             <h2>Activities</h2>
           </div>
           <button
@@ -45,8 +47,9 @@ export function AIActivitiesDialog({
         </header>
         <div className="ai-activities-body">
           <p id={description} className="ai-activities-intro">
-            See what your AI Agents are working on and return to their results.
-            You can close this window and keep writing while an activity runs.
+            See every background job, from AI work to exports and imports, and
+            return to its results. You can close this window and keep writing
+            while a job runs.
           </p>
           <div className="ai-activities-guidance">
             {(Object.keys(HELP) as (keyof typeof HELP)[]).map((topic) => (
@@ -76,7 +79,7 @@ export function AIActivitiesDialog({
                 <p>
                   {topic === "Progress and cancellation"
                     ? "Check the current stage or stop a request below. Closing this window keeps the activity running."
-                    : "Open a finished activity to see its results. Dismiss marks it as seen; Discard removes temporary generation suggestions."}
+                    : "Open a job's date or dialog, or view a finished job's results. Dismiss removes the row; Discard removes temporary generation suggestions."}
                 </p>
               </article>
             ))}

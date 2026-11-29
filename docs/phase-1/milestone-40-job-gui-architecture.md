@@ -1,6 +1,6 @@
 # P1-M40: Job GUI work plan
 
-Status: Planned
+Status: Active
 
 Approach and sequencing for the [P1-M40 overview](milestone-40-job-gui-overview.md). The contract additions come first, then the client store, then the dialog. Feature flows (export, import, review, Illustrated) do not change, except one extra Notion progress notification and their job messages, which move to Activities (Q2).
 

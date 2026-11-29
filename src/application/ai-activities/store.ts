@@ -1,26 +1,45 @@
 import { SessionBudget, payloadBytes } from "../navigation/budget";
 import type { SnapshotJob, StreamEvent } from "../events";
+import {
+  announce,
+  needsAttention,
+  paused,
+  resultKind,
+  type Announcement,
+} from "./rows";
 export interface AIActivityRecord {
   job: SnapshotJob;
   unread: boolean;
 }
+/** `notice` numbers announcements so a reader posts each exactly once. */
+export type QueuedAnnouncement = Announcement & { notice: number };
 export interface AIActivitiesState {
   scope: string | null;
   stale: boolean;
   jobs: ReadonlyMap<string, AIActivityRecord>;
-  announcement: string;
+  /** The most recent announcements, oldest first. */
+  announcements: readonly QueuedAnnouncement[];
   notice: number;
   capacity: boolean;
 }
 const terminal = (job: SnapshotJob) =>
   !["queued", "running"].includes(job.state);
+/** Rows Activities keeps: harness jobs and finished renders never show (Q3). */
+export const shown = (job: SnapshotJob) =>
+  job.kind !== "harness" &&
+  !(job.kind === "illustrated_render" && terminal(job));
+/** A result kind without progress lost its server state (as before M40); others keep a row. */
+const keep = (job: SnapshotJob) =>
+  shown(job) && (!!job.progress || !resultKind(job.kind));
+/** Enough for every job one snapshot can finish; older entries were already read. */
+const QUEUE = 32;
 /** Metadata only. Controllers retain sole ownership of transcript/candidate payloads. */
 export class AIActivitiesStore {
   state: AIActivitiesState = {
     scope: null,
     stale: true,
     jobs: new Map(),
-    announcement: "",
+    announcements: [],
     notice: 0,
     capacity: false,
   };
@@ -61,6 +80,45 @@ export class AIActivitiesStore {
     this.state = { ...this.state, ...update };
     this.listeners.forEach((listener) => listener());
   }
+  /** Appends announcements; returns the fields to publish with them. */
+  private queue(items: Announcement[]) {
+    let notice = this.state.notice;
+    const added = items.map((a) => ({ ...a, notice: ++notice }));
+    return {
+      notice,
+      announcements: [...this.state.announcements, ...added].slice(-QUEUE),
+    };
+  }
+  /** Merges a read into its record: announcement, unread and kept progress. */
+  private merge(
+    job: SnapshotJob,
+    previous: AIActivityRecord | undefined,
+    terminals: Map<string, number>,
+    announce_: boolean,
+  ): { record: AIActivityRecord; said: Announcement | null } {
+    // Non-result kinds keep their last progress when the server's feature state is gone.
+    const latest =
+      !job.progress && previous?.job.progress && !resultKind(job.kind)
+        ? { ...job, progress: previous.job.progress }
+        : job;
+    const completed =
+      terminal(latest) && latest.sequence > (this.terminals.get(job.id) ?? 0);
+    if (terminal(latest)) terminals.set(job.id, latest.sequence);
+    // A paused export needs the user once per pause (Q14).
+    const pausing = paused(latest) && !(previous && paused(previous.job));
+    const said = announce_ && (completed || pausing) ? announce(latest) : null;
+    return {
+      record: {
+        job: latest,
+        // A new outcome replaces the mark, so a paused export that then succeeds is read (Q13).
+        unread:
+          completed || pausing
+            ? needsAttention(latest)
+            : (previous?.unread ?? false),
+      },
+      said,
+    };
+  }
   event(event: StreamEvent) {
     if (event.kind === "disconnected") {
       this.staged = null;
@@ -82,9 +140,14 @@ export class AIActivitiesStore {
             notice: this.state.notice + (interrupted ? 1 : 0),
             jobs: new Map(),
             stale: true,
-            announcement: interrupted
-              ? "The AI session ended. Transient results are unavailable."
-              : "",
+            ...(interrupted
+              ? this.queue([
+                  {
+                    text: "The AI session ended. Transient results are unavailable.",
+                    severity: "info",
+                  },
+                ])
+              : {}),
           });
         }
         this.staged = new Map();
@@ -94,7 +157,7 @@ export class AIActivitiesStore {
       if (this.state.scope !== scope || !this.staged) return;
       const staged = new Map(this.staged);
       for (const job of event.jobs) {
-        if (job.progress) staged.set(job.id, job);
+        if (keep(job)) staged.set(job.id, job);
         else staged.delete(job.id);
       }
       if (!event.complete) {
@@ -104,25 +167,14 @@ export class AIActivitiesStore {
       }
       const terminals = new Map(this.terminals);
       const jobs = new Map<string, AIActivityRecord>();
-      let announcement = this.state.announcement;
-      let notice = this.state.notice;
+      const said: Announcement[] = [];
       for (const [id, job] of staged) {
-        if (!job.progress) continue;
         const previous = this.state.jobs.get(id);
-        const latest =
+        const read =
           previous && previous.job.sequence > job.sequence ? previous.job : job;
-        const completed = terminal(latest);
-        const newCompletion =
-          completed && latest.sequence > (this.terminals.get(id) ?? 0);
-        if (completed) terminals.set(id, latest.sequence);
-        if (this.initialized && newCompletion) {
-          announcement = completion(latest);
-          notice++;
-        }
-        jobs.set(id, {
-          job: latest,
-          unread: newCompletion || (previous?.unread ?? false),
-        });
+        const merged = this.merge(read, previous, terminals, this.initialized);
+        if (merged.said) said.push(merged.said);
+        jobs.set(id, merged.record);
       }
       if (!this.reserve(jobs, terminals, null)) return;
       this.terminals = terminals;
@@ -132,8 +184,7 @@ export class AIActivitiesStore {
         jobs,
         stale: false,
         capacity: false,
-        announcement,
-        notice,
+        ...this.queue(said),
       });
       return;
     }
@@ -143,26 +194,25 @@ export class AIActivitiesStore {
   }
   observe(job: SnapshotJob) {
     const p = job.progress;
-    if (!p) {
+    const previous = this.state.jobs.get(job.id);
+    if (!keep(job)) {
       this.remove(job.id);
       return true;
     }
-    if (`${p.instance_id}/${p.session_id}` !== this.state.scope) return false;
-    const previous = this.state.jobs.get(job.id);
+    // A job without progress (import) relies on the runtime epoch for its scope.
+    if (p && `${p.instance_id}/${p.session_id}` !== this.state.scope)
+      return false;
     // An older observation is a benign race, not a read failure.
     if (previous && previous.job.sequence > job.sequence) return true;
-    const completed =
-      terminal(job) && job.sequence > (this.terminals.get(job.id) ?? 0);
     const terminals = new Map(this.terminals);
-    if (terminal(job)) terminals.set(job.id, job.sequence);
+    const merged = this.merge(job, previous, terminals, true);
     const jobs = new Map(this.state.jobs);
-    jobs.set(job.id, { job, unread: completed || (previous?.unread ?? false) });
+    jobs.set(job.id, merged.record);
     if (!this.reserve(jobs, terminals, this.staged)) return false;
     this.terminals = terminals;
     this.publish({
       jobs,
-      notice: this.state.notice + (completed ? 1 : 0),
-      announcement: completed ? completion(job) : this.state.announcement,
+      ...this.queue(merged.said ? [merged.said] : []),
     });
     return true;
   }
@@ -199,12 +249,7 @@ export class AIActivitiesStore {
       scope: null,
       stale: true,
       capacity: false,
-      announcement: "",
+      announcements: [],
     });
   }
-}
-
-function completion(job: SnapshotJob) {
-  const p = job.progress!;
-  return `${p.kind === "chat" ? "AI Chat" : p.kind === "illustrated" ? "Illustrated diary" : "Generation"}${p.origin_date ? ` for ${p.origin_date}` : ""} ${job.state}. View results in activity details.`;
 }

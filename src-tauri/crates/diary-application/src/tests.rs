@@ -392,3 +392,39 @@ fn lane_depth_retry_reload_and_close_cover_all_waiting_jobs() {
     assert_eq!(c.begin_close("client", 0).unwrap().len(), 64);
     assert!(c.start_next("client", 0, Lane::Image).unwrap().is_none());
 }
+
+#[test]
+fn queue_positions_follow_promotion_order() {
+    let mut c = setup();
+    for (id, kind) in [
+        ("gen", JobKind::Generation),
+        ("chat1", JobKind::Chat),
+        ("ill", JobKind::Illustrated),
+    ] {
+        c.admit("client", 0, Admission::new(id, DIGEST, id, 0, kind))
+            .unwrap();
+    }
+    let order = |c: &mut Coordinator| c.queue_positions("client", 0, Lane::Agent).unwrap();
+    assert_eq!(order(&mut c), ["chat1", "gen", "ill"]);
+    // A later interactive job goes behind the earlier interactive one, ahead of the rest.
+    c.admit(
+        "client",
+        0,
+        Admission::new("chat2", DIGEST, "chat2", 0, JobKind::ParagraphReview),
+    )
+    .unwrap();
+    assert_eq!(order(&mut c), ["chat1", "chat2", "gen", "ill"]);
+    for expected in ["chat1", "chat2", "gen"] {
+        let started = c.start_next("client", 0, Lane::Agent).unwrap().unwrap();
+        assert_eq!(started.id, expected);
+        c.transition("client", 0, expected, JobState::Succeeded)
+            .unwrap();
+        c.release("client", 0, expected).unwrap();
+    }
+    assert_eq!(order(&mut c), ["ill"]);
+    assert!(
+        c.queue_positions("client", 0, Lane::Image)
+            .unwrap()
+            .is_empty()
+    );
+}

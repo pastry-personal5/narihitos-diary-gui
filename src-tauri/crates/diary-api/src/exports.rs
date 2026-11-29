@@ -185,12 +185,49 @@ pub(super) fn result(r: &ExportResult) -> Value {
     json!({"progress":r.progress.as_ref().map(|p| json!({"stage":p.stage,"photos_uploaded":p.photos_uploaded})),"kind":"export","operation_id":r.operation_id.as_str(),"target":r.target.as_str(),"content_kind":r.content_kind.as_str(),"illustrated_version":r.illustrated_version,"date":r.date,"revision":{"sequence":r.revision_sequence,"sha256":r.revision_sha},"state":r.state.as_str(),"checkpoint":r.checkpoint,"reason":r.reason})
 }
 
+/// The last durable export state `sync` saw: the job's session and its progress source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct ExportJob {
+    pub session: String,
+    checkpoint: u64,
+    state: ExportState,
+    target: &'static str,
+    content_kind: &'static str,
+    date: String,
+    progress: Option<ExportProgress>,
+    /// A bounded tag: the paused reason or the failure.
+    reason: Option<String>,
+}
+/// Job progress from the cache only: called under the coordinator lock, so no database read.
+pub(super) fn progress(s: &ServerState, session: &str, id: &str) -> Option<Value> {
+    let jobs = s.export_jobs.lock().expect("export jobs poisoned");
+    let j = jobs.get(id).filter(|j| j.session == session)?;
+    Some(json!({
+        "kind":"export", "job_id":id, "instance_id":s.instance_id, "session_id":session,
+        "target":j.target, "content_kind":j.content_kind, "date":j.date, "reason":j.reason,
+        "stage":j.progress.as_ref().map(|p| p.stage.as_str()),
+        "photos_uploaded":j.progress.as_ref().map_or(0, |p| p.photos_uploaded),
+        "paused":j.state == ExportState::NeedsConfirmation,
+        "uncertain":j.state == ExportState::Uncertain,
+    }))
+}
+
 /// Mirrors a durable export state into the session's job list and publishes one `job_changed`
-/// per distinct `(checkpoint, state)`. Best effort: `get_operation` stays authoritative.
+/// per distinct `(checkpoint, state, progress)`. Best effort: `get_operation` stays
+/// authoritative.
 pub(super) fn sync(s: &ServerState, session: &str, r: &ExportResult) {
     let id = r.operation_id.as_str();
     {
-        let mark = (session.to_owned(), r.checkpoint, r.state.as_str());
+        let mark = ExportJob {
+            session: session.to_owned(),
+            checkpoint: r.checkpoint,
+            state: r.state,
+            target: r.target.as_str(),
+            content_kind: r.content_kind.as_str(),
+            date: r.date.clone(),
+            progress: r.progress.clone(),
+            reason: r.reason.clone(),
+        };
         let mut jobs = s.export_jobs.lock().expect("export jobs poisoned");
         if jobs.get(id) == Some(&mark) {
             return;

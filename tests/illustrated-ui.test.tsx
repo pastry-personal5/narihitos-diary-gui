@@ -97,12 +97,14 @@ it("shows Illustrated photo progress and stopping in the existing activity detai
       <AIActivityStatus store={store} />
     </>,
   );
-  expect(screen.getByText("Creating photo 2 of 3")).toBeTruthy();
+  expect(
+    screen.getByRole("region", { name: "Activities details" }).textContent,
+  ).toContain("photo 2 of 3");
   expect(screen.getByLabelText("Activities status").textContent).toContain(
     "photo 2 of 3",
   );
   expect(screen.queryByText(/Profile:/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel AI run" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Cancel / }));
   expect(cancel).toHaveBeenCalledWith(running);
   act(() => {
     store.observe({
@@ -116,7 +118,7 @@ it("shows Illustrated photo progress and stopping in the existing activity detai
     });
   });
   expect(
-    (screen.getByRole("button", { name: "Cancel AI run" }) as HTMLButtonElement)
+    (screen.getByRole("button", { name: /^Cancel / }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
   expect(screen.getByLabelText("Activities status").textContent).toContain(

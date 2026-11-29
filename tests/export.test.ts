@@ -151,7 +151,9 @@ describe("export controller", () => {
         target: "icloud",
       }),
     );
-    expect(notes).toEqual(["Exported 2026-11-05 to iCloud."]);
+    // Activities announces the outcome (M40 Q2).
+    expect(notes).toEqual([]);
+    expect(c.getSnapshot().announcement).toBe("Export finished.");
     expect(c.getSnapshot().phase).toBe("idle");
   });
   it("does not export when the buffer cannot be saved", async () => {
@@ -181,7 +183,8 @@ describe("export controller", () => {
     await c.decline();
     expect(bridge.cancelJob).toHaveBeenCalledWith(OP);
     expect(bridge.confirmExport).not.toHaveBeenCalled();
-    expect(notes[0]).toMatch(/not changed/u);
+    expect(notes).toEqual([]);
+    expect(c.getSnapshot().announcement).toBe("Export cancelled.");
   });
   it("maps typed failures to app-authored text", async () => {
     const { c, notes } = setup({
@@ -244,7 +247,9 @@ describe("export recovery and truthful status", () => {
     const { c, notes } = setup({ startExport: vi.fn(async () => preview()) });
     await c.start("2026-11-05");
     await c.decline();
-    expect(notes.at(-1)).toMatch(/Exported/u);
+    // The real outcome (succeeded) is announced by Activities; nothing claims a cancel.
+    expect(notes).toEqual([]);
+    expect(c.getSnapshot().announcement).toBe("Export finished.");
     expect(notes.some((text) => text.includes("not changed"))).toBe(false);
   });
   it("re-previews the same operation after concurrent drift pauses it", async () => {
@@ -281,7 +286,9 @@ describe("export recovery and truthful status", () => {
     await c.start("2026-11-05");
     expect(polls).toBe(121);
     expect(c.getSnapshot().phase).toBe("idle");
-    expect(notes).toEqual(["Exported 2026-11-05 to iCloud."]);
+    // Activities announces the outcome (M40 Q2).
+    expect(notes).toEqual([]);
+    expect(c.getSnapshot().announcement).toBe("Export finished.");
   });
   it("shows the original date when resolving an earlier export", async () => {
     const { c } = setup(uncertainPath());
@@ -323,7 +330,7 @@ it("names the failure when a paused export cannot be resumed", async () => {
   expect(c.getSnapshot().phase).toBe("idle");
 });
 
-it("narrates each step and reports progress every 2 seconds when verbose", async () => {
+it("says no step or progress messages while an export runs (Activities shows progress)", async () => {
   vi.useFakeTimers();
   try {
     const notes: string[] = [];
@@ -345,21 +352,38 @@ it("narrates each step and reports progress every 2 seconds when verbose", async
       flush: async () => true,
       notify: (t) => notes.push(t),
       newId: () => OP,
-      verbose: true,
     });
     const started = c.start("2026-11-05", "notion");
     await vi.advanceTimersByTimeAsync(4100);
     release();
     await started;
-    expect(notes[0]).toBe("Notion: export of 2026-11-05 requested");
-    expect(notes.filter((t) => t.includes("still working"))).toHaveLength(2);
-    expect(notes.some((t) => t.includes("needs your confirmation"))).toBe(true);
-    const before = notes.length;
     await vi.advanceTimersByTimeAsync(6000);
-    expect(notes).toHaveLength(before);
+    expect(notes).toEqual([]);
+    expect(c.getSnapshot().phase).toBe("preview");
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("opens an existing operation and re-reads it after another surface cancels it", async () => {
+  const { c, bridge, notes } = setup({
+    getOperation: vi
+      .fn()
+      .mockResolvedValueOnce({ export: result("uncertain") })
+      .mockResolvedValueOnce({ export: result("cancelled") }),
+  });
+  await c.open(OP);
+  expect(bridge.getOperation).toHaveBeenCalledWith(OP);
+  expect(c.getSnapshot().phase).toBe("uncertain");
+  expect(c.shownOperation()).toBe(OP);
+  await c.refresh("other");
+  expect(c.getSnapshot().phase).toBe("uncertain");
+  await c.refresh(OP);
+  expect(c.getSnapshot()).toMatchObject({
+    phase: "idle",
+    announcement: "Export cancelled.",
+  });
+  expect(notes).toEqual([]);
 });
 
 describe("Notion export", () => {
@@ -377,7 +401,7 @@ describe("Notion export", () => {
     expect(bridge.startExport).toHaveBeenCalledWith(
       expect.objectContaining({ target: "notion" }),
     );
-    expect(notes).toEqual(["Exported 2026-11-05 to Notion."]);
+    expect(notes).toEqual([]);
   });
 
   it("reports kept-as-text Markdown as a warning after success", async () => {
@@ -388,8 +412,9 @@ describe("Notion export", () => {
       })),
     });
     await c.start("2026-11-05", "notion");
-    expect(notes).toHaveLength(2);
-    expect(notes[1]).toMatch(/plain text/);
+    // The projection note is a result detail the controller keeps.
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatch(/plain text/);
   });
 
   it.each([
@@ -416,7 +441,8 @@ describe("Notion export", () => {
       })),
     });
     await c.start("2026-11-05", "notion");
-    expect(notes[0]).toMatch(/few minutes/);
+    expect(notes).toEqual([]);
+    expect(c.getSnapshot().announcement).toMatch(/few minutes/);
   });
 
   it("an unknown Notion outcome names the section, not a file", async () => {
@@ -427,7 +453,11 @@ describe("Notion export", () => {
       })),
     });
     await c.start("2026-11-05", "notion");
-    expect(notes[0]).toMatch(/Notion section/);
-    expect(c.getSnapshot().target).toBe("notion");
+    expect(notes).toEqual([]);
+    expect(c.getSnapshot()).toMatchObject({
+      phase: "uncertain",
+      target: "notion",
+    });
+    expect(c.shownOperation()).toBe(OP);
   });
 });

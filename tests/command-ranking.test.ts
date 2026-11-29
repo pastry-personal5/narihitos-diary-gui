@@ -22,10 +22,10 @@ describe("command recommendations", () => {
     expect(labels(entries, "save")[0]).toBe("Save");
     expect(
       labels(
-        [entry("Open recent AI Activities"), entry("Open AI Activities")],
-        "open ai",
+        [entry("Open recent Activities"), entry("Open Activities")],
+        "open act",
       ),
-    ).toEqual(["Open AI Activities", "Open recent AI Activities"]);
+    ).toEqual(["Open Activities", "Open recent Activities"]);
   });
   it("normalizes whitespace, case and NFC; tokens use distinct ordered words", () => {
     expect(labels([entry("Open Settings")], "  OPEN   SET  ")).toEqual([

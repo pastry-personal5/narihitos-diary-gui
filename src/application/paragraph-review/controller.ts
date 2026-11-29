@@ -167,9 +167,19 @@ export class ParagraphReviewController {
         "info",
       );
     } catch (error) {
-      if (this.operation === operation && !operation.signal.aborted)
+      // Activities announces a failed review job; only a request without a job is said here.
+      const changed =
+        error instanceof Error && error.message === "input_changed";
+      // A rejected reply follows a succeeded job, which Activities never announces.
+      const rejected =
+        error instanceof Error && error.message === "invalid_reply";
+      if (
+        this.operation === operation &&
+        !operation.signal.aborted &&
+        (changed || rejected || !this.state.progress?.jobId)
+      )
         this.notify(
-          error instanceof Error && error.message === "input_changed"
+          changed
             ? "Entry changed while queued — start again."
             : "Paragraph review could not finish. Your Draft is unchanged; try again.",
           "error",

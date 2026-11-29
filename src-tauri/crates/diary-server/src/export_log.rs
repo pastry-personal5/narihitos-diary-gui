@@ -63,11 +63,12 @@ impl ExportAdapter for LoggedAdapter {
         write: Write,
         expected: &Observation,
         cancelled: &dyn Fn() -> bool,
+        progressed: &dyn Fn(),
     ) -> Applied {
         let t = Instant::now();
         let applied = self
             .inner
-            .apply_snapshot(snapshot, write, expected, cancelled);
+            .apply_snapshot(snapshot, write, expected, cancelled, progressed);
         let (state, level) = match applied {
             Applied::Done => ("done", Level::Info),
             Applied::Failed => ("failed", Level::Warn),

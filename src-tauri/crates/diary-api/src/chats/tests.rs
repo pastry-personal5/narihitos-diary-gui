@@ -566,5 +566,17 @@ async fn chat_and_paragraph_turns_have_their_own_kinds() {
         .get(SESSION, s.now(), job)
         .unwrap();
     assert_eq!(admitted.kind, diary_application::JobKind::ParagraphReview);
+    // Review progress has its own kind, so user-chat discovery never adopts it.
+    let (_, read) = call(&s, "GET", &format!("/api/v1/jobs/{job}"), None).await;
+    assert_eq!(
+        (read["kind"].as_str(), read["progress"]["kind"].as_str()),
+        (Some("paragraph_review"), Some("paragraph_review"))
+    );
+    assert_eq!(read["progress"]["chat_id"], paragraph);
+    assert_eq!(read["progress"]["session_id"], SESSION);
+    assert!(read["progress"]["instance_id"].is_string());
+    for key in ["message", "text", "transcript", "document", "prompt"] {
+        assert!(read["progress"].get(key).is_none(), "no {key} in progress");
+    }
     call(&s, "POST", &format!("/api/v1/jobs/{job}/cancel"), None).await;
 }

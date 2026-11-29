@@ -455,11 +455,7 @@ impl Coordinator {
         if state.running.is_some() {
             return Ok(None);
         }
-        let interactive = state
-            .queue
-            .iter()
-            .position(|j| jobs.get(j).is_some_and(|j| j.kind.interactive()));
-        let Some(job_id) = state.queue.remove(interactive.unwrap_or(0)) else {
+        let Some(job_id) = state.queue.remove(next_waiter(&state.queue, jobs)) else {
             return Ok(None);
         };
         let job = jobs.get_mut(&job_id).ok_or(Error::NotFound)?;
@@ -467,6 +463,25 @@ impl Coordinator {
         job.state = JobState::Running;
         state.running = Some(job_id);
         Ok(Some(job.clone()))
+    }
+
+    /// The lane's waiting job IDs in the order [`Self::start_next`] would start them.
+    pub fn queue_positions(
+        &mut self,
+        id: &str,
+        now: u64,
+        lane: Lane,
+    ) -> Result<Vec<String>, Error> {
+        let session = self.authorized(id, now)?;
+        let Some(state) = session.lanes.get(&lane) else {
+            return Ok(Vec::new());
+        };
+        let mut queue = state.queue.clone();
+        let mut order = Vec::with_capacity(queue.len());
+        while let Some(job) = queue.remove(next_waiter(&queue, &session.jobs)) {
+            order.push(job);
+        }
+        Ok(order)
     }
 
     /// The started job's worker exited: its lane may start the next job. Returns the lane.
@@ -773,6 +788,15 @@ impl Coordinator {
                 .collect(),
         ))
     }
+}
+
+/// Promotion rule shared by `start_next` and `queue_positions`: the first interactive waiter,
+/// otherwise the oldest.
+fn next_waiter(queue: &VecDeque<String>, jobs: &BTreeMap<String, Job>) -> usize {
+    queue
+        .iter()
+        .position(|j| jobs.get(j).is_some_and(|j| j.kind.interactive()))
+        .unwrap_or(0)
 }
 
 /// A laned job still waiting for its lane.

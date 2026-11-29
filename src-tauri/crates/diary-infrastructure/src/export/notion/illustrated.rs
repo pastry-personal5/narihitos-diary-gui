@@ -255,6 +255,8 @@ struct Run<'a> {
     date: String,
     wrote: bool,
     cancelled: &'a dyn Fn() -> bool,
+    /// Called after each photo upload, so the job's photo count advances during the run.
+    progressed: &'a dyn Fn(),
 }
 impl Run<'_> {
     fn call(
@@ -383,6 +385,7 @@ impl Run<'_> {
         if state["status"] != "uploaded" {
             return Err(Error::Ambiguous);
         }
+        (self.progressed)();
         Ok(id)
     }
     fn go(
@@ -543,6 +546,7 @@ impl ExportAdapter for Illustrated {
         _: Write,
         expected: &Observation,
         cancelled: &dyn Fn() -> bool,
+        progressed: &dyn Fn(),
     ) -> Applied {
         let Ok(_guard) = self.lock.lock() else {
             return Applied::Failed;
@@ -567,6 +571,7 @@ impl ExportAdapter for Illustrated {
             date: snapshot.date.to_string(),
             wrote: false,
             cancelled,
+            progressed,
         };
         match run.go(snapshot, &manifest, expected) {
             Ok(()) => Applied::Done,

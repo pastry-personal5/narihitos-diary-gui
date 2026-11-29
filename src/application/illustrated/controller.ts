@@ -66,7 +66,11 @@ export class IllustratedController {
       !this.activities().stale &&
       [...this.activities().jobs.values()].some(
         ({ job }) =>
-          illustratedRunning(job) && job.progress?.phase !== "stopping",
+          illustratedRunning(job) &&
+          !(
+            job.progress?.kind === "illustrated" &&
+            job.progress.phase === "stopping"
+          ),
       )
     );
   }

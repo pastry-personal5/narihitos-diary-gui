@@ -17,8 +17,56 @@ export interface ChatProgress {
   cancellation_requested: boolean;
   error_code: string | null;
 }
+/** Chat-shaped; its own kind keeps AI Chat from adopting it. */
+export type ReviewProgress = Omit<ChatProgress, "kind"> & {
+  kind: "paragraph_review";
+};
+export interface ExportProgress {
+  kind: "export";
+  job_id: string;
+  instance_id: string;
+  session_id: string;
+  target: "icloud" | "notion";
+  content_kind: "authentic" | "illustrated";
+  date: string;
+  /** Paused reason or failure tag. */
+  reason: string | null;
+  stage: string | null;
+  photos_uploaded: number;
+  /** Waiting for the user to confirm. */
+  paused: boolean;
+  /** The job failed with an unknown remote result. */
+  uncertain: boolean;
+}
+export interface RenderProgress {
+  kind: "illustrated_render";
+  job_id: string;
+  instance_id: string;
+  session_id: string;
+  date: string;
+  set_id: string;
+  /** 0-based. */
+  slot: number;
+}
 export type AiProgress =
-  ChatProgress | GenerationProgress | IllustratedProgress;
+  | ChatProgress
+  | ReviewProgress
+  | GenerationProgress
+  | IllustratedProgress
+  | ExportProgress
+  | RenderProgress;
+/** AI Chat and generation progress, which carry a profile, phase and elapsed time. */
+export function agentProgress(job: {
+  kind: string;
+  progress?: AiProgress;
+}): ChatProgress | GenerationProgress | undefined {
+  const p = job.progress;
+  return (p?.kind === "chat" || p?.kind === "generation") && p.kind === job.kind
+    ? p
+    : undefined;
+}
+/** Photos per Illustrated version (server `MAX_PHOTOS`). */
+const MAX_PHOTOS = 99;
 const phases = [
   "preparing_context",
   "starting_agent",
@@ -39,6 +87,9 @@ function object(v: unknown): Record<string, unknown> {
 }
 export function id(v: unknown): string {
   return typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(v) ? v : bad();
+}
+function tag(v: unknown): string {
+  return typeof v === "string" && /^[a-z_]{1,40}$/u.test(v) ? v : bad();
 }
 function integer(v: unknown): number {
   return Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : bad();
@@ -106,7 +157,52 @@ export function aiProgress(value: unknown, jobId: string): AiProgress {
       error_code: p.error_code as string | null,
     };
   }
-  if (p.kind !== "chat" && p.kind !== "generation") return bad();
+  if (p.kind === "export") {
+    if (
+      p.job_id !== jobId ||
+      !["icloud", "notion"].includes(p.target as string) ||
+      !["authentic", "illustrated"].includes(p.content_kind as string) ||
+      typeof p.paused !== "boolean" ||
+      typeof p.uncertain !== "boolean" ||
+      (p.paused && p.uncertain)
+    )
+      return bad();
+    const photos = integer(p.photos_uploaded);
+    if (photos > MAX_PHOTOS) return bad();
+    return {
+      kind: "export",
+      job_id: id(p.job_id),
+      instance_id: id(p.instance_id),
+      session_id: id(p.session_id),
+      target: p.target as ExportProgress["target"],
+      content_kind: p.content_kind as ExportProgress["content_kind"],
+      date: day(p.date),
+      reason: p.reason === null ? null : tag(p.reason),
+      stage: p.stage === null ? null : tag(p.stage),
+      photos_uploaded: photos,
+      paused: p.paused,
+      uncertain: p.uncertain,
+    };
+  }
+  if (p.kind === "illustrated_render") {
+    const slot = integer(p.slot);
+    if (p.job_id !== jobId || slot >= MAX_PHOTOS) return bad();
+    return {
+      kind: "illustrated_render",
+      job_id: id(p.job_id),
+      instance_id: id(p.instance_id),
+      session_id: id(p.session_id),
+      date: day(p.date),
+      set_id: id(p.set_id),
+      slot,
+    };
+  }
+  if (
+    p.kind !== "chat" &&
+    p.kind !== "paragraph_review" &&
+    p.kind !== "generation"
+  )
+    return bad();
   if (p.job_id !== jobId || typeof p.cancellation_requested !== "boolean")
     return bad();
   if (p.phase !== null && !phases.includes(p.phase as string)) return bad();
@@ -134,10 +230,10 @@ export function aiProgress(value: unknown, jobId: string): AiProgress {
     cancellation_requested: p.cancellation_requested,
     error_code: p.error_code as string | null,
   };
-  if (p.kind === "chat")
+  if (p.kind === "chat" || p.kind === "paragraph_review")
     return {
       ...common,
-      kind: "chat",
+      kind: p.kind,
       chat_id: id(p.chat_id),
       origin_date: p.origin_date === null ? null : day(p.origin_date),
     };

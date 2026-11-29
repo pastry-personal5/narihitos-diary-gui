@@ -111,6 +111,7 @@ export function App({ bridge }: { bridge: Bridge }) {
     exporter,
     setPaletteOpen,
     setSettingsOpen,
+    setActivitiesOpen,
   });
   const reviewState = useReview(review);
   const paragraphState = useControllerSnapshot(
@@ -252,7 +253,7 @@ export function App({ bridge }: { bridge: Bridge }) {
           <ToolbarButton
             action="aiActivities"
             label="Activities"
-            title="View Activities and results"
+            title={hint("ai.activity.open", "View Activities and results")}
             onClick={() => setActivitiesOpen(true)}
           />
           {active?.kind === "source" && (
@@ -415,6 +416,7 @@ export function App({ bridge }: { bridge: Bridge }) {
           generator={generator}
           chat={chat}
           messages={messages}
+          exportShows={() => exporter.shownOperation()}
         />
         {activitiesOpen && (
           <AIActivitiesDialog
@@ -453,7 +455,41 @@ export function App({ bridge }: { bridge: Bridge }) {
             }}
             cancel={async (job) => {
               await bridge.cancelJob(job.id);
+              // A paused export the Export dialog shows re-reads its new state.
+              if (job.origin && "operation_id" in job.origin)
+                await exporter.refresh(job.origin.operation_id);
             }}
+            open={async (job) => {
+              const origin = job.origin;
+              if (!origin) return;
+              setActivitiesOpen(false);
+              await new Promise<void>((resolve) =>
+                requestAnimationFrame(() => resolve()),
+              );
+              if ("chat_id" in origin) {
+                document
+                  .querySelector<HTMLElement>('[aria-label="AI Chat"] textarea')
+                  ?.focus();
+                return true;
+              }
+              const opened =
+                "operation_id" in origin
+                  ? await exporter.open(origin.operation_id)
+                  : job.kind === "illustrated" ||
+                      job.kind === "illustrated_render"
+                    ? await illustrated.open(origin.date)
+                    : await model.chooseDate(origin.date);
+              if (!opened) setActivitiesOpen(true);
+              return opened;
+            }}
+            openRenders={async (date) => {
+              setActivitiesOpen(false);
+              await new Promise<void>((resolve) =>
+                requestAnimationFrame(() => resolve()),
+              );
+              if (!(await illustrated.open(date))) setActivitiesOpen(true);
+            }}
+            dismiss={(job) => activity.forget(job.id)}
             discard={async (job) => {
               const scope = activity.store.state.scope;
               await generator.discard(job.id);

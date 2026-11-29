@@ -111,8 +111,6 @@ export interface ExportDeps {
   notify(text: string, severity: "info" | "warning" | "error"): void;
   newId(): string;
   sleep?(ms: number): Promise<void>;
-  /** Narrates each step and a progress line every 2 seconds as global messages. */
-  verbose?: boolean;
 }
 const code = (e: unknown) =>
   e instanceof AuthenticError ? e.code : "unavailable";
@@ -122,9 +120,6 @@ export class ExportController {
   private readonly listeners = new Set<() => void>();
   private pending: { key: string; id: string } | null = null;
   private disposed = false;
-  private step = "";
-  private since = 0;
-  private timer: ReturnType<typeof setInterval> | null = null;
   private currentOperation: string | null = null;
   private cancelRequested = false;
   constructor(
@@ -140,26 +135,47 @@ export class ExportController {
   getSnapshot = () => this.snapshot;
   dispose() {
     this.disposed = true;
-    this.stopTicker();
   }
-  private stopTicker() {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+  /** The operation the Export dialog shows (preview or unknown outcome); it speaks for it. */
+  shownOperation(): string | null {
+    return (
+      this.snapshot.preview?.operation_id ??
+      this.snapshot.uncertain?.operation_id ??
+      null
+    );
   }
-  /** Records the current step and, when verbose, says it as an info message. */
-  private say(step: string) {
-    this.step = step;
-    if (!this.deps.verbose || this.disposed) return;
-    this.deps.notify(`${NAME[this.snapshot.target].place}: ${step}`, "info");
-    if (!this.timer && this.snapshot.phase === "working") {
-      this.since = Date.now();
-      this.timer = setInterval(() => {
-        const secs = Math.round((Date.now() - this.since) / 1000);
-        this.deps.notify(
-          `${NAME[this.snapshot.target].place}: still working, ${this.step} (${secs}s)`,
-          "info",
-        );
-      }, 2000);
+  /** Opens the Export dialog for an existing operation (Activities Open origin); `false` when busy. */
+  async open(operationId: string): Promise<boolean> {
+    if (this.snapshot.phase !== "idle") return false;
+    this.set({ ...IDLE, phase: "working" });
+    this.currentOperation = operationId;
+    try {
+      const op = await this.bridge.getOperation(operationId);
+      if (!op.export) {
+        this.fail("unavailable");
+        return true;
+      }
+      this.set({
+        date: op.export.date,
+        target: op.export.target,
+        contentKind: op.export.content_kind ?? "authentic",
+      });
+      await this.finish(op.export);
+    } catch (e) {
+      this.fail(code(e));
+    }
+    return true;
+  }
+  /** Re-reads an operation this dialog shows after another surface changed it (Cancel). */
+  async refresh(operationId: string): Promise<void> {
+    if (this.shownOperation() !== operationId) return;
+    this.set({ phase: "working", preview: null, uncertain: null });
+    try {
+      const op = await this.bridge.getOperation(operationId);
+      if (!op.export) return this.fail("unavailable");
+      await this.finish(op.export);
+    } catch (e) {
+      this.fail(code(e));
     }
   }
   /** Why Export cannot run now (`null` when it can). */
@@ -174,16 +190,16 @@ export class ExportController {
   private set(patch: Partial<ExportSnapshot>) {
     if (this.disposed) return;
     this.snapshot = { ...this.snapshot, ...patch };
-    if (this.snapshot.phase !== "working") this.stopTicker();
     for (const l of this.listeners) l();
   }
-  private fail(error: string) {
+  /** `notify` is false for a job outcome, which Activities announces. */
+  private fail(error: string, notify = true) {
     const text = exportMessage(
       error,
       this.snapshot.target,
       this.snapshot.contentKind,
     );
-    this.deps.notify(text, "error");
+    if (notify) this.deps.notify(text, "error");
     // Keep the destination for the next attempt's wording.
     this.set({
       ...IDLE,
@@ -202,7 +218,6 @@ export class ExportController {
     this.set({ ...IDLE, phase: "working", date, target, contentKind });
     this.cancelRequested = false;
     this.currentOperation = null;
-    this.say(`export of ${date} requested`);
     try {
       let expected: {
         expected_revision?: { sequence: number; sha256: string };
@@ -210,15 +225,12 @@ export class ExportController {
       };
       let version: string;
       if (contentKind === "illustrated") {
-        this.say(`capturing published Illustrated diary for ${date}`);
         if (!this.bridge.readIllustrated) return this.fail("unavailable");
         const entry = await this.bridge.readIllustrated(date);
         expected = { expected_version: entry.version };
         version = entry.version;
       } else {
-        this.say("saving the open entry first");
         if (!(await this.deps.flush(date))) return this.fail("save_failed");
-        this.say("loading the saved revision");
         const file = await this.bridge.loadAuthentic(date);
         if (!file.exists || !file.revision)
           return this.fail("nothing_to_export");
@@ -230,9 +242,6 @@ export class ExportController {
         this.pending?.key === key ? this.pending.id : this.deps.newId();
       this.pending = { key, id };
       this.currentOperation = id;
-      this.say(
-        `asking the server to prepare and upload ${contentKind} ${date}; operation ${id.slice(0, 8)}`,
-      );
       const outcome = await this.bridge.startExport({
         operation_id: id,
         date,
@@ -242,14 +251,8 @@ export class ExportController {
       });
       this.pending = null;
       if (this.cancelRequested) await this.bridge.cancelJob(id);
-      this.say(
-        outcome.outcome === "needs_confirmation"
-          ? `the destination needs your confirmation (${outcome.preview.reason}, would ${outcome.preview.write})`
-          : `the server answered: ${outcome.result.state}`,
-      );
       await this.handle(outcome, false);
     } catch (e) {
-      this.say(`the server refused the start (${code(e)})`);
       if (code(e) === "outcome_uncertain" || code(e) === "resource_reserved")
         return this.findUnfinished(code(e));
       this.fail(code(e));
@@ -282,25 +285,14 @@ export class ExportController {
         op = await this.bridge.getOperation(result.operation_id);
       } catch (error) {
         if (this.snapshot.contentKind !== "illustrated") throw error;
-        this.say(
-          `waiting to reconnect to track Illustrated ${result.date}; the server may still finish`,
-        );
         continue;
       }
       if (!op.export) return this.fail("unavailable");
       latest = op.export;
-      this.say(
-        latest.progress
-          ? `${latest.date} Illustrated: ${{ create_page: "preparing the page hierarchy", create_upload: "preparing a photo upload", send_upload: "sending a JPEG photo", append: "adding text and photos", verify: "verifying uploaded content", delete: "moving old body blocks to Notion trash" }[latest.progress.stage] ?? "working"}; ${latest.progress.photos_uploaded} photos uploaded`
-          : `server state ${latest.state}, checkpoint ${latest.checkpoint}`,
-      );
     }
     switch (latest.state) {
+      // Outcomes are announced by Activities; the projection note is a result detail.
       case "succeeded":
-        this.deps.notify(
-          `Exported ${latest.content_kind === "illustrated" ? "Illustrated diary " : ""}${latest.date} to ${NAME[latest.target].place}.`,
-          "info",
-        );
         if (latest.reason === "projection_warnings")
           this.deps.notify(
             "Some Markdown could not be shown as Notion formatting and was kept as plain text.",
@@ -312,10 +304,6 @@ export class ExportController {
           announcement: "Export finished.",
         });
       case "uncertain":
-        this.deps.notify(
-          `The export outcome is unknown. Check the ${latest.content_kind === "illustrated" ? "Notion day page" : NAME[latest.target].item}, then resolve it.`,
-          "warning",
-        );
         return this.set({
           phase: "uncertain",
           date: latest.date,
@@ -325,18 +313,20 @@ export class ExportController {
           uncertain: latest,
           announcement: "Export outcome unknown.",
         });
-      case "cancelled":
-        this.deps.notify(
+      case "cancelled": {
+        // Abandoning acts on an already finished job, so Activities has nothing to announce.
+        const abandoned =
           latest.reason === "abandoned"
             ? `The unknown export was abandoned. The ${latest.content_kind === "illustrated" ? "Notion day page" : NAME[latest.target].item} was not touched.`
-            : latest.content_kind === "illustrated"
-              ? "Upload stopped. Any created pages, uploaded files or partial content remain in Notion; cancellation does not roll them back."
-              : `Export cancelled. The ${NAME[latest.target].item} was not changed.`,
-          "info",
-        );
-        return this.set({ ...IDLE });
+            : null;
+        if (abandoned) this.deps.notify(abandoned, "info");
+        return this.set({
+          ...IDLE,
+          announcement: abandoned ?? "Export cancelled.",
+        });
+      }
       case "failed":
-        return this.fail(latest.reason ?? "unavailable");
+        return this.fail(latest.reason ?? "unavailable", false);
       case "needs_confirmation": {
         // Drift pauses the existing operation and retains its reservation. Re-preview
         // that exact saved revision instead of stranding it behind a new operation ID.
@@ -367,7 +357,6 @@ export class ExportController {
     }
   }
   private async findUnfinished(error: string) {
-    this.say("an earlier export holds the destination; looking it up");
     try {
       const list = (await this.bridge.listExports?.()) ?? [];
       const found = list.find(
@@ -406,7 +395,6 @@ export class ExportController {
     if (this.snapshot.phase !== "preview" || !p) return;
     this.set({ phase: "working", preview: null });
     this.currentOperation = p.operation_id;
-    this.say("sending your confirmation to the server");
     const request = {
       step_id: this.deps.newId(),
       expected_checkpoint: p.expected_checkpoint,
@@ -419,7 +407,6 @@ export class ExportController {
         );
       } else {
         await this.bridge.confirmExport!(p.operation_id, request);
-        this.say("confirmation accepted; waiting for the result");
         const op = await this.bridge.getOperation(p.operation_id);
         if (!op.export) return this.fail("unavailable");
         await this.finish(op.export);
@@ -459,9 +446,6 @@ export class ExportController {
   async cancel(): Promise<void> {
     if (this.snapshot.phase !== "working") return;
     this.cancelRequested = true;
-    this.say(
-      "cancellation requested; created pages, uploaded files and partial content may remain",
-    );
     if (this.currentOperation) {
       try {
         await this.bridge.cancelJob(this.currentOperation);

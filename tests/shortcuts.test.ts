@@ -20,7 +20,7 @@ describe("registry and canonical form", () => {
       ["illustrated.create", "app", 0],
       ["illustrated.delete", "app", 0],
       ["generate.start", "app", 0],
-      ["ai.activity.open", "app", 0],
+      ["ai.activity.open", "app", 1],
       ["ai.run.cancel", "app", 0],
       ["ai.results.open", "app", 0],
       ["ai.results.discard", "app", 0],
@@ -30,6 +30,9 @@ describe("registry and canonical form", () => {
       ["illustrated.upload.notion", "app", 0],
     ]);
     expect(ACTIONS[0].defaults).toEqual(["Shift+Command+P"]);
+    expect(ACTIONS.find((a) => a.id === "ai.activity.open")?.defaults).toEqual([
+      "Shift+Command+A",
+    ]);
   });
   it("canonical_fixtures_match and factory defaults validate", () => {
     for (const [raw, want] of registry.fixtures.canonical)

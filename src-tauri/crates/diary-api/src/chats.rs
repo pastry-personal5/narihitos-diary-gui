@@ -10,7 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use diary_application::agent::{AgentErrorCode, ChatDocument, DocumentKind, Locale, Phase, Role};
-use diary_application::chat::{Outcome, workflow};
+use diary_application::chat::{Outcome, conversations::Purpose, workflow};
 use diary_application::{Coordinator, Job};
 use diary_domain::authentic::DiaryDate;
 use serde::Deserialize;
@@ -504,20 +504,43 @@ pub(super) fn progress(
     session: &str,
     job: &diary_application::Job,
 ) -> Option<Value> {
-    // User-chat discovery must never adopt a paragraph-review conversation.
-    // Paragraph AI execution currently exposes its state through its own polling adapter.
+    // User-chat discovery must never adopt a paragraph-review conversation: review progress has
+    // its own kind.
+    purpose_progress(s, session, job, Purpose::Chat, "chat")
+}
+pub(super) fn review_progress(
+    s: &ServerState,
+    session: &str,
+    job: &diary_application::Job,
+) -> Option<Value> {
+    purpose_progress(
+        s,
+        session,
+        job,
+        Purpose::ParagraphReview,
+        "paragraph_review",
+    )
+}
+fn purpose_progress(
+    s: &ServerState,
+    session: &str,
+    job: &diary_application::Job,
+    purpose: Purpose,
+    kind: &str,
+) -> Option<Value> {
     let guard = s
         .conversations
-        .slot(diary_application::chat::conversations::Purpose::Chat)
+        .slot(purpose)
         .lock()
         .expect("conversation poisoned");
-    conversation_progress(s, session, job, guard.as_ref()?)
+    conversation_progress(s, session, job, guard.as_ref()?, kind)
 }
 fn conversation_progress(
     s: &ServerState,
     session: &str,
     job: &diary_application::Job,
     chat: &diary_application::chat::Chat,
+    kind: &str,
 ) -> Option<Value> {
     if chat.session != session {
         return None;
@@ -531,7 +554,7 @@ fn conversation_progress(
     };
     let code = job.error_code.or(code);
     Some(json!({
-        "kind":"chat", "job_id":job.id, "request_id":request_id,
+        "kind":kind, "job_id":job.id, "request_id":request_id,
         "instance_id":s.instance_id, "session_id":session, "chat_id":chat.id,
         "origin_date":turn.origin_date, "profile_id":chat.profile.alias,
         "locale":chat.locale.as_str(), "phase":phase(snap.phase),

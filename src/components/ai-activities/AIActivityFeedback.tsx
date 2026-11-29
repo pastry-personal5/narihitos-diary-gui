@@ -3,6 +3,7 @@ import {
   AgentProgressMessages,
   agentProgressEnabled,
 } from "../../application/ai-activities/progress-messages";
+import { agentProgress } from "../../application/ai-activities/progress";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { AIActivitiesStore } from "../../application/ai-activities/store";
 import {
@@ -20,6 +21,7 @@ export function AIActivityFeedback({
   progressPreferences,
   progressReady = true,
   review,
+  exportShows,
 }: {
   activity: AIActivitiesStore;
   generator: GenerationController;
@@ -28,6 +30,8 @@ export function AIActivityFeedback({
   progressPreferences?: Record<string, boolean>;
   progressReady?: boolean;
   review?: ParagraphReviewController;
+  /** The export operation the Export dialog shows; its own status region speaks it. */
+  exportShows?: () => string | null;
 }) {
   const progressReporter = useRef<AgentProgressMessages | null>(null);
   useEffect(() => {
@@ -63,11 +67,19 @@ export function AIActivityFeedback({
   );
   const conversation = useSyncExternalStore(chat.subscribe, () => chat.state);
   const seen = useRef(state.notice);
+  const shows = useRef(exportShows);
+  useEffect(() => {
+    shows.current = exportShows;
+  });
   useEffect(() => {
     if (seen.current === state.notice) return;
+    for (const a of state.announcements) {
+      if (a.notice <= seen.current) continue;
+      if (a.operation && a.operation === shows.current?.()) continue;
+      messages.add(a.text, a.severity);
+    }
     seen.current = state.notice;
-    messages.add(state.announcement, "info");
-  }, [state.notice, state.announcement, messages]);
+  }, [state.notice, state.announcements, messages]);
   const transitions = useRef(new Set<string>());
   const transitionRun = useRef("");
   useEffect(() => {
@@ -77,8 +89,8 @@ export function AIActivityFeedback({
       // Older servers and jobs admitted before progress metadata was added may
       // not have an observation yet. They are still represented by the
       // activity status, but cannot produce progress-specific announcements.
-      const p = job.progress;
-      if (!p || p.kind === "illustrated") continue;
+      const p = agentProgress(job);
+      if (!p) continue;
       if (
         !progressReady ||
         !agentProgressEnabled(progressPreferences, p.profile_id)

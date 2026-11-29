@@ -38,6 +38,16 @@ async fn blocking<T: Send + 'static>(
         .await
         .map_err(|_| CandidateError::Storage)?
 }
+/// Where a render job is in its set; never its prompt or engine. `slot` is 0-based.
+pub(super) fn render_progress(s: &ServerState, session: &str, id: &str) -> Option<Value> {
+    let jobs = s.render_jobs.lock().unwrap();
+    let r = jobs.get(id).filter(|r| r.session == session)?;
+    Some(json!({
+        "kind":"illustrated_render", "job_id":id, "instance_id":s.instance_id,
+        "session_id":session, "date":r.task.date.to_string(), "set_id":r.task.set_id,
+        "slot":r.task.slot,
+    }))
+}
 pub(super) fn schedule(s: &Arc<ServerState>, session: &str) {
     let s = s.clone();
     let session = session.to_owned();

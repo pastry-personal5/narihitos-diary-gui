@@ -479,12 +479,49 @@ fn cancellation_after_upload_and_expiry_never_delete_the_old_body_or_claim_rollb
         if expired {
             fake.fault("send_upload", Fault::ExpiredUpload);
         }
-        let applied = adapter.apply_snapshot(&snapshot, Write::Replace, &expected, &|| {
-            !expired && fake.count("send_upload") > sent_before
-        });
+        let applied = adapter.apply_snapshot(
+            &snapshot,
+            Write::Replace,
+            &expected,
+            &|| !expired && fake.count("send_upload") > sent_before,
+            &|| {},
+        );
         assert_eq!(applied, Applied::Unknown);
         assert_eq!(&fake.children(&day)[..old_ids.len()], old_ids);
         assert_eq!(fake.count("delete"), 0);
         assert_eq!(fake.count("send_upload"), sent_before + 1);
     }
+}
+
+#[test]
+fn photo_uploads_notify_progress_during_the_run() {
+    let env = env();
+    let (store, _fake, svc) = setup(&env);
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    svc.set_notifier(Arc::new(move |r: &ExportResult| {
+        sink.lock()
+            .unwrap()
+            .push((r.state, r.progress.as_ref().map(|p| p.photos_uploaded)));
+    }));
+    let entry = publish(&env, &store, 1, "2026-11-13", "Text.");
+    start(&svc, 21, &entry).unwrap();
+    wait(&svc, 21, ExportState::Succeeded);
+    // The worker's final notify follows the terminal write; wait for it.
+    for _ in 0..500 {
+        if seen
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(s, _)| *s == ExportState::Succeeded)
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let seen = seen.lock().unwrap();
+    assert!(
+        seen.contains(&(ExportState::Running, Some(1))),
+        "a running notification carries the uploaded photo: {seen:?}"
+    );
 }
