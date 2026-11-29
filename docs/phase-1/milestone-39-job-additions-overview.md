@@ -12,7 +12,7 @@ P1-M37 is Done: `Job` has `kind` (`chat`, `paragraph_review`, `generation`, `ill
 
 - **O1 - Split:** M37 is refactoring only; every addition goes to M39, which runs before M38.
 - **O2 - Export kinds:** `icloud_export` and `notion_export` are separate kinds.
-- **O3 - Order:** M37, M39 and M38 run before P1-M32 closes.
+- **O3 - Order:** M37, M39 and M38 run before P1-M64 closes.
 - **O4 - Export progress (plan review):** export progress in the job DTO moves to [P1-M40](phase-1.md#p1-m40-job-gui), which will show it; M39 adds only `kind` and `origin`.
 
 ## Scope

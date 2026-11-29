@@ -13,14 +13,14 @@ Theme: Deliver Diary v1.0.0 through the [maintained architecture](../architectur
 - The owner-confirmed v1 Diary workflows from [the research baseline](../archive/milestones/p1-m1/milestone-01-research-overview.md#working-baseline-and-decision-boundaries) are implemented and verified, with affected product/UX docs completed.
 - The macOS v1.0.0 release meets the installation/distribution criteria agreed after R14 research. Feature and release milestone checklists must be added before that work begins.
 
-Owner update (2026-11-09): the [M32 acceptance policy](milestone-32-personal-release-overview.md#acceptance-policy-owner-update-2026-11-09)
-exempts by-human tests from M32 and Phase 1 exit gates. Required automated/artifact
+Owner update (2026-11-09): the [M64 acceptance policy](milestone-64-personal-release-overview.md#acceptance-policy-owner-update-2026-11-09)
+exempts by-human tests from M64 and Phase 1 exit gates. Required automated/artifact
 qualification and final gate remain; unobserved native/live behavior stays an
-explicit limitation. See the [manual procedures and Qwen completion note](milestone-32-by-human-tests.md).
+explicit limitation. See the [manual procedures and Qwen completion note](milestone-64-by-human-tests.md).
 
 ## Milestones
 
-This phase plan defines the milestone order. P1-M4–P1-M27 are 24 theme-level milestones derived from the architecture; the owner (2026-11-07) moved release qualification to P1-M32 and inserted P1-M28–P1-M31. The [implementation handoff](implementation-handoff.md) maps this sequence to contracts and required evidence. Detailed milestone overviews, work plans and verifiable completion checklists will be written before each milestone's implementation, not as part of this theme-planning change. P1-M4 is Done; P1-M5 is Done; P1-M6 is Done; P1-M7 is Done; P1-M8 is Done; P1-M9 is Done; P1-M10 is Done; P1-M11–P1-M15 are Done; P1-M16 is Done; P1-M17 is Done; P1-M18 is Done; P1-M19 is Done; P1-M20 is Done; P1-M21 is Done; P1-M22 is Done; P1-M23 is Done; P1-M24 is Done; P1-M25–P1-M27 are Delivered; P1-M28 is Done; P1-M29 is Done; P1-M30 is Done; P1-M31 is Done, including changeability, text-only snippet support and Generate/Chat/Review progress; P1-M32 remains Planned.
+This phase plan defines the milestone order. P1-M4–P1-M27 are 24 theme-level milestones derived from the architecture; the owner (2026-11-07) moved release qualification to P1-M32 and inserted P1-M28–P1-M31; on 2026-11-29 the owner renumbered it P1-M64. The [implementation handoff](implementation-handoff.md) maps this sequence to contracts and required evidence. Detailed milestone overviews, work plans and verifiable completion checklists will be written before each milestone's implementation, not as part of this theme-planning change. P1-M4 is Done; P1-M5 is Done; P1-M6 is Done; P1-M7 is Done; P1-M8 is Done; P1-M9 is Done; P1-M10 is Done; P1-M11–P1-M15 are Done; P1-M16 is Done; P1-M17 is Done; P1-M18 is Done; P1-M19 is Done; P1-M20 is Done; P1-M21 is Done; P1-M22 is Done; P1-M23 is Done; P1-M24 is Done; P1-M25–P1-M27 are Delivered; P1-M28 is Done; P1-M29 is Done; P1-M30 is Done; P1-M31 is Done, including changeability, text-only snippet support and Generate/Chat/Review progress; P1-M64 remains Planned.
 
 ### P1-M1: Research
 
@@ -41,7 +41,7 @@ Notes: [Clean Architecture](../architecture.md) and nine themed contracts comple
 Status: Done
 Goal: Create the project skeleton following the documented architecture.
 Plan: [overview](../archive/milestones/p1-m3/milestone-03-scaffolding-overview.md), [work plan](../archive/milestones/p1-m3/milestone-03-scaffolding-architecture.md).
-Notes: Scaffolding only: S01–S10/G01–G06 map approved setup, the implemented command subset, fixture transport, build/type checks and packaged evidence to verifiable acceptance. Workspace initialization/recovery and all feature implementation remain in P1-M4–P1-M32; completed 2026-11-05 with S01–S10/G01–G06 evidence in the archived overview.
+Notes: Scaffolding only: S01–S10/G01–G06 map approved setup, the implemented command subset, fixture transport, build/type checks and packaged evidence to verifiable acceptance. Workspace initialization/recovery and all feature implementation remain in P1-M4–P1-M64; completed 2026-11-05 with S01–S10/G01–G06 evidence in the archived overview.
 
 ### P1-M4: Diagnostic logging
 
@@ -104,16 +104,16 @@ Plan: [overview](../archive/milestones/p1-m12/milestone-12-command-palette-short
 ### P1-M13: Native symbols and accessible interaction
 
 Status: Done
-Goal: Add allowlisted AppKit SF Symbols and close the keyboard, focus, pane-resizing and IME-safe-save gaps that automated tests can reach; packaged key, resize and Korean IME proof is carried to P1-M32; native VoiceOver proof are not required.
+Goal: Add allowlisted AppKit SF Symbols and close the keyboard, focus, pane-resizing and IME-safe-save gaps that automated tests can reach; packaged key, resize and Korean IME proof is carried to P1-M64; native VoiceOver proof are not required.
 Plan: [overview](../archive/milestones/p1-m13/milestone-13-native-symbols-accessibility-overview.md), [work plan](../archive/milestones/p1-m13/milestone-13-native-symbols-accessibility-architecture.md).
-Notes: Owner closes on automated tests only; native proof moves to P1-M32.
+Notes: Owner closes on automated tests only; native proof moves to P1-M64.
 
 ### P1-M14: Producer-compatible source saves
 
 Status: Done
 Goal: Enable explicit body saves only for producer-verified formats, preserving metadata, audio integrity and guarded recovery under concurrent changes.
 Plan: [overview](../archive/milestones/p1-m14/milestone-14-producer-compatible-source-saves-overview.md), [work plan](../archive/milestones/p1-m14/milestone-14-producer-compatible-source-saves-architecture.md).
-Notes: Narihito mobile schema 1 only; Ayumi stays disabled without a producer contract. The save was enabled after `scripts/smoke/producer.py` passed (format-level evidence only; phone-app and live-iCloud proof is carried to P1-M32). Owner decisions (2026-11-06): the title is left unchanged, the producer harness is sufficient evidence to enable the save, and unresolved iCloud conflict versions are a recorded known gap.
+Notes: Narihito mobile schema 1 only; Ayumi stays disabled without a producer contract. The save was enabled after `scripts/smoke/producer.py` passed (format-level evidence only; phone-app and live-iCloud proof is carried to P1-M64). Owner decisions (2026-11-06): the title is left unchanged, the producer harness is sufficient evidence to enable the save, and unresolved iCloud conflict versions are a recorded known gap.
 
 ### P1-M15: Source and audio Trash
 
@@ -175,7 +175,7 @@ Plan: [overview](../archive/milestones/p1-m22/milestone-22-candidate-generation-
 Status: Done
 Goal: Complete nonblocking cross-date AI progress, provisional previews, cancellation, reconnect/result discovery and accessible in-app completion feedback.
 Plan: [overview](../archive/milestones/p1-m23/milestone-23-background-ai-activity-results-overview.md), [work plan](../archive/milestones/p1-m23/milestone-23-background-ai-activity-results-architecture.md).
-Notes: Completed 2026-11-07 on automated tests, synthetic built-server smoke and the full gate; packaged slow-run, responsiveness, native interaction and reconnect/wake proof moves explicitly to P1-M32. Native VoiceOver proof remains exempt.
+Notes: Completed 2026-11-07 on automated tests, synthetic built-server smoke and the full gate; packaged slow-run, responsiveness, native interaction and reconnect/wake proof moves explicitly to P1-M64. Native VoiceOver proof remains exempt.
 
 ### P1-M24: Paragraph review and acceptance
 
@@ -212,28 +212,28 @@ Plan: [overview](milestone-28-simple-refactoring-overview.md), [work plan](miles
 Status: Done (2026-11-08)
 Goal: Bug fixes, UX fixes, GUI fixes, behavior changes, refactoring and architecture changes as the owner requests.
 Follow-up: [editor messages checklist](../archive/milestones/p1-m29/milestone-29-editor-messages-overview.md), [work plan](../archive/milestones/p1-m29/milestone-29-editor-messages-architecture.md).
-Plan: [overview](../archive/milestones/p1-m29/milestone-29-owner-requested-revisions-overview.md), [work plan](../archive/milestones/p1-m29/milestone-29-owner-requested-revisions-architecture.md); all recorded requests are complete. Full gate, browser visual/focus/layout checks and the owner-authorized live Notion heading/reorder round trip pass. Native packaged evidence remains P1-M32.
+Plan: [overview](../archive/milestones/p1-m29/milestone-29-owner-requested-revisions-overview.md), [work plan](../archive/milestones/p1-m29/milestone-29-owner-requested-revisions-architecture.md); all recorded requests are complete. Full gate, browser visual/focus/layout checks and the owner-authorized live Notion heading/reorder round trip pass. Native packaged evidence remains P1-M64.
 
 ### P1-M30: Refactoring
 
 Status: Done (2026-11-09)
 Goal: Align names with canonical UX terms, clarify state/use-case/adapter ownership and prepare immutable prompt resolution for Phase 2 / v2.0.0.
 Plan: [overview/checklist](../archive/milestones/p1-m30/milestone-30-refactoring-overview.md), [work plan](../archive/milestones/p1-m30/milestone-30-refactoring-architecture.md).
-Notes: Canonical feature naming, controller ownership and immutable prompt preparation delivered. The full gate and affected synthetic/native smokes pass; multiple-prompt management/evaluation remain Phase 2 work, and M32 retains packaged/native release qualification.
+Notes: Canonical feature naming, controller ownership and immutable prompt preparation delivered. The full gate and affected synthetic/native smokes pass; multiple-prompt management/evaluation remain Phase 2 work, and M64 retains packaged/native release qualification.
 
 ### P1-M31: Owner-requested revisions (second round)
 
 Status: Done (2026-11-09)
 Goal: Again bug fixes, UX fixes, GUI fixes, behavior changes, refactoring and architecture changes as the owner requests.
 Plan: [Generate/Chat/Review progress checklist](../archive/milestones/p1-m31/milestone-31-review-progress-overview.md), [AI Agent progress follow-up/checklist](../archive/milestones/p1-m31/milestone-31-agent-progress-overview.md), [completed text-only snippet follow-up/checklist](../archive/milestones/p1-m31/milestone-31-text-only-snippets-overview.md), [completed changeability overview/checklist](../archive/milestones/p1-m31/milestone-31-changeability-overview.md), [work plan](../archive/milestones/p1-m31/milestone-31-changeability-architecture.md).
-Notes: The owner accepted changeability refactoring as the first task set on 2026-11-09: editor/resource separation, transport-independent generation/chat policy, shared action decisions, extension contracts and dependency enforcement. Changeability refactoring is complete: all checklist tasks, the seven-lane gate and eight synthetic/native smokes pass, including ordinary GUI close. Text-only schema 2 support is also complete, with producer round trips and the full gate passing; text-only Trash remains disabled. The owner added T02: per-profile, default-on Global Messages progress for ongoing AI Agent request/response turns every two seconds. T02 is complete with focused regressions and all seven gate lanes passing; M32 retains release qualification.
+Notes: The owner accepted changeability refactoring as the first task set on 2026-11-09: editor/resource separation, transport-independent generation/chat policy, shared action decisions, extension contracts and dependency enforcement. Changeability refactoring is complete: all checklist tasks, the seven-lane gate and eight synthetic/native smokes pass, including ordinary GUI close. Text-only schema 2 support is also complete, with producer round trips and the full gate passing; text-only Trash remains disabled. The owner added T02: per-profile, default-on Global Messages progress for ongoing AI Agent request/response turns every two seconds. T02 is complete with focused regressions and all seven gate lanes passing; M64 retains release qualification.
 
 ### P1-M33: Pluggable image engines
 
 Status: Done (2026-11-13)
 Goal: Add an image-engine port, a generic local command engine and the owner's Krea 2 engine, proven standalone.
 Plan: [overview](../archive/milestones/p1-m33/milestone-33-image-engines-overview.md), [work plan](../archive/milestones/p1-m33/milestone-33-image-engines-architecture.md)
-Notes: Owner request 2026-11-12; P1-M33 to P1-M35 run before P1-M32 closes.
+Notes: Owner request 2026-11-12; P1-M33 to P1-M35 run before P1-M64 closes.
 
 Real GPU follow-up (2026-11-13): Krea 2 render/cancel passed; see the [execution evidence](../archive/milestones/p1-m33/milestone-33-gpu-evidence.md).
 
@@ -256,14 +256,14 @@ Notes: Completed 2026-11-13; [native, test and release-artifact evidence](../arc
 Status: Done
 Goal: Upload the selected date's Illustrated diary text and resized JPEG photos to a dedicated Notion year/month/day-page hierarchy.
 Plan: [overview/checklist](../archive/milestones/p1-m36/milestone-36-illustrated-notion-upload-overview.md), [work plan](../archive/milestones/p1-m36/milestone-36-illustrated-notion-upload-architecture.md).
-Notes: Completed 2026-11-13 with hosted-byte drift protection, fake/server/native/live proof, full gate and refreshed ordinary release artifacts. Evidence is in the work plan; M32 remains Active.
+Notes: Completed 2026-11-13 with hosted-byte drift protection, fake/server/native/live proof, full gate and refreshed ordinary release artifacts. Evidence is in the work plan; M64 remains Active.
 
 ### P1-M37: Job registry refactoring
 
 Status: Done
 Goal: Give every job a kind and origin inside the server, dispatch progress/cancel by kind and split four near-limit files, with no contract or behavior change.
 Plan: [overview/checklist](milestone-37-job-registry-overview.md), [work plan](milestone-37-job-registry-architecture.md).
-Notes: Completed 2026-11-16 with characterization tests, test-name parity, synthetic smokes, `scaffold-smoke` lint/tests and the full gate. Order M37, M39, M38, all before M32 closes (owner, 2026-11-16).
+Notes: Completed 2026-11-16 with characterization tests, test-name parity, synthetic smokes, `scaffold-smoke` lint/tests and the full gate. Order M37, M39, M38, all before M64 closes (owner, 2026-11-16).
 
 ### P1-M39: Job contract additions
 
@@ -278,23 +278,23 @@ Status: Done
 Goal: Queue jobs in separate agent/image lanes instead of refusing them, and render several Illustrated photo candidates per slot for the user to pick, re-roll and publish later.
 Plan: [overview/checklist](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md), [work plan](../archive/milestones/p1-m38/milestone-38-job-lanes-architecture.md).
 
-Notes: Completed 2026-11-16 with the full gate, scaffold-smoke lint/tests, five synthetic smokes and [candidate/queue evidence](../archive/milestones/p1-m38/milestone-38-job-lanes-evidence.md). M32 remains Active.
+Notes: Completed 2026-11-16 with the full gate, scaffold-smoke lint/tests, five synthetic smokes and [candidate/queue evidence](../archive/milestones/p1-m38/milestone-38-job-lanes-evidence.md). M64 remains Active.
 
 ### P1-M40: Job GUI
 
 Status: Active
 Goal: Show background jobs (illustration, AI generation, AI review, AI Chat, iCloud and Notion export) to the user as information.
 Plan: [overview/checklist](milestone-40-job-gui-overview.md), [work plan](milestone-40-job-gui-architecture.md).
-Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and before P1-M32 closes, and owns its lane UI; takes export progress from M39. Plan reviewed against code and all open items decided (owner, 2026-11-29).
+Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and before P1-M64 closes, and owns its lane UI; takes export progress from M39. Plan reviewed against code and all open items decided (owner, 2026-11-29).
 
-### P1-M32: Personal release qualification
+### P1-M64: Personal release qualification
 
 Status: Active
 Goal: Qualify Diary v1.0.0 on the owner's Apple Silicon Mac with separate shell launch, automated workflow/recovery/artifact evidence and the full release gate; document exempt by-human observations.
-Plan: [release overview/checklist](milestone-32-personal-release-overview.md), [qualification work plan](milestone-32-personal-release-architecture.md).
+Plan: [release overview/checklist](milestone-64-personal-release-overview.md), [qualification work plan](milestone-64-personal-release-architecture.md).
 
-The release plan consolidates required E1–E13 automated/artifact evidence and exempt by-human native/live observations from the implemented M32 feature work. Planning adds no runtime acceptance; release execution and final qualification remain pending.
+The release plan consolidates required E1–E13 automated/artifact evidence and exempt by-human native/live observations from the implemented M64 feature work. Planning adds no runtime acceptance; release execution and final qualification remain pending.
 
-Implemented GUI task (owner, 2026-11-09): replace Draft candidates with the four-column candidate table; see [overview/checklist](milestone-32-draft-candidate-table-overview.md) and [work plan](milestone-32-draft-candidate-table-architecture.md). The owner subsequently requested implementation matching the Snippet tab table; implementation and the full gate pass; narrow-Explorer visual evidence is pending.
+Implemented GUI task (owner, 2026-11-09): replace Draft candidates with the four-column candidate table; see [overview/checklist](milestone-64-draft-candidate-table-overview.md) and [work plan](milestone-64-draft-candidate-table-architecture.md). The owner subsequently requested implementation matching the Snippet tab table; implementation and the full gate pass; narrow-Explorer visual evidence is pending.
 
-Notes: P1-M32 also owns the packaged AI proof moved from M23 by the owner on 2026-11-06: editing/autosave under a slow synthetic run and maximum streaming, toolbar/details and off-date results, native keyboard/reduced motion, connection recovery and activation after sleep, measured submission feedback (100 ms target), cancel acknowledgement and render/memory bounds. See the [M23 evidence limits](../archive/milestones/p1-m23/milestone-23-background-ai-activity-results-architecture.md#gate-and-evidence-limits). Native VoiceOver proof remains exempt.
+Notes: P1-M64 also owns the packaged AI proof moved from M23 by the owner on 2026-11-06: editing/autosave under a slow synthetic run and maximum streaming, toolbar/details and off-date results, native keyboard/reduced motion, connection recovery and activation after sleep, measured submission feedback (100 ms target), cancel acknowledgement and render/memory bounds. See the [M23 evidence limits](../archive/milestones/p1-m23/milestone-23-background-ai-activity-results-architecture.md#gate-and-evidence-limits). Native VoiceOver proof remains exempt.

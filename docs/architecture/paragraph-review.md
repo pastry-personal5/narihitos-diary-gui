@@ -2,7 +2,7 @@
 
 Status: Active
 
-Paragraph review is an independently owned feature with replaceable AI execution and editor adapters. The current behavior reviews one caret paragraph; these boundaries support future work without coupling feature policy to React, CodeMirror or chat wire formats. Implementation evidence is tracked in the [M32 checklist](../phase-1/milestone-32-paragraph-review-overview.md).
+Paragraph review is an independently owned feature with replaceable AI execution and editor adapters. The current behavior reviews one caret paragraph; these boundaries support future work without coupling feature policy to React, CodeMirror or chat wire formats. Implementation evidence is tracked in the [M64 checklist](../phase-1/milestone-64-paragraph-review-overview.md).
 
 ## Ownership and dependencies
 

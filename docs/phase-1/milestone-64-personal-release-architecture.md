@@ -1,8 +1,8 @@
-# P1-M32: Personal release qualification work plan
+# P1-M64: Personal release qualification work plan
 
 Status: Active
 
-Execute the [release checklist](milestone-32-personal-release-overview.md) against the final ordinary packaged app and standalone server. Reuse existing verification tools and application boundaries; fix demonstrated defects with code, regression coverage and docs together. Planning does not certify a capability or authorize new dependencies.
+Execute the [release checklist](milestone-64-personal-release-overview.md) against the final ordinary packaged app and standalone server. Reuse existing verification tools and application boundaries; fix demonstrated defects with code, regression coverage and docs together. Planning does not certify a capability or authorize new dependencies.
 
 ## Codex upgrade compatibility follow-up (2026-11-25)
 
@@ -34,16 +34,16 @@ needed for acceptance of this diagnostic-only follow-up.
 
 ## Acceptance boundary
 
-Apply the [owner's updated acceptance policy](milestone-32-personal-release-overview.md#acceptance-policy-owner-update-2026-11-09):
-by-human tests are documented but exempt from M32/Phase 1 exit gates. Sections
+Apply the [owner's updated acceptance policy](milestone-64-personal-release-overview.md#acceptance-policy-owner-update-2026-11-09):
+by-human tests are documented but exempt from M64/Phase 1 exit gates. Sections
 3–5 describe scenario coverage; mandatory automated portions map to R/A items,
-while direct human/native/live observations map to the [H01–H12 guide](milestone-32-by-human-tests.md).
+while direct human/native/live observations map to the [H01–H12 guide](milestone-64-by-human-tests.md).
 Do not reintroduce a human gate through a prerequisite, linked feature checklist,
 measurement requirement or final audit. Observed defects still require triage.
 
 ## 1. Freeze scope and evidence inventory
 
-Create a scenario ledger keyed by R01–R15 and the [handoff evidence register](implementation-handoff.md#capability-evidence-register). Review E1–E13 and the three linked M32 feature plans; link earlier passed evidence rather than copying claims. Classify each remaining case by execution method and separately mark it required automated/artifact coverage or exempt by-human observation. Link every manual case to H01–H12 and the owner policy; a native automated check can remain required when feasible. Audit unresolved review findings against current code and tests before deciding whether a fix is needed.
+Create a scenario ledger keyed by R01–R15 and the [handoff evidence register](implementation-handoff.md#capability-evidence-register). Review E1–E13 and the three linked M64 feature plans; link earlier passed evidence rather than copying claims. Classify each remaining case by execution method and separately mark it required automated/artifact coverage or exempt by-human observation. Link every manual case to H01–H12 and the owner policy; a native automated check can remain required when feasible. Audit unresolved review findings against current code and tests before deciding whether a fix is needed.
 
 Record the current commit and any uncommitted changes, macOS/hardware, toolchain, supported CLI versions and configured capabilities without exposing paths, credentials or diary text. The architecture's macOS 26.7.1 target is not proof of the actual machine's OS or support for other versions. No new implementation starts until the applicable checklist exists.
 
@@ -99,7 +99,7 @@ negative case only; it cannot establish successful integration. Missing human-on
 
 ### Automated test matrix
 
-Implement A01–A07 during M32 using the current Vitest, Rust, Node and Python
+Implement A01–A07 during M64 using the current Vitest, Rust, Node and Python
 tooling. Inspect existing assertions before adding cases; a scenario already
 covered needs a final-revision rerun and evidence link, not another equivalent
 test. Keep milestone IDs in docs only. Test behavior and observable artifacts,
@@ -252,7 +252,7 @@ Update the user guide and README with tested release artifact layout, notices fo
 
 For every result record: checklist/scenario ID and required/exempt gate classification; date; revision and artifact hash/build mode; environment; sanitized command/procedure; expected and observed outcome; metrics or screenshot/log reference; limitations; pass/fail/blocked/exempt with decision link. Keep raw credentials, private paths, content and logs outside the repo. Use synthetic screenshots and redacted diagnostic IDs; copy only reviewable evidence into the docs.
 
-Finish with an A01–A07/R01–R15/E1–E13 coverage audit and Phase 1 exit-criteria review. Update linked M32 feature checklists with actual automated/native results and explicit exemptions for unrun human observations, then close/archive milestone plans and update roadmap, phase, handoff and index links together. This plan leaves implementation and release acceptance pending.
+Finish with an A01–A07/R01–R15/E1–E13 coverage audit and Phase 1 exit-criteria review. Update linked M64 feature checklists with actual automated/native results and explicit exemptions for unrun human observations, then close/archive milestone plans and update roadmap, phase, handoff and index links together. This plan leaves implementation and release acceptance pending.
 
 ## Automatic image engine readiness follow-up
 

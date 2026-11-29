@@ -1,8 +1,8 @@
-# P1-M32: Draft tab candidate table work plan
+# P1-M64: Draft tab candidate table work plan
 
 Status: Active
 
-Implement the owner's four-column Draft candidate table, authorized on 2026-11-09, with the Snippet table's look and feel. The [overview](milestone-32-draft-candidate-table-overview.md) owns behavior and acceptance; this file records implementation steps and review outcomes.
+Implement the owner's four-column Draft candidate table, authorized on 2026-11-09, with the Snippet table's look and feel. The [overview](milestone-64-draft-candidate-table-overview.md) owns behavior and acceptance; this file records implementation steps and review outcomes.
 
 ## Boundaries and sequence
 
@@ -16,15 +16,15 @@ Implement the owner's four-column Draft candidate table, authorized on 2026-11-0
 
 ## Verification plan
 
-Delegate command execution and first-pass failure analysis to the `test_runner` agent under the repository working agreement. During implementation, extend focused generation UI/navigation checks for the four headers, multiple-job row numbering, actual style matching, Info overlay content/focus, existing-tab focus and closed-tab reopening. Cover unavailable and discarded rows and absence of duplicate tabs. Optional H07 in the [by-human guide](milestone-32-by-human-tests.md) covers bitmap controls and reachable columns in a narrow Explorer; human execution is exempt from M32/Phase 1 exit gates (owner, 2026-11-09). Run the full `scripts/gate.sh` after relevant checks pass.
+Delegate command execution and first-pass failure analysis to the `test_runner` agent under the repository working agreement. During implementation, extend focused generation UI/navigation checks for the four headers, multiple-job row numbering, actual style matching, Info overlay content/focus, existing-tab focus and closed-tab reopening. Cover unavailable and discarded rows and absence of duplicate tabs. Optional H07 in the [by-human guide](milestone-64-by-human-tests.md) covers bitmap controls and reachable columns in a narrow Explorer; human execution is exempt from M64/Phase 1 exit gates (owner, 2026-11-09). Run the full `scripts/gate.sh` after relevant checks pass.
 
-Review Markdown links, scope, checklist consistency and whitespace alongside implementation checks. Update maintained GUI behavior documentation while keeping the existing factory generation behavior intact. This task does not discharge the separate M32 release qualification obligations.
+Review Markdown links, scope, checklist consistency and whitespace alongside implementation checks. Update maintained GUI behavior documentation while keeping the existing factory generation behavior intact. This task does not discharge the separate M64 release qualification obligations.
 
 ## Implementation outcome (2026-11-09)
 
 The owner requested matching the Snippet tab table. `CandidateTable` directly reuses its table/action CSS classes and existing app-owned bitmap assets. `application/generation/candidates.ts` owns style resolution, shared candidate text and reopening policy; the tab synchronization hook uses the same text resolver. Existing transport contracts and prompt text are unchanged.
 
-The test runner passed the five focused regressions and all seven gate lanes. Narrow-layout visual inspection could not run because no browser/GUI runner is available; see the [remaining checklist item](milestone-32-draft-candidate-table-overview.md#completion-checklist). No new dependency was introduced.
+The test runner passed the five focused regressions and all seven gate lanes. Narrow-layout visual inspection could not run because no browser/GUI runner is available; see the [remaining checklist item](milestone-64-draft-candidate-table-overview.md#completion-checklist). No new dependency was introduced.
 
 ## Review follow-up (2026-11-09)
 

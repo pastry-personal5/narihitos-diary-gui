@@ -73,7 +73,7 @@ Generate, Chat and Review report their current request/response stage in Global 
 Keep the standalone `diary-server`, `Narihito's Diary.app`,
 `third-party-notices.md` and the accompanying `assets/third-party` license files
 in the installation folder. Use ordinary release artifacts qualified by the
-[release ledger](phase-1/milestone-32-release-evidence.md); development and
+[release ledger](phase-1/milestone-64-release-evidence.md); development and
 fault-injection builds are separate test tooling.
 
 Start the server in one shell using absolute paths:

@@ -1,16 +1,16 @@
-# P1-M32: By-human tests and observations
+# P1-M64: By-human tests and observations
 
 Status: Active
 
 Repeatable manual checks for the personal release, including observations automation
-cannot reliably make. The owner exempts all by-human execution from M32 and
+cannot reliably make. The owner exempts all by-human execution from M64 and
 Phase 1 exit gates (2026-11-09); this guide records coverage and limitations,
 without requiring these tests before release closure.
 
 ## Acceptance and recording
 
-Required automated/artifact work stays in the [release checklist](milestone-32-personal-release-overview.md#completion-checklist)
-and [work plan](milestone-32-personal-release-architecture.md). Missing human
+Required automated/artifact work stays in the [release checklist](milestone-64-personal-release-overview.md#completion-checklist)
+and [work plan](milestone-64-personal-release-architecture.md). Missing human
 availability, permissions, phone, provider states or live-model access does not
 block those checklists. Exempt means no execution requirement, not a passing
 result. A defect found during an optional run still needs triage, a fix or an

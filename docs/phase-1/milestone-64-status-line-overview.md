@@ -1,4 +1,4 @@
-# P1-M32: Settings and status line indicators
+# P1-M64: Settings and status line indicators
 
 Status: Active
 
@@ -25,8 +25,8 @@ inspection was not performed.
 
 ## Manual evidence policy (owner update, 2026-11-09)
 
-Remaining native/visual/live observations are documented in the [by-human test guide](milestone-32-by-human-tests.md)
-and exempt from M32/Phase 1 exit gates. Earlier statements below that keep this
+Remaining native/visual/live observations are documented in the [by-human test guide](milestone-64-by-human-tests.md)
+and exempt from M64/Phase 1 exit gates. Earlier statements below that keep this
 feature open solely for human evidence are superseded. Preserve the historical
 results; unrun manual checks are unverified, not passed. Automated requirements
 and disposition of observed defects still apply.

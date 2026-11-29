@@ -1,6 +1,6 @@
 # P1-M24: Open review findings
 
-Status: Superseded by [M32 resolution](../../../phase-1/milestone-32-release-evidence.md#final-post-hardening-results-2026-11-10)
+Status: Superseded by [M32 resolution](../../../phase-1/milestone-64-release-evidence.md#final-post-hardening-results-2026-11-10)
 
 Owner approved and M32 resolved these five historical issues on 2026-11-10; the original report below is preserved.
 

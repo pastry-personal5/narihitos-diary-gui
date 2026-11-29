@@ -181,7 +181,7 @@ Offline validation uses `scripts/gate.sh` plus
 `python3 -m unittest discover -s scripts/tests -p 'test_*.py'`.
 No default test uses a real AI account or export destination.
 
-After the ordinary release builds in the [M32 work plan](phase-1/milestone-32-personal-release-architecture.md#build-procedure),
+After the ordinary release builds in the [M64 work plan](phase-1/milestone-64-personal-release-architecture.md#build-procedure),
 run the artifact lane with absolute paths (respect `CARGO_TARGET_DIR`):
 
 ```sh
@@ -200,4 +200,4 @@ covers authentication, session exclusion, release, restart and independent serve
 and sentinel survival. Readiness and cleanup have bounded deadlines. Missing
 artifacts and failed assertions exit nonzero. Neither command proves native GUI
 close, TCC, IME or File Provider behavior. GUI observations use the separate
-[manual/automation evidence policy](phase-1/milestone-32-by-human-tests.md).
+[manual/automation evidence policy](phase-1/milestone-64-by-human-tests.md).

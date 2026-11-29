@@ -1,4 +1,4 @@
-# P1-M32: Personal release qualification
+# P1-M64: Personal release qualification
 
 Status: Active
 
@@ -32,7 +32,7 @@ Final `RUST_TEST_THREADS=1 scripts/gate.sh` passed all seven lanes in
 `run.tWJUvS`, including all 13 diagnostics tests with the corrected fixtures.
 User guidance, architecture and owner decision/changelog are updated.
 No private diary input, packaged GUI proof, future-version qualification or
-M32 release closure is claimed.
+M64 release closure is claimed.
 
 ## Repository review follow-up (2026-11-16)
 
@@ -122,7 +122,7 @@ All seven `scripts/gate.sh` lanes passed (`run.cseF2t`, 512 frontend tests acros
 run's only failure was G03 fixture socket binding. Documentation Prettier,
 local Markdown link targets and whitespace checks passed. This
 follow-up changes frontend lifecycle handling only; it does not rerun packaged
-WKWebView or live AI/GPU qualification and does not close M32.
+WKWebView or live AI/GPU qualification and does not close M64.
 
 ## Image engine server shutdown follow-up (2026-11-13)
 
@@ -229,14 +229,14 @@ Review evidence: compared the maintained contracts with SettingsView, the
 paragraph-review controller/module contract, chat-context composition, the Global
 Messages store/view and CSS tokens. Current behavior lives in the three `ux-*`
 documents; historical context and milestone evidence links are recorded in the
-[Phase 1 changelog](changelog.md). The roadmap now links the active M32 plan.
+[Phase 1 changelog](changelog.md). The roadmap now links the active M64 plan.
 
 Validation evidence (2026-11-10): the delegated runner passed Prettier and
 local-link/heading-fragment checks across all 11 changed Markdown documents and
 `git diff --check`. All seven repository gate lanes passed: G03 initially failed
 in sandboxed localhost bridge tests, then passed in full with localhost socket
 access; G04 was rerun after the final prose changes. This documentation review
-does not qualify the personal release or close M32.
+does not qualify the personal release or close M64.
 
 ## README story doodle follow-up
 
@@ -277,12 +277,12 @@ content. Final changed-document Prettier and whitespace checks passed. G03 was
 blocked by sandbox loopback permission errors (`Operation not permitted`); the
 full-gate item remains unchecked.
 
-Qualify Diary v1.0.0 for personal use on the owner's Apple Silicon Mac, with independently shell-launched server and packaged client. This is the milestone-wide release checklist; the existing M32 feature checklists retain their implementation evidence. The [work plan](milestone-32-personal-release-architecture.md) defines sequencing, verification and evidence handling.
+Qualify Diary v1.0.0 for personal use on the owner's Apple Silicon Mac, with independently shell-launched server and packaged client. This is the milestone-wide release checklist; the existing M64 feature checklists retain their implementation evidence. The [work plan](milestone-64-personal-release-architecture.md) defines sequencing, verification and evidence handling.
 
 ## Version and release-note follow-up (2026-11-10)
 
 - [x] Verify the package, Cargo workspace and Tauri bundle versions are all `1.0.0`.
-- [x] Publish a user-facing release note headed `Version v1.0.0` without claiming M32 release qualification. [Release note](../release-notes-v1.0.0.md).
+- [x] Publish a user-facing release note headed `Version v1.0.0` without claiming M64 release qualification. [Release note](../release-notes-v1.0.0.md).
 - [x] Run `npm run check:versions`; it reports `Version v1.0.0`.
 - [ ] Pass the repository gate. On 2026-11-10, G03 was blocked by sandbox loopback permissions in existing bridge tests and G04 reported pre-existing formatting in `tests/release-artifacts.test.js`; no task files caused either result.
 
@@ -309,7 +309,7 @@ below remains pending.
 ## M31 and latest-change review follow-up (2026-11-09)
 
 Review the completed M31 buffer/source and workflow boundaries, text-only snippet
-support, and the latest AI progress change. Fix demonstrated defects within M32's
+support, and the latest AI progress change. Fix demonstrated defects within M64's
 existing regression and defect-triage scope; preserve concurrent working changes.
 
 Findings reproduced by delegated pre-fix regressions:
@@ -343,20 +343,20 @@ it does not qualify a packaged release or add live-provider/native evidence.
 
 This plan adds no product behavior, dependency or build tool. Public distribution, Intel, signing/notarization, App Store delivery, history, and Phase 2 multiple-prompt management/evaluation remain outside scope. Ayumi mutations and text-only snippet Trash remain disabled. Unresolved iCloud conflict versions remain a known gap, not a new implementation task.
 
-## Existing M32 work and evidence limits
+## Existing M64 work and evidence limits
 
 | Work                                                                    | Existing evidence                                                                                                                 | Optional by-human observations                                                                                                                         |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Draft candidate table](milestone-32-draft-candidate-table-overview.md) | Implementation, regression fixes and full gate passed                                                                             | Narrow Explorer visual inspection, bitmap controls, Info focus return and candidate tab reuse in the packaged app                                      |
-| [Caret paragraph review](milestone-32-paragraph-review-overview.md)     | Application/adapter/editor boundaries, prompt/context follow-ups, independent profile selection, regressions and full gate passed | Native suggestion/Accept/Reject/undo/autosave and isolated user chat; synthetic live-model examples and explicit limits on writing-quality conclusions |
-| [Settings and Status Line](milestone-32-status-line-overview.md)        | Ordering, saved toggles, eligibility, foreground colors, left alignment and full gate passed                                      | Packaged layout, persistence, disabled/ready transitions and operational status when readiness indicators are hidden                                   |
+| [Draft candidate table](milestone-64-draft-candidate-table-overview.md) | Implementation, regression fixes and full gate passed                                                                             | Narrow Explorer visual inspection, bitmap controls, Info focus return and candidate tab reuse in the packaged app                                      |
+| [Caret paragraph review](milestone-64-paragraph-review-overview.md)     | Application/adapter/editor boundaries, prompt/context follow-ups, independent profile selection, regressions and full gate passed | Native suggestion/Accept/Reject/undo/autosave and isolated user chat; synthetic live-model examples and explicit limits on writing-quality conclusions |
+| [Settings and Status Line](milestone-64-status-line-overview.md)        | Ordering, saved toggles, eligibility, foreground colors, left alignment and full gate passed                                      | Packaged layout, persistence, disabled/ready transitions and operational status when readiness indicators are hidden                                   |
 
 Previously passed gates establish the recorded revisions only. They do not qualify the final release artifact. The overall milestone remains Planned until release execution starts; no acceptance box below is satisfied by writing this plan.
 
 ## Acceptance policy (owner update, 2026-11-09)
 
-By-human tests are documented in the [manual test guide](milestone-32-by-human-tests.md)
-and **exempt from M32 and Phase 1 exit gates**. This supersedes earlier requirements
+By-human tests are documented in the [manual test guide](milestone-64-by-human-tests.md)
+and **exempt from M64 and Phase 1 exit gates**. This supersedes earlier requirements
 to obtain human-run packaged/native, phone/live-iCloud, visual/IME or live-model
 proof before closure, including deferrals from earlier milestones. Unrun manual
 cases remain unverified; exemption does not mean passed. Missing manual access or
@@ -375,16 +375,16 @@ Each required automated/artifact item needs a dated result, exact artifact/revis
 method, observations and evidence link. For mixed items, record the required result
 separately from the linked non-gating H cases. A blocked required automated case
 stays unchecked; exempt manual cases need no further waiver. Follow the
-[execution order and evidence rules](milestone-32-personal-release-architecture.md#execution-order-and-evidence-rules).
+[execution order and evidence rules](milestone-64-personal-release-architecture.md#execution-order-and-evidence-rules).
 
-- [ ] R01 — Inventory E1–E13, prior milestone deferrals, existing M32 checklists and unresolved findings; map each to current evidence or a release scenario, with no unexplained gaps.
+- [ ] R01 — Inventory E1–E13, prior milestone deferrals, existing M64 checklists and unresolved findings; map each to current evidence or a release scenario, with no unexplained gaps.
 - [ ] R02 — Build ordinary Apple Silicon release server/client and `.app`; verify package/Cargo/Tauri `1.0.0`, API/schema compatibility, notices, server-embedded generation/chat prompts and Apple helper, client-bundled paragraph-review prompts and absence of fixture/fault-injection features. Record hashes, OS/toolchain and build commands; helper fallback validation does not satisfy live Apple integration.
 - [ ] R03 — Build an automated copied-install/process smoke using absolute paths and private synthetic configuration; prove launch without Vite or checkout/build-cache resources, discovery/authentication rejection, second-client/stale-discovery handling and owned-process cleanup. Exercise packaged launch/close where automation is feasible (A06); human folder-access/close observations are H01.
 - [ ] R04 — Verify Create Empty, Draft/Entry shared Authentic editing, composition-aware autosave, date/tab/close guards, external changes, failed/uncertain save recovery and restart persistence through automated application/editor/integration tests. Assert acknowledged durable content and preserved unsaved buffers; native editing/IME observations are H02/H08.
 - [ ] R05 — Verify import/date/selection/source navigation and guarded body-only saves for Narihito schema 1 recordings and schema 2 manual snippets through automated producer reopen/read-back tests. Preserve metadata/audio and truthful unsupported/conflict outcomes. Phone/live-iCloud and mounted-provider observations are H03.
 - [ ] R06 — Reconfirm automated native/server Trash interruption/receipt/restart and producer catalog/reopen coverage on the final revision; cover preview/dialog/recovery controls in UI tests and feasible packaged automation. Use disposable fixtures. Human Trash observations (H04) are optional, consistent with M15 automated-only acceptance.
 - [ ] R07 — Verify generation, AI Chat and candidate review with automated eligible-snapshot, unavailable-agent, provisional/validated, partial/cancelled, off-date, stale-baseline, serialized accept/reject, discard and restart-loss cases. Reuse approved real-profile evidence with an impact assessment; additional live/manual runs are H05/H06.
-- [ ] R08 — Audit automated coverage across all three M32 feature plans: candidate tab retention, independent Paragraph Review profile, review without a generated candidate, stale acceptance refusal, undo/autosave, user-chat isolation and creation-time context. Feasible packaged automation is A06; remaining visual/live quality observations are H05–H07.
+- [ ] R08 — Audit automated coverage across all three M64 feature plans: candidate tab retention, independent Paragraph Review profile, review without a generated candidate, stale acceptance refusal, undo/autosave, user-chat isolation and creation-time context. Feasible packaged automation is A06; remaining visual/live quality observations are H05–H07.
 - [ ] R09 — Verify shortcut/palette, focus, composition guards, resize/layout constraints, symbol fallback, settings persistence and guarded config reload in existing automated suites and feasible packaged automation. Native Korean IME, Retina appearance and direct focus/layout observations are H07/H08.
 - [ ] R10 — Verify slow/valid-stream/malformed-flood, save/control availability, bounded publications/payloads and reconnect/reload/restart/lease behavior with deterministic automated tests and ordinary-artifact synthetic process checks. Same-session baseline restoration is silent; a new completion after temporary disconnect announces once; no duplicate inference. Direct packaged timing/RSS and actual sleep observations are H09.
 - [ ] R11 — Verify iCloud export saved-revision guards, external-edit confirmation, unavailable/download-needed/denied mapping, cancellation, uncertain/restart reconciliation and staging cleanup with automated adapter/temp-directory/fault tests. Record that these do not prove File Provider behavior or remote upload; live observations are H10.
@@ -396,11 +396,11 @@ stays unchecked; exempt manual cases need no further waiver. Follow the
 ## Automated test tasks
 
 Owner follow-up (2026-11-09): automate release checks wherever practical. These
-are implementation tasks within M32, not tests added or passed by this planning
+are implementation tasks within M64, not tests added or passed by this planning
 update. Complete them before the final R14/R15 audit; link each result to its
 release checklist item. Reuse existing coverage first and add tests for uncovered
 failure modes rather than duplicating passing assertions. The [automation
-matrix](milestone-32-personal-release-architecture.md#automated-test-matrix) defines
+matrix](milestone-64-personal-release-architecture.md#automated-test-matrix) defines
 placement, assertions and evidence limits.
 
 - [x] A01 — Add release-path artifact verification for versions, architecture, notices/resources, helper availability and fixture exclusion, with negative cases that prove missing/wrong/contaminated artifacts fail (R02/R14).
@@ -423,7 +423,7 @@ automated/artifact case counts as passed.
 The [decision register](../decisions.md) remains authoritative:
 
 - Native VoiceOver proof is exempt; automated accessibility coverage remains required.
-- Qwen automated compatibility coverage remains required. The owner reports the by-human Generate Draft, Review Paragraphs and AI Chat run completed; see the [scoped evidence note](milestone-32-by-human-tests.md#qwen-ai-agent-owner-reported-completion). Earlier GPU-throttling exemptions remain historical; no additional Qwen live run is an exit gate.
+- Qwen automated compatibility coverage remains required. The owner reports the by-human Generate Draft, Review Paragraphs and AI Chat run completed; see the [scoped evidence note](milestone-64-by-human-tests.md#qwen-ai-agent-owner-reported-completion). Earlier GPU-throttling exemptions remain historical; no additional Qwen live run is an exit gate.
 - M15 has automated-only acceptance. Phone/live-iCloud Trash behavior is an evidence limit, not a deferred manual release gate.
 - M14 phone/live-iCloud and M26 live File Provider observations are now non-gating H03/H10 under the owner update above. Local directory smokes still do not establish those capabilities.
 - The M11 packaged navigation waiver closes that milestone only. Qualify the current complete release workflow without reopening its historical acceptance.
@@ -448,7 +448,7 @@ Release and automation execution remain pending. The subsequent owner update
 above changes manual acceptance policy only; product behavior is unchanged.
 
 Documentation evidence: the acceptance policy and R03–R12/R15 below separate
-required and exempt coverage; [H01–H12](milestone-32-by-human-tests.md) contain
+required and exempt coverage; [H01–H12](milestone-64-by-human-tests.md) contain
 procedures/expected outcomes and the scoped Qwen record. The decision register,
 phase, roadmap, handoff and linked feature plans carry the same override.
 
@@ -481,15 +481,15 @@ implementation/test edits were preserved.
 - [ ] Run offline coverage, production builds, artifact/process checks and assess GUI feasibility.
 - [ ] Record coverage ledger, exact provenance, limitations and final delegated gate.
 
-Execution ledger: [release evidence](milestone-32-release-evidence.md).
+Execution ledger: [release evidence](milestone-64-release-evidence.md).
 
 2026-11-10: A01/A04 and the harness implementation checklist are supported by
-[delegated results](milestone-32-release-evidence.md#delegated-results-2026-11-10).
-A02/R03 native cleanup and A06 packaged actions remain separate; The approved M24 findings are resolved in the post-hardening evidence below. M32 is Active, not release accepted.
+[delegated results](milestone-64-release-evidence.md#delegated-results-2026-11-10).
+A02/R03 native cleanup and A06 packaged actions remain separate; The approved M24 findings are resolved in the post-hardening evidence below. M64 is Active, not release accepted.
 
 ## Approved review-defect resolution (2026-11-10)
 
-Owner approved resolving the five historical M24 findings within M32.
+Owner approved resolving the five historical M24 findings within M64.
 
 - [x] Appended paragraphs own missing separators without a spurious replacement or merged text.
 - [x] Reject checks disk state outside the global review mutex and revalidates admission.
@@ -498,7 +498,7 @@ Owner approved resolving the five historical M24 findings within M32.
 - [x] Lost-reply stale decisions clear obsolete controls and reload saved state safely.
 - [x] Focused regressions, final gate, affected smokes and ordinary release artifacts pass after these runtime changes.
 
-Final post-hardening gate and artifact results are in the [execution ledger](milestone-32-release-evidence.md#final-post-hardening-results-2026-11-10). Required copied-app lifecycle and ordinary-release streaming/save-control scenarios remain open; exempt human observations do not block closure.
+Final post-hardening gate and artifact results are in the [execution ledger](milestone-64-release-evidence.md#final-post-hardening-results-2026-11-10). Required copied-app lifecycle and ordinary-release streaming/save-control scenarios remain open; exempt human observations do not block closure.
 
 ## Implementation review and enhancement
 
@@ -509,7 +509,7 @@ Final post-hardening gate and artifact results are in the [execution ledger](mil
 - [x] Recheck paragraph append subset/boundary behavior and fix demonstrated regressions.
 - [x] Pass delegated focused checks, full gate and affected release checks; update evidence.
 
-Implementation review validation: [focused, gate and rebuilt artifact results](milestone-32-release-evidence.md#implementation-review-follow-up). The full Rust workspace rerun passed after the initial transient synthetic Apple-helper failure. M32 release scenarios listed above remain open.
+Implementation review validation: [focused, gate and rebuilt artifact results](milestone-64-release-evidence.md#implementation-review-follow-up). The full Rust workspace rerun passed after the initial transient synthetic Apple-helper failure. M64 release scenarios listed above remain open.
 
 ## Packaged GUI test attempt
 
@@ -517,7 +517,7 @@ Implementation review validation: [focused, gate and rebuilt artifact results](m
 - [x] Exercise observable native GUI controls, editing/settings/dialog focus and close where computer-use tooling permits.
 - [x] Record passed/failed/unverified observations and verify owned-process cleanup separately from the independent server.
 
-[Packaged GUI evidence](milestone-32-release-evidence.md#packaged-native-gui-run-2026-11-10) records the successful scoped run, clean client exit and durable synthetic text. AI Activities focus return remains inconclusive; copied installation and AI/provider/native IME scenarios are not claimed.
+[Packaged GUI evidence](milestone-64-release-evidence.md#packaged-native-gui-run-2026-11-10) records the successful scoped run, clean client exit and durable synthetic text. AI Activities focus return remains inconclusive; copied installation and AI/provider/native IME scenarios are not claimed.
 
 ## Packaging and release Make targets
 
@@ -546,7 +546,7 @@ passed 13/13, the full Python harness suite passed 13/13 and the full gate passe
 G01–G07. ESLint, changed-document Prettier and `git diff --check` passed. The
 successful gate and Python runs required loopback/process access beyond the
 restricted sandbox; the earlier sandbox-denied failures are superseded by these
-results. Existing M32 native/copy-install qualification gaps remain separate.
+results. Existing M64 native/copy-install qualification gaps remain separate.
 
 ## Illustrated upload EXIF regression follow-up (2026-11-13)
 

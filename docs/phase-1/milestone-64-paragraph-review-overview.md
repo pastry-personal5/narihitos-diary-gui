@@ -1,15 +1,15 @@
-# P1-M32: Caret paragraph review
+# P1-M64: Caret paragraph review
 
 Status: Active
 
 Review and correct the owner's paragraph toolbar request. Use an isolated transient chat through the existing bridge, leaving the user's chat transcript intact. Capture the focused Authentic buffer and caret paragraph; show a block suggestion below it and apply only after an explicit Accept against an unchanged buffer.
 
-See the [work plan](milestone-32-paragraph-review-architecture.md) for transport, lifecycle and editor details.
+See the [work plan](milestone-64-paragraph-review-architecture.md) for transport, lifecycle and editor details.
 
 ## Manual evidence policy (owner update, 2026-11-09)
 
-Remaining native/visual/live observations are documented in the [by-human test guide](milestone-32-by-human-tests.md)
-and exempt from M32/Phase 1 exit gates. Earlier statements below that keep this
+Remaining native/visual/live observations are documented in the [by-human test guide](milestone-64-by-human-tests.md)
+and exempt from M64/Phase 1 exit gates. Earlier statements below that keep this
 feature open solely for human evidence are superseded. Preserve the historical
 results; unrun manual checks are unverified, not passed. Automated requirements
 and disposition of observed defects still apply.

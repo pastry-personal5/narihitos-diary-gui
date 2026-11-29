@@ -23,6 +23,6 @@ diary entries and related source snippets in one desktop workspace.
 Version v1.0.0 is scoped to the owner's Apple Silicon Mac. Public distribution,
 Intel support, signing, notarization and App Store delivery are outside this
 release. Some workflows depend on configured external services or locally
-available AI agents. The active [release qualification checklist](phase-1/milestone-32-personal-release-overview.md)
+available AI agents. The active [release qualification checklist](phase-1/milestone-64-personal-release-overview.md)
 records the remaining artifact and automated acceptance evidence; this note does
 not claim that qualification is complete.

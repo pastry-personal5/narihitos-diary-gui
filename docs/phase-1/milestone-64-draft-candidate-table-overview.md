@@ -1,13 +1,13 @@
-# P1-M32: Draft tab candidate table
+# P1-M64: Draft tab candidate table
 
 Status: Active
 
-Implement the owner's 2026-11-09 Draft tab revision as a task within P1-M32. The owner requested implementation and matching the Snippet tab table's look and feel. Release qualification remains separate. Technical sequencing is in the [work plan](milestone-32-draft-candidate-table-architecture.md).
+Implement the owner's 2026-11-09 Draft tab revision as a task within P1-M64. The owner requested implementation and matching the Snippet tab table's look and feel. Release qualification remains separate. Technical sequencing is in the [work plan](milestone-64-draft-candidate-table-architecture.md).
 
 ## Manual evidence policy (owner update, 2026-11-09)
 
-Remaining native/visual/live observations are documented in the [by-human test guide](milestone-32-by-human-tests.md)
-and exempt from M32/Phase 1 exit gates. Earlier statements below that keep this
+Remaining native/visual/live observations are documented in the [by-human test guide](milestone-64-by-human-tests.md)
+and exempt from M64/Phase 1 exit gates. Earlier statements below that keep this
 feature open solely for human evidence are superseded. Preserve the historical
 results; unrun manual checks are unverified, not passed. Automated requirements
 and disposition of observed defects still apply.
@@ -53,7 +53,7 @@ Automated implementation evidence is recorded below. Visual qualification remain
 - Exempt by owner (2026-11-09): narrow-Explorer table/bitmap visual inspection is optional H07; not run, not passed, and not a completion gate.
 - [x] Existing streaming, empty/failed/cancelled states, date navigation, Authentic access, review and discard remain correct.
 - [x] Focused UI/navigation regressions pass; maintained UX docs reflect the delivered behavior.
-- [x] `scripts/gate.sh` passes; M32 release qualification obligations remain tracked separately.
+- [x] `scripts/gate.sh` passes; M64 release qualification obligations remain tracked separately.
 
 ## Review follow-up checklist (2026-11-09)
 
@@ -69,7 +69,7 @@ Automated implementation evidence is recorded below. Visual qualification remain
 - An application helper resolves factory styles using the job-local slot index, matching the backend's deterministic `Style::ALL` assignment. The visible row number is independent. All five style descriptions are checked against all four bundled factory prompts.
 - Candidate text resolution is shared with the existing streamed-tab synchronization. Open rechecks retained results, focuses an existing tab or restores a closed tab from retained candidate/preview text. Failed, cancelled, pending and unread results have explained disabled controls.
 - The delegated test runner passed all five new candidate-table tests, TypeScript, ESLint, Prettier and all seven `scripts/gate.sh` lanes. An initial sandbox run prevented loopback binds in Rust tests; rerunning with loopback networking enabled passed every lane.
-- No browser/GUI runner is available in the environment. Narrow-Explorer visual inspection remains unchecked; no browser dependency was added. This task remains Active for that evidence, and the separate M32 packaged/native release qualification is still pending.
+- No browser/GUI runner is available in the environment. Narrow-Explorer visual inspection remains unchecked; no browser dependency was added. This task remains Active for that evidence, and the separate M64 packaged/native release qualification is still pending.
 
 ## Review findings and fixes (2026-11-09)
 

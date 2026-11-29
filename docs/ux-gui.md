@@ -2,7 +2,7 @@
 
 Status: Active
 
-This document specifies the target interface from the approved original layout and engineering interaction contracts. Product scope is in [product-behavior.md](product-behavior.md); component vocabulary is in [ux-terms.md](ux-terms.md). Implementation status and evidence belong in the [active release checklist](phase-1/milestone-32-personal-release-overview.md) and [Phase 1 changelog](phase-1/changelog.md).
+This document specifies the target interface from the approved original layout and engineering interaction contracts. Product scope is in [product-behavior.md](product-behavior.md); component vocabulary is in [ux-terms.md](ux-terms.md). Implementation status and evidence belong in the [active release checklist](phase-1/milestone-64-personal-release-overview.md) and [Phase 1 changelog](phase-1/changelog.md).
 
 ## Navigation and actions
 
@@ -95,7 +95,7 @@ The Global Messages pane is a labeled log region; new messages are announced pol
 
 Factory-default shortcuts include Cmd+Shift+P (command palette) and Cmd+S (the same Save/flush action as the toolbar); all bindings are user-editable and come from the shared action registry. Do not intercept normal editing/IME composition shortcuts. Save debounce waits for composition completion. SF Symbols use the native runtime route in [platform strategy](architecture/configuration-and-exports.md#version-and-platform-strategy), with accessible text available for unsupported symbols. The GUI is dark theme only. `src/styles.css` is the authority for color token values, including chat and status colors; a test rejects color literals outside its token block. Use the system font stack defined there.
 
-Native keyboard, Korean IME, Editor tab/focus/undo preservation, Pane separator resizing, long documents and large snippet groups require WKWebView observations; mocks cannot establish native behavior. Automated role/name tests cover accessible names and ordering. Native observation procedures and exemptions are recorded in the [by-human guide](phase-1/milestone-32-by-human-tests.md); required automated/artifact acceptance is defined by the [release policy](phase-1/milestone-32-personal-release-overview.md#acceptance-policy-owner-update-2026-11-09).
+Native keyboard, Korean IME, Editor tab/focus/undo preservation, Pane separator resizing, long documents and large snippet groups require WKWebView observations; mocks cannot establish native behavior. Automated role/name tests cover accessible names and ordering. Native observation procedures and exemptions are recorded in the [by-human guide](phase-1/milestone-64-by-human-tests.md); required automated/artifact acceptance is defined by the [release policy](phase-1/milestone-64-personal-release-overview.md#acceptance-policy-owner-update-2026-11-09).
 
 ## Command palette overlay
 
