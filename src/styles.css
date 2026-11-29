@@ -1030,13 +1030,42 @@ footer {
 .ai-activity-details h3 {
   font-size: 13px;
 }
+/* Each group (Happening now, Queued, Finished) is one card; rows are divided lines inside it. */
+.ai-activity-details section[aria-label] > section {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ai-activity-details section > section > h3 {
+  margin: 0 0 4px;
+}
+.ai-activity-details section > section > ul {
+  margin: 0;
+}
 .ai-activity-details li.activity-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 4px;
-  padding: 6px 12px;
-  border-radius: 8px;
+  margin: 0;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.ai-activity-details li.activity-row + li.activity-row {
+  border-top: 1px solid var(--line);
+}
+.activity-lane {
+  flex: none;
+  min-width: 44px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
 }
 .activity-line {
   flex: 1 1 auto;

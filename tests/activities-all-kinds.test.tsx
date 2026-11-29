@@ -340,7 +340,7 @@ it("budgets a full image lane and skips queued renders when polling", async () =
   runtime.dispose();
 });
 
-it("groups rows by lane with queue positions and collapses queued renders", () => {
+it("groups rows into Happening now, Queued and Finished cards with lane tags", () => {
   const store = new AIActivitiesStore();
   const queuedChat: SnapshotJob = {
     ...generation,
@@ -363,12 +363,17 @@ it("groups rows by lane with queue positions and collapses queued renders", () =
   ]);
   const g = groups([...store.state.jobs.values()]);
   expect(g.map((x) => x.title)).toEqual([
-    "AI lane",
-    "Image lane",
-    "Exports",
-    "Imports",
+    "Happening now",
+    "Queued",
     "Finished",
   ]);
+  // Running rows by lane: AI, Image, Export, Import; queued AI before collapsed photos.
+  expect(
+    g[0].rows.map((r) => (r.kind === "job" ? r.record.job.id : r.kind)),
+  ).toEqual(["j", "run", "exp", "imp"]);
+  expect(
+    g[1].rows.map((r) => (r.kind === "job" ? r.record.job.id : r.kind)),
+  ).toEqual(["c2", "renders"]);
   expect(rowFact(queuedChat)).toBe("Queued 1st");
   expect(rowFact(render_("run", "running", 1))).toBe("slot 02");
   expect(rowFact(exportJob())).toBe("3 photos uploaded");
@@ -391,7 +396,10 @@ it("groups rows by lane with queue positions and collapses queued renders", () =
       dismiss={dismiss}
     />,
   );
-  const image = screen.getByRole("list", { name: "Image lane" });
+  const image = screen.getByRole("list", { name: "Queued" });
+  expect(
+    [...image.querySelectorAll(".activity-lane")].map((t) => t.textContent),
+  ).toEqual(["AI", "Image"]);
   expect(image.textContent).toContain("2 photos queued for 2026-11-16");
   expect(
     within(image).queryByRole("button", {
@@ -413,10 +421,9 @@ it("groups rows by lane with queue positions and collapses queued renders", () =
     fireEvent.click(screen.getAllByRole("button", { name })[0]);
   // The queued agent job is cancellable too.
   fireEvent.click(
-    within(screen.getByRole("list", { name: "AI lane" })).getAllByRole(
-      "button",
-      { name: "Cancel Generation 2026-11-06" },
-    )[1],
+    within(screen.getByRole("list", { name: "Queued" })).getByRole("button", {
+      name: "Cancel Generation 2026-11-06",
+    }),
   );
   expect(cancel.mock.calls.map(([j]) => j.id).sort()).toEqual(
     ["c2", "exp", "imp", "j", "run"].sort(),

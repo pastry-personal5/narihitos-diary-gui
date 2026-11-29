@@ -216,46 +216,54 @@ export type ActivityRow<R extends { job: SnapshotJob }> =
   /** Queued renders of one date collapse into one row (Q7). */
   | { kind: "renders"; date: string; count: number };
 export interface ActivityGroup<R extends { job: SnapshotJob }> {
-  title: "AI lane" | "Image lane" | "Exports" | "Imports" | "Finished";
+  title: "Happening now" | "Queued" | "Finished";
   rows: ActivityRow<R>[];
 }
-/** Live rows by lane (running first, then queue order), then Exports, Imports and Finished. */
+export type Lane = "AI" | "Image" | "Export" | "Import";
+/** The lane tag a row shows inside its group card. */
+export const laneOf = (job: SnapshotJob): Lane =>
+  job.lane === "agent"
+    ? "AI"
+    : job.lane === "image"
+      ? "Image"
+      : isExport(job)
+        ? "Export"
+        : "Import";
+const LANES: Lane[] = ["AI", "Image", "Export", "Import"];
+/** Running, then queued (by lane, then queue place), then finished jobs. */
 export function groups<R extends { job: SnapshotJob }>(
   records: readonly R[],
 ): ActivityGroup<R>[] {
   const order = (a: R, b: R) =>
-    (a.job.state === "running" ? 0 : (a.job.queue_position ?? 999)) -
-    (b.job.state === "running" ? 0 : (b.job.queue_position ?? 999));
-  const liveOf = (test: (job: SnapshotJob) => boolean) =>
-    records.filter((r) => live(r.job) && test(r.job)).sort(order);
-  const jobs = (list: R[]): ActivityRow<R>[] =>
+    LANES.indexOf(laneOf(a.job)) - LANES.indexOf(laneOf(b.job)) ||
+    (a.job.queue_position ?? 999) - (b.job.queue_position ?? 999);
+  const rows = (list: R[]): ActivityRow<R>[] =>
     list.map((record) => ({ kind: "job", record }));
-  const image = liveOf((j) => j.lane === "image");
-  const queued = new Map<string, number>();
-  for (const { job } of image)
-    if (job.state === "queued") {
+  const of = (state: SnapshotJob["state"]) =>
+    records.filter((r) => r.job.state === state).sort(order);
+  const queued = of("queued");
+  // Queued photos of one date collapse into one row, in the Image lane's place.
+  const renders = new Map<string, number>();
+  for (const { job } of queued)
+    if (job.lane === "image") {
       const date = jobDate(job) ?? "";
-      queued.set(date, (queued.get(date) ?? 0) + 1);
+      renders.set(date, (renders.get(date) ?? 0) + 1);
     }
   const all: ActivityGroup<R>[] = [
-    { title: "AI lane", rows: jobs(liveOf((j) => j.lane === "agent")) },
+    { title: "Happening now", rows: rows(of("running")) },
     {
-      title: "Image lane",
+      title: "Queued",
       rows: [
-        ...jobs(image.filter((r) => r.job.state !== "queued")),
-        ...[...queued].map(([date, count]) => ({
+        ...rows(queued.filter((r) => r.job.lane === "agent")),
+        ...[...renders].map(([date, count]) => ({
           kind: "renders" as const,
           date,
           count,
         })),
+        ...rows(queued.filter((r) => !r.job.lane)),
       ],
     },
-    { title: "Exports", rows: jobs(liveOf(isExport)) },
-    {
-      title: "Imports",
-      rows: jobs(liveOf((j) => !j.lane && !isExport(j))),
-    },
-    { title: "Finished", rows: jobs(records.filter((r) => !live(r.job))) },
+    { title: "Finished", rows: rows(records.filter((r) => !live(r.job))) },
   ];
   return all.filter((g) => g.rows.length);
 }

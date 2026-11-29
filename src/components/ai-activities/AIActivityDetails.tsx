@@ -16,9 +16,11 @@ import {
   groups,
   hasResults,
   jobDate,
+  laneOf,
   rowFact,
   uncertain,
   type ActivityRow,
+  type Lane,
 } from "../../application/ai-activities/rows";
 const PHASE_LABEL: Record<string, string> = {
   preparing_context: "Preparing your text",
@@ -35,12 +37,14 @@ export type ActivityDetail = { title: string; label: string; parts: string[] };
 /** One row on one line, actions right-aligned; Detail appears only when the text is cut off. */
 function ActivityLine({
   label,
+  lane,
   finished,
   parts,
   onDetail,
   children,
 }: {
   label: string;
+  lane: Lane;
   finished: boolean;
   parts: string[];
   onDetail?: ActivityDetailsProps["onDetail"];
@@ -61,6 +65,7 @@ function ActivityLine({
   }, [text]);
   return (
     <li className="activity-row">
+      <span className="activity-lane">{lane}</span>
       <span
         ref={line}
         className="activity-line"
@@ -141,6 +146,7 @@ export function AIActivityDetails({
         <ActivityLine
           key={`renders-${r.date}`}
           label={`Queued Illustrated photos ${r.date}`}
+          lane="Image"
           finished={false}
           parts={[
             `${r.count} photos queued for ${r.date}`,
@@ -232,6 +238,7 @@ export function AIActivityDetails({
       <ActivityLine
         key={job.id}
         label={label}
+        lane={laneOf(job)}
         finished={finished}
         parts={parts}
         onDetail={onDetail}
