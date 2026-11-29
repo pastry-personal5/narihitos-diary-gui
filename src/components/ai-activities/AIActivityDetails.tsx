@@ -1,4 +1,10 @@
-import { useState, useSyncExternalStore } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import type {
   AIActivitiesStore,
   AIActivityRecord,
@@ -24,11 +30,76 @@ const PHASE_LABEL: Record<string, string> = {
   stopping: "Stopping the request",
   finished: "Finished",
 };
+export type ActivityDetail = { title: string; label: string; parts: string[] };
+
+/** One row on one line, actions right-aligned; Detail appears only when the text is cut off. */
+function ActivityLine({
+  label,
+  finished,
+  parts,
+  onDetail,
+  children,
+}: {
+  label: string;
+  finished: boolean;
+  parts: string[];
+  onDetail?: ActivityDetailsProps["onDetail"];
+  children: ReactNode;
+}) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [long, setLong] = useState(false);
+  const text = parts.join(" · ");
+  useLayoutEffect(() => {
+    const element = line.current;
+    if (!element) return;
+    const check = () => setLong(element.scrollWidth > element.clientWidth);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(check);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <li className="activity-row">
+      <span
+        ref={line}
+        className="activity-line"
+        title={long ? text : undefined}
+      >
+        {text}
+      </span>
+      <span className="activity-actions">
+        {long && onDetail && (
+          <button
+            aria-label={`Details for ${label}`}
+            aria-haspopup="dialog"
+            onClick={(event) =>
+              onDetail(
+                {
+                  title: finished ? "Completed task details" : "Task details",
+                  label,
+                  parts,
+                },
+                event.currentTarget,
+              )
+            }
+          >
+            Detail
+          </button>
+        )}
+        {children}
+      </span>
+    </li>
+  );
+}
+
 const live = (job: SnapshotJob) => ["queued", "running"].includes(job.state);
 /** Kind and date, for row text and accessible action names. */
 const name = (job: SnapshotJob) =>
   `${KIND_LABEL[job.kind]} ${jobDate(job) ?? ""}`.trim();
 /** Rows for every job kind with explicit actions; feature controllers own their own results. */
+type ActivityDetailsProps = Parameters<typeof AIActivityDetails>[0];
+
 export function AIActivityDetails({
   store,
   view,
@@ -38,6 +109,7 @@ export function AIActivityDetails({
   openRenders,
   dismiss,
   retry,
+  onDetail,
 }: {
   store: AIActivitiesStore;
   view: (job: SnapshotJob) => Promise<boolean>;
@@ -50,6 +122,8 @@ export function AIActivityDetails({
   /** Removes a finished row; never its results. */
   dismiss?: (job: SnapshotJob) => void;
   retry?: () => void;
+  /** Opens the detail overlay for a row whose line does not fit. */
+  onDetail?: (detail: ActivityDetail, invoker: HTMLButtonElement) => void;
 }) {
   const state = useSyncExternalStore(store.subscribe, () => store.state);
   const [error, setError] = useState(false);
@@ -64,14 +138,16 @@ export function AIActivityDetails({
   const row = (r: ActivityRow<AIActivityRecord>) => {
     if (r.kind === "renders")
       return (
-        <li key={`renders-${r.date}`}>
-          <p>
-            {r.count} photos queued for {r.date}
-          </p>
-          <p>
-            Discard on the Illustrated tab stops the whole set. Cancelling the
-            running photo starts the next one.
-          </p>
+        <ActivityLine
+          key={`renders-${r.date}`}
+          label={`Queued Illustrated photos ${r.date}`}
+          finished={false}
+          parts={[
+            `${r.count} photos queued for ${r.date}`,
+            "Discard on the Illustrated tab stops the whole set. Cancelling the running photo starts the next one.",
+          ]}
+          onDetail={onDetail}
+        >
           {openRenders && (
             <button
               aria-label={`Open queued Illustrated photos ${r.date}`}
@@ -81,7 +157,7 @@ export function AIActivityDetails({
               Open
             </button>
           )}
-        </li>
+        </ActivityLine>
       );
     const { job, unread } = r.record;
     const p = job.progress;
@@ -95,74 +171,71 @@ export function AIActivityDetails({
       job.kind !== "paragraph_review" &&
       !(finished && hasResults(job)) &&
       !("chat_id" in job.origin && job.kind !== "chat");
+    const parts = [
+      `${KIND_LABEL[job.kind]} · ${jobDate(job) ?? "No date"} · ${rowFact(job)}${unread ? " · Unread" : ""}`,
+    ];
+    if (agent) {
+      parts.push(
+        `Profile: ${agent.profile_id} · Writing Language: ${agent.locale}`,
+        `${PHASE_LABEL[agent.phase ?? ""] ?? "Preparing"} · ${
+          job.state === "queued"
+            ? "Waiting in queue"
+            : `${Math.floor(agent.elapsed_ms / 1000)}s elapsed`
+        }${
+          agent.last_agent_activity_at === null
+            ? " · Waiting for the AI Agent to respond"
+            : " · Response received from the AI Agent"
+        }${
+          running && !state.stale && (agent.silence_ms ?? 0) >= 30_000
+            ? " · Still waiting for the agent; you can keep editing or cancel."
+            : ""
+        }${
+          agent.cancellation_requested
+            ? " · Stopping; waiting for the AI Agent to finish"
+            : ""
+        }`,
+      );
+    }
+    if (agent?.kind === "generation")
+      parts.push(
+        `${agent.ready_count} ready · ${agent.failed_count} failed · ${agent.cancelled_count} cancelled · ${agent.not_started_count} not started of ${agent.requested_count}`,
+      );
+    if (job.kind === "illustrated_render" && running)
+      parts.push(
+        "Cancelling this photo starts the next queued photo. Discard on the Illustrated tab stops the whole set.",
+      );
+    if (uncertain(job))
+      parts.push(
+        "The destination may or may not have been written. Open the export to check and resolve it.",
+      );
+    if (job.state === "failed" && !uncertain(job))
+      parts.push(
+        `${
+          job.kind === "illustrated"
+            ? "Illustrated creation failed. Any previous published version is preserved."
+            : agent
+              ? "The AI Agent could not finish this request. Any completed candidates remain available."
+              : "This activity could not finish."
+        } Check Global Messages for details before trying again.`,
+      );
+    if (job.state === "cancelled")
+      parts.push(
+        `This activity was stopped.${
+          job.kind === "illustrated"
+            ? " Any previous published version is preserved."
+            : agent
+              ? " Completed candidates remain available."
+              : ""
+        }`,
+      );
     return (
-      <li key={job.id}>
-        <p>
-          {KIND_LABEL[job.kind]} · {jobDate(job) ?? "No date"} · {rowFact(job)}
-          {unread ? " · Unread" : ""}
-        </p>
-        {agent && (
-          <>
-            <p>
-              Profile: {agent.profile_id} · Writing Language: {agent.locale}
-            </p>
-            <p>
-              {PHASE_LABEL[agent.phase ?? ""] ?? "Preparing"} ·{" "}
-              {job.state === "queued"
-                ? "Waiting in queue"
-                : `${Math.floor(agent.elapsed_ms / 1000)}s elapsed`}
-              {agent.last_agent_activity_at === null
-                ? " · Waiting for the AI Agent to respond"
-                : " · Response received from the AI Agent"}
-              {running &&
-                !state.stale &&
-                (agent.silence_ms ?? 0) >= 30_000 &&
-                " · Still waiting for the agent; you can keep editing or cancel."}
-              {agent.cancellation_requested
-                ? " · Stopping; waiting for the AI Agent to finish"
-                : ""}
-            </p>
-          </>
-        )}
-        {agent?.kind === "generation" && (
-          <p>
-            {agent.ready_count} ready · {agent.failed_count} failed ·{" "}
-            {agent.cancelled_count} cancelled · {agent.not_started_count} not
-            started of {agent.requested_count}
-          </p>
-        )}
-        {job.kind === "illustrated_render" && running && (
-          <p>
-            Cancelling this photo starts the next queued photo. Discard on the
-            Illustrated tab stops the whole set.
-          </p>
-        )}
-        {uncertain(job) && (
-          <p>
-            The destination may or may not have been written. Open the export to
-            check and resolve it.
-          </p>
-        )}
-        {job.state === "failed" && !uncertain(job) && (
-          <p>
-            {job.kind === "illustrated"
-              ? "Illustrated creation failed. Any previous published version is preserved."
-              : agent
-                ? "The AI Agent could not finish this request. Any completed candidates remain available."
-                : "This activity could not finish."}{" "}
-            Check Global Messages for details before trying again.
-          </p>
-        )}
-        {job.state === "cancelled" && (
-          <p>
-            This activity was stopped.{" "}
-            {job.kind === "illustrated"
-              ? "Any previous published version is preserved."
-              : agent
-                ? "Completed candidates remain available."
-                : ""}
-          </p>
-        )}
+      <ActivityLine
+        key={job.id}
+        label={label}
+        finished={finished}
+        parts={parts}
+        onDetail={onDetail}
+      >
         {running && (
           <button
             aria-label={`Cancel ${label}`}
@@ -223,7 +296,7 @@ export function AIActivityDetails({
             Discard generation results
           </button>
         )}
-      </li>
+      </ActivityLine>
     );
   };
   return (

@@ -1,6 +1,13 @@
-import { useId, useRef, useState, type ComponentProps } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
+import { composing } from "../../application/actions/shortcut";
 import infoIcon from "../../assets/state-details.png";
-import { AIActivityDetails } from "./AIActivityDetails";
+import { AIActivityDetails, type ActivityDetail } from "./AIActivityDetails";
 import { ModalDialog } from "../ModalDialog";
 
 const HELP = {
@@ -16,18 +23,43 @@ export function AIActivitiesDialog({
 }: ComponentProps<typeof AIActivityDetails> & { onClose: () => void }) {
   const description = useId();
   const [help, setHelp] = useState<keyof typeof HELP | null>(null);
+  const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const helpButton = useRef<HTMLButtonElement | null>(null);
+  const host = useRef<HTMLDivElement>(null);
+  // Modeless: the app stays usable; focus starts on Close and returns to the invoker.
+  useLayoutEffect(() => {
+    const invoker = document.activeElement as HTMLElement | null;
+    host.current?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+    const dialog = host.current;
+    return () => {
+      const focus = document.activeElement;
+      if (
+        invoker?.isConnected &&
+        (!focus || focus === document.body || dialog?.contains(focus))
+      )
+        invoker.focus();
+    };
+  }, []);
   const closeHelp = () => {
     setHelp(null);
+    setDetail(null);
     requestAnimationFrame(() => helpButton.current?.focus());
   };
   return (
     <>
-      <ModalDialog
-        label="Activities"
-        description={description}
-        onDismiss={onClose}
-        className="ai-activities-dialog"
+      <div
+        ref={host}
+        role="dialog"
+        aria-label="Activities"
+        aria-describedby={description}
+        tabIndex={-1}
+        className="modeless-dialog ai-activities-dialog"
+        onKeyDown={(event) => {
+          if (composing(event.nativeEvent) || event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }}
       >
         <header className="ai-activities-header">
           <div>
@@ -84,9 +116,15 @@ export function AIActivitiesDialog({
               </article>
             ))}
           </div>
-          <AIActivityDetails {...details} />
+          <AIActivityDetails
+            {...details}
+            onDetail={(next, invoker) => {
+              helpButton.current = invoker;
+              setDetail(next);
+            }}
+          />
         </div>
-      </ModalDialog>
+      </div>
       {help && (
         <ModalDialog
           label={help}
@@ -104,6 +142,27 @@ export function AIActivitiesDialog({
             </button>
           </header>
           <p>{HELP[help]}</p>
+        </ModalDialog>
+      )}
+      {detail && (
+        <ModalDialog
+          label={`${detail.title}: ${detail.label}`}
+          onDismiss={closeHelp}
+          className="activity-help-dialog"
+        >
+          <header className="ai-activities-header">
+            <h2>{detail.title}</h2>
+            <button
+              data-initial-focus
+              aria-label="Close details"
+              onClick={closeHelp}
+            >
+              ×
+            </button>
+          </header>
+          {detail.parts.map((part, i) => (
+            <p key={i}>{part}</p>
+          ))}
         </ModalDialog>
       )}
     </>

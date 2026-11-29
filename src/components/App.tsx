@@ -429,7 +429,7 @@ export function App({ bridge }: { bridge: Bridge }) {
                 job.progress?.kind === "generation" ||
                 job.progress?.kind === "illustrated"
               ) {
-                // Let the modal release focus before navigation can ask about unsaved text.
+                // Let Activities release focus before navigation can ask about unsaved text.
                 setActivitiesOpen(false);
                 await new Promise<void>((resolve) =>
                   requestAnimationFrame(() => resolve()),

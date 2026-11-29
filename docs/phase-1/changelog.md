@@ -4,6 +4,10 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-11-29 — Owner — Activities is now modeless (M40 B08): the app stays usable while it is open. Open and View results still close it before navigating, as before.
+
+- 2026-11-29 — Owner — Reopened P1-M40 for a GUI fix (B07): Activities at a factory default 1200 × 900 modal with smaller fonts; one line per queued and finished task with right-aligned buttons, and a Detail button opening the task or completed task detail overlay when the line is too long. The overlay shows the row's text when opened; it does not update while open.
+
 - 2026-11-29 — Owner — Renumbered P1-M32 (personal release qualification and its feature follow-ups) to P1-M64. Plan files moved from `milestone-32-*` to `milestone-64-*` and current docs say M64. Archive and dated records (this changelog, [decisions](../decisions.md)) keep M32; their links point to the renamed files.
 
 - 2026-11-29 — Owner and Agent, M40 R05 — Code review of the implementation. Owner: Q15, the Export controller reports an outcome when its job was never admitted (narrows Q2); Q16, the Export dialog owns its export's announcements (agent narrowed this to pause and unknown outcomes so success and failure keep a visible message; awaiting confirmation); Q17, B04 gets an Open routing test; Q18, a paragraph-review timeout is an error ("timed out"), and the client deadline yields to the server's agent limit. See [P1-M40](milestone-40-job-gui-overview.md#owner-decisions-2026-11-29).
