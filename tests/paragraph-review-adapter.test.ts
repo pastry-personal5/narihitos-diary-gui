@@ -124,6 +124,33 @@ describe("paragraph AI adapter", () => {
     await outcome;
     expect(bridge.closeChat).toHaveBeenCalledTimes(1);
   });
+  it("lets the server time out a running turn: lane waits and the server wall do not trip the client deadline", async () => {
+    vi.useFakeTimers();
+    const bridge = transport();
+    let calls = 0;
+    vi.mocked(bridge.getChat!).mockImplementation(async () => {
+      calls++;
+      // 2 s of queued polls, then running past the client limit, then the server's timeout.
+      if (calls <= 2)
+        return { turn: { state: "queued" }, transcript: [] } as never;
+      if (calls <= 4)
+        return {
+          turn: { state: "running", stage: "waiting_for_output" },
+          transcript: [],
+        } as never;
+      return {
+        turn: { state: "failed", error_code: "timeout" },
+        transcript: [],
+      } as never;
+    });
+    const run = new ChatParagraphReviewer(bridge, 1_500, 1_000).review(
+      request,
+      new AbortController().signal,
+    );
+    const outcome = expect(run).rejects.toThrow("timeout");
+    await vi.advanceTimersByTimeAsync(5_000);
+    await outcome;
+  });
   it("renders supported assets once and rejects unsupported prompt types", () => {
     for (const type of ["codex", "claude", "qwen", "apple-foundation-models"]) {
       const prompt = paragraphReviewPrompt(

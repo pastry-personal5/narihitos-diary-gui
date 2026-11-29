@@ -13,6 +13,7 @@ type Transport = Pick<
 export class ChatParagraphReviewer implements ParagraphReviewer {
   constructor(
     private transport: Transport,
+    /** Bounds a stalled transport; the server's agent wall limit (600 s) times out a running turn first. */
     private timeoutMs = 600_000,
     private pollMs = 750,
   ) {}
@@ -89,11 +90,20 @@ export class ChatParagraphReviewer implements ParagraphReviewer {
         )
       ).job_id;
       progress("waiting_for_output");
+      let running = false;
       while (!local.signal.aborted) {
         const result = await this.transport.getChat!(id);
         if (local.signal.aborted) throw new Error("cancelled");
-        if (result.turn?.state === "queued") progress("queued");
-        if (result.turn?.state === "running") progress(result.turn.stage);
+        if (result.turn?.state === "queued") {
+          progress("queued");
+          arm(this.timeoutMs); // waiting in the lane is not the turn's time
+        }
+        if (result.turn?.state === "running") {
+          progress(result.turn.stage);
+          // Outlast the server wall so a slow turn fails as `timeout`, not as a client cancel.
+          if (!running) arm(this.timeoutMs + 60_000);
+          running = true;
+        }
         if (result.turn && !["queued", "running"].includes(result.turn.state)) {
           if (result.turn.state !== "done")
             throw new Error(result.turn.error_code ?? "review_failed");
@@ -114,7 +124,12 @@ export class ChatParagraphReviewer implements ParagraphReviewer {
       }
       throw new Error("cancelled");
     };
-    const deadline = setTimeout(abort, this.timeoutMs);
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const arm = (ms: number) => {
+      clearTimeout(deadline);
+      deadline = setTimeout(abort, ms);
+    };
+    arm(this.timeoutMs);
     try {
       return await Promise.race([run(), cancelled]);
     } finally {

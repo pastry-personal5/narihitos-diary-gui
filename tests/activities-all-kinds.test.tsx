@@ -487,7 +487,7 @@ it("posts every queued announcement once with its severity, except what the Expo
       messages={messages}
       generator={idle as never}
       chat={idle as never}
-      exportShows={() => shown}
+      exportSpeaks={(a) => a.operation === shown}
     />,
   );
   // Two outcomes in one snapshot; the export's is spoken by the open dialog.
@@ -522,4 +522,17 @@ it("posts every queued announcement once with its severity, except what the Expo
     severity: "info",
   });
   expect(messages.items).toHaveLength(3);
+});
+
+it("says a review that hit the server's time limit timed out, as an error", () => {
+  const job = review("failed");
+  expect(
+    announce({
+      ...job,
+      progress: { ...job.progress!, error_code: "timeout" } as never,
+    }),
+  ).toEqual({
+    text: "Paragraph review timed out. Your Draft is unchanged; try again.",
+    severity: "error",
+  });
 });

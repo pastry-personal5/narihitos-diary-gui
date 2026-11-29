@@ -144,6 +144,17 @@ export class ExportController {
       null
     );
   }
+  /** Whether the dialog speaks this announcement: anything for the operation it shows,
+   * and a pause or unknown outcome for the one it is working on (it opens that next). */
+  speaks(a: { operation?: string; handoff?: true }): boolean {
+    if (!a.operation) return false;
+    if (a.operation === this.shownOperation()) return true;
+    return (
+      !!a.handoff &&
+      this.snapshot.phase === "working" &&
+      a.operation === this.currentOperation
+    );
+  }
   /** Opens the Export dialog for an existing operation (Activities Open origin); `false` when busy. */
   async open(operationId: string): Promise<boolean> {
     if (this.snapshot.phase !== "idle") return false;
@@ -191,6 +202,15 @@ export class ExportController {
     if (this.disposed) return;
     this.snapshot = { ...this.snapshot, ...patch };
     for (const l of this.listeners) l();
+  }
+  /** Activities announces job outcomes; a job the server never admitted (Limit, closing) has no row. */
+  private async untracked(operationId: string): Promise<boolean> {
+    try {
+      await this.bridge.getJob(operationId);
+      return false;
+    } catch (e) {
+      return e instanceof AuthenticError && e.code === "not_found";
+    }
   }
   /** `notify` is false for a job outcome, which Activities announces. */
   private fail(error: string, notify = true) {
@@ -298,6 +318,8 @@ export class ExportController {
             "Some Markdown could not be shown as Notion formatting and was kept as plain text.",
             "warning",
           );
+        if (await this.untracked(latest.operation_id))
+          this.deps.notify("Export finished.", "info");
         return this.set({
           ...IDLE,
           target: latest.target,
@@ -320,13 +342,18 @@ export class ExportController {
             ? `The unknown export was abandoned. The ${latest.content_kind === "illustrated" ? "Notion day page" : NAME[latest.target].item} was not touched.`
             : null;
         if (abandoned) this.deps.notify(abandoned, "info");
+        else if (await this.untracked(latest.operation_id))
+          this.deps.notify("Export cancelled.", "info");
         return this.set({
           ...IDLE,
           announcement: abandoned ?? "Export cancelled.",
         });
       }
       case "failed":
-        return this.fail(latest.reason ?? "unavailable", false);
+        return this.fail(
+          latest.reason ?? "unavailable",
+          await this.untracked(latest.operation_id),
+        );
       case "needs_confirmation": {
         // Drift pauses the existing operation and retains its reservation. Re-preview
         // that exact saved revision instead of stranding it behind a new operation ID.

@@ -96,6 +96,8 @@ export interface Announcement {
   severity: "info" | "error";
   /** The export operation, so the open Export dialog can speak it instead. */
   operation?: string;
+  /** A pause or unknown outcome, which the Export dialog shows when it is working on that operation. */
+  handoff?: true;
 }
 /** Whether a finished (or paused) job stays unread until seen (Q13). */
 export function needsAttention(job: SnapshotJob): boolean {
@@ -129,7 +131,11 @@ export function announce(job: SnapshotJob): Announcement | null {
         )
       )
         return {
-          text: "Paragraph review could not finish. Your Draft is unchanged; try again.",
+          text:
+            job.progress?.kind === "paragraph_review" &&
+            job.progress.error_code === "timeout"
+              ? "Paragraph review timed out. Your Draft is unchanged; try again."
+              : "Paragraph review could not finish. Your Draft is unchanged; try again.",
           severity: "error",
         };
       if (job.state === "cancelled")
@@ -170,19 +176,27 @@ function exportAnnouncement(
     job.origin && "operation_id" in job.origin
       ? job.origin.operation_id
       : undefined;
-  const say = (text: string, severity: Announcement["severity"] = "info") => ({
+  const say = (
+    text: string,
+    severity: Announcement["severity"] = "info",
+    handoff = false,
+  ): Announcement => ({
     text,
     severity,
     ...(operation ? { operation } : {}),
+    ...(handoff ? { handoff: true } : {}),
   });
   if (p?.paused)
     return say(
       `${place} export of ${what} is waiting for confirmation. ${p.reason ? `${exportReasonText(p.reason, target, content)} ` : ""}Open it from Activities to review.`,
+      "info",
+      true,
     );
   if (p?.uncertain)
     return say(
       `The ${place} export of ${what} has an unknown outcome. Open it from Activities to check and resolve it.`,
       "error",
+      true,
     );
   if (job.state === "succeeded") return say(`Exported ${what} to ${place}.`);
   if (job.state === "cancelled")

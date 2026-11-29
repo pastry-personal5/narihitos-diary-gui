@@ -32,6 +32,7 @@ import { SymbolProvider } from "./Symbol";
 import { ACTIONS } from "../application/actions/actions";
 import { useAppActions } from "./standard-layout/useAppActions";
 import { useAppControllers } from "./useAppControllers";
+import { openOrigin } from "../application/ai-activities/open";
 import { useCloseRequest } from "./standard-layout/useCloseRequest";
 import { useConnection } from "./standard-layout/useConnection";
 
@@ -416,7 +417,7 @@ export function App({ bridge }: { bridge: Bridge }) {
           generator={generator}
           chat={chat}
           messages={messages}
-          exportShows={() => exporter.shownOperation()}
+          exportSpeaks={(a) => exporter.speaks(a)}
         />
         {activitiesOpen && (
           <AIActivitiesDialog
@@ -472,13 +473,11 @@ export function App({ bridge }: { bridge: Bridge }) {
                   ?.focus();
                 return true;
               }
-              const opened =
-                "operation_id" in origin
-                  ? await exporter.open(origin.operation_id)
-                  : job.kind === "illustrated" ||
-                      job.kind === "illustrated_render"
-                    ? await illustrated.open(origin.date)
-                    : await model.chooseDate(origin.date);
+              const opened = await openOrigin(origin, job.kind, {
+                exportOperation: (id) => exporter.open(id),
+                illustrated: (date) => illustrated.open(date),
+                date: (date) => model.chooseDate(date),
+              });
               if (!opened) setActivitiesOpen(true);
               return opened;
             }}

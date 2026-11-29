@@ -461,3 +461,60 @@ describe("Notion export", () => {
     expect(c.shownOperation()).toBe(OP);
   });
 });
+
+describe("export the job list never admitted (no Activities row)", () => {
+  const missing = vi.fn(async () => {
+    throw new AuthenticError("not_found", false);
+  });
+  it.each([
+    ["failed", "export_network"],
+    ["succeeded", null],
+    ["cancelled", null],
+  ] as const)("reports a %s outcome itself", async (state, reason) => {
+    const { c, notes } = setup({
+      getJob: missing,
+      startExport: vi.fn(async () => ({
+        outcome: "result" as const,
+        result: result(state, reason),
+      })),
+    });
+    await c.start("2026-11-05");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toBe(
+      state === "failed"
+        ? c.getSnapshot().announcement
+        : state === "succeeded"
+          ? "Export finished."
+          : "Export cancelled.",
+    );
+  });
+  it("stays quiet when Activities has the job", async () => {
+    const { c, notes } = setup({
+      getJob: vi.fn(async () => ({})),
+      startExport: vi.fn(async () => ({
+        outcome: "result" as const,
+        result: result("failed", "export_network"),
+      })),
+    });
+    await c.start("2026-11-05");
+    expect(notes).toEqual([]);
+  });
+});
+
+it("speaks only the pause or unknown outcome of the export it is still working on", async () => {
+  let finish!: (v: StartExportOutcome) => void;
+  const { c } = setup({
+    startExport: vi.fn(
+      () => new Promise<StartExportOutcome>((r) => (finish = r)),
+    ),
+  });
+  const started = c.start("2026-11-05");
+  await vi.waitFor(() =>
+    expect(c.speaks({ operation: OP, handoff: true })).toBe(true),
+  );
+  expect(c.speaks({ operation: OP })).toBe(false);
+  expect(c.speaks({ operation: "other", handoff: true })).toBe(false);
+  finish({ outcome: "result", result: result("succeeded") });
+  await started;
+  expect(c.speaks({ operation: OP, handoff: true })).toBe(false);
+});
