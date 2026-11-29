@@ -19,7 +19,7 @@ flowchart TB
   B --> X[AI column]
   T --> AB[Activities button]
   AB -. opens .-> AA[Activities dialog]
-  AA --> AH[Explanation overlays]
+  AA --> AH[Task details overlay]
   W --> AS[Status line: AI activity, results and readiness]
   X --> A[AI Chat]
   B --> EC[Editor column]

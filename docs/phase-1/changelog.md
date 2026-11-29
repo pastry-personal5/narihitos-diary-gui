@@ -4,6 +4,8 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-11-29 — Owner — Reopened P1-M40 for B11: Activities drops its intro text and both guidance cards with their (i) explanation overlays. Supersedes the 2026-11-08 "friendly guidance and bitmap info overlays" for Activities.
+
 - 2026-11-29 — Owner — Confirmed M40 Q16 as narrowed (the Export dialog alone speaks a pause or unknown outcome of the export it is working on; Activities still announces success, failure and cancel) and passed B09 and B10 in the running app. P1-M40 is Done; C01's packaged GUI smoke now opens Activities.
 
 - 2026-11-29 — Owner — Activities groups jobs into Happening now, Queued and Finished cards, each row tagged with its lane (M40 B10).

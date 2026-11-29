@@ -99,34 +99,11 @@ describe("scaffold shell", () => {
     });
     expect(document.activeElement).toBe(close);
     expect(within(dialog).getByText(/No activities yet/)).toBeTruthy();
-    const info = within(dialog).getByRole("button", {
-      name: "About progress and cancellation",
-    });
-    expect(info.querySelector(".bitmap-icon")?.getAttribute("style")).toContain(
-      "state-details.png",
-    );
-    fireEvent.click(info);
-    const explanation = screen.getByRole("dialog", {
-      name: "Progress and cancellation",
-    });
-    expect(explanation.textContent).toContain("not an estimate");
-    fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
-    expect(document.activeElement?.getAttribute("aria-label")).toBe(
-      "Close explanation",
-    );
-    fireEvent.keyDown(explanation, { key: "Escape" });
-    await waitFor(() => expect(document.activeElement).toBe(info));
-    expect(screen.getByRole("dialog", { name: "Activities" })).toBeTruthy();
-    fireEvent.click(
-      within(dialog).getByRole("button", {
-        name: "About results and session storage",
-      }),
-    );
+    // Owner (M40 B11): no intro text, guidance cards or (i) buttons.
+    expect(within(dialog).queryByText(/See every background job/)).toBeNull();
     expect(
-      screen.getByRole("dialog", { name: "Results and session storage" })
-        .textContent,
-    ).toContain("Authentic file");
-    fireEvent.click(screen.getByRole("button", { name: "Close explanation" }));
+      within(dialog).queryByRole("button", { name: /^About / }),
+    ).toBeNull();
     fireEvent.keyDown(close, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(opener));
     fireEvent.click(opener);
