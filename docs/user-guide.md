@@ -16,7 +16,8 @@ Codex requires stable `codex-cli` **0.167.0 or newer**. Newer stable releases ar
 
 Supported AI profiles are Codex, Claude Code, Qwen Code, and Apple's on-device Foundation Models. AI Chat is enabled: pick a ready Chat profile in Settings → AI Agents and send messages; each message carries the active source or Authentic buffer (including unsaved edits, shown as a context chip); while a Candidate tab is active, the Authentic buffer supplies context, the reply streams in as provisional text and Cancel stops it. The conversation is kept only in memory for the session. Settings → AI Agents shows provider-specific availability and supported-version or sign-in issues where detectable (Check runs no AI). To generate, include eligible snippets in the Explorer, select a Generation profile in Settings → AI Agents (readiness is checked in the background), then use Generate. Dirty selected sources require Save, Exclude or Cancel; the saved Entry is flushed before capture. Settings → Generation saves the candidate count (1–5, default 3). Prompt templates live in [assets/prompts/](../assets/prompts/README.md).
 
-**Activities** in the Main Toolbar Strip (or Shift+Command+A) opens a spacious window showing every
+**Activities** in the Main Toolbar Strip (or Shift+Command+A) opens a separate window, which you can move, resize,
+minimize and maximize like the main window, showing every
 background job across dates in three cards: Happening now, Queued and Finished. Each row is tagged
 with its lane: AI (AI Chat, generation, paragraph review and Illustrated), Image (Illustrated
 photos), Export or Import. Queued jobs show

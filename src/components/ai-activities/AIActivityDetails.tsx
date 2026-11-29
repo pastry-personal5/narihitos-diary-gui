@@ -58,8 +58,10 @@ function ActivityLine({
     if (!element) return;
     const check = () => setLong(element.scrollWidth > element.clientWidth);
     check();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(check);
+    // The native Activities window is another realm; observe with its own ResizeObserver.
+    const Observer = element.ownerDocument.defaultView?.ResizeObserver;
+    if (!Observer) return;
+    const observer = new Observer(check);
     observer.observe(element);
     return () => observer.disconnect();
   }, [text]);

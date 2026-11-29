@@ -43,7 +43,10 @@ export function AIActivitiesDialog({
   const closeHelp = () => {
     setHelp(null);
     setDetail(null);
-    requestAnimationFrame(() => helpButton.current?.focus());
+    // The native Activities window's own frame: the covered main window may not paint.
+    (host.current?.ownerDocument.defaultView ?? window).requestAnimationFrame(
+      () => helpButton.current?.focus(),
+    );
   };
   return (
     <>

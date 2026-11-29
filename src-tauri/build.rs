@@ -61,6 +61,7 @@ const COMMANDS: &[&str] = &[
     "get_operation",
     "watch_close",
     "finish_close",
+    "activities_window",
 ];
 fn main() {
     tauri_build::try_build(

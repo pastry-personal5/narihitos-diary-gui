@@ -12,7 +12,8 @@ use bridge::{Bridge, Job, JobList, Lease, Metadata, ReloadResult, Settings, Stat
 use diagnostics::{ClientEvent, ClientLog, Reject};
 use diary_application::diagnostics::{ErrorTag, EventCode, Level, Record};
 use std::sync::{Arc, Mutex};
-use tauri::{Manager, State, WebviewWindow, ipc::Channel};
+use tauri::webview::NewWindowResponse;
+use tauri::{Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, ipc::Channel};
 
 /// The WebView registers here so a close request first flushes pending Authentic saves. With
 /// no registered guard (or a dead channel) the window closes immediately, as before.
@@ -45,6 +46,20 @@ async fn finish_close(window: WebviewWindow, app: tauri::AppHandle) -> Result<()
     main_window(&window)?;
     release_and_close(app, window.as_ref().window()).await
 }
+/// `window.open` cannot close or focus native windows in WKWebView, so main asks here.
+#[tauri::command]
+fn activities_window(window: WebviewWindow, action: &str) -> Result<(), &'static str> {
+    main_window(&window)?;
+    let activities = window.get_webview_window(ACTIVITIES);
+    match (action, activities) {
+        ("close", Some(activities)) => activities.destroy(),
+        ("focus", Some(activities)) => activities.set_focus(),
+        ("focus_main", _) => window.set_focus(),
+        ("close" | "focus", None) => Ok(()),
+        _ => return Err("invalid_action"),
+    }
+    .map_err(|_| "window_failed")
+}
 fn main_window(window: &WebviewWindow) -> Result<(), &'static str> {
     if window.label() == "main" {
         Ok(())
@@ -52,6 +67,36 @@ fn main_window(window: &WebviewWindow) -> Result<(), &'static str> {
         Err("permission_denied")
     }
 }
+/// Main is built here, not from config, so its `window.open` can create the native
+/// Activities window. That window shares main's script context and has no capability.
+fn build_main_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .first()
+        .cloned()
+        .ok_or(tauri::Error::WindowNotFound)?;
+    let handle = app.handle().clone();
+    WebviewWindowBuilder::from_config(app, &config)?
+        .on_new_window(move |url, features| {
+            if url.as_str() != "about:blank" || handle.get_webview_window(ACTIVITIES).is_some() {
+                return NewWindowResponse::Deny;
+            }
+            match WebviewWindowBuilder::new(&handle, ACTIVITIES, WebviewUrl::External(url))
+                .window_features(features)
+                .title("Activities")
+                .min_inner_size(480.0, 320.0)
+                .build()
+            {
+                Ok(window) => NewWindowResponse::Create { window },
+                Err(_) => NewWindowResponse::Deny,
+            }
+        })
+        .build()?;
+    Ok(())
+}
+const ACTIVITIES: &str = "activities";
 fn main() {
     let mut args = std::env::args_os().skip(1);
     if args.next().as_deref() != Some(std::ffi::OsStr::new("--connect")) {
@@ -84,6 +129,7 @@ fn main() {
                 settings_dir
             };
             app.manage(user_settings::Store::new(settings_dir));
+            build_main_window(app)?;
             #[cfg(feature = "scaffold-smoke")]
             native_smoke::setup(app)?;
             Ok(())
@@ -158,7 +204,8 @@ fn main() {
             commands::authentic::refresh_authentic,
             commands::authentic::get_operation,
             watch_close,
-            finish_close
+            finish_close,
+            activities_window
         ])
         .on_window_event(|window, event| {
             if window.label() != "main" {

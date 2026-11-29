@@ -6,6 +6,8 @@ This log records Phase 1 decisions and material plan changes. Research recommend
 
 - 2026-11-29 — Owner — Activities groups jobs into Happening now, Queued and Finished cards, each row tagged with its lane (M40 B10).
 
+- 2026-11-29 — Owner — Activities is now its own macOS window (M40 B09): move, resize, minimize and maximize it like the main window, with the standard close, minimize and maximize buttons; Close and Escape now close the window. Open and View results now keep it open until navigation succeeds.
+
 - 2026-11-29 — Owner — Activities is now modeless (M40 B08): the app stays usable while it is open. Open and View results still close it before navigating, as before.
 
 - 2026-11-29 — Owner — Reopened P1-M40 for a GUI fix (B07): Activities at a factory default 1200 × 900 modal with smaller fonts; one line per queued and finished task with right-aligned buttons, and a Detail button opening the task or completed task detail overlay when the line is too long. The overlay shows the row's text when opened; it does not update while open.

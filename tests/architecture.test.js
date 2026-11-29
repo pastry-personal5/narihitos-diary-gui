@@ -143,6 +143,7 @@ describe("explicit command permission boundary", () => {
     "get_operation",
     "watch_close",
     "finish_close",
+    "activities_window",
   ].sort();
   const main = readFileSync("src-tauri/src/main.rs", "utf8");
   // Command wrappers live in src-tauri/src/commands/; main.rs keeps window commands and the handler.

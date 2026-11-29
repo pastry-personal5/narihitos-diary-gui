@@ -26,12 +26,15 @@ export function ModalDialog({
   useLayoutEffect(() => {
     const dialog = host.current;
     if (!dialog) return;
+    // Activities may host this dialog in its own window, with its own document and realm.
+    const doc = dialog.ownerDocument;
     live.current = true;
     const background = [
       ...(dialog.parentElement?.parentElement?.children ?? []),
     ].filter(
       (node): node is HTMLElement =>
-        node instanceof HTMLElement && node !== dialog.parentElement,
+        node instanceof (doc.defaultView ?? window).HTMLElement &&
+        node !== dialog.parentElement,
     );
     const previous = background.map((node) => node.inert);
     for (const node of background) node.inert = true;
@@ -46,13 +49,15 @@ export function ModalDialog({
       queueMicrotask(() => {
         if (
           live.current ||
-          document.querySelector('[role="dialog"][aria-modal="true"]')
+          doc.querySelector('[role="dialog"][aria-modal="true"]')
         )
           return;
         const target =
-          invoker?.isConnected && !invoker.matches(":disabled")
+          invoker?.isConnected &&
+          invoker.ownerDocument === doc &&
+          !invoker.matches(":disabled")
             ? invoker
-            : document.querySelector<HTMLElement>(
+            : doc.querySelector<HTMLElement>(
                 '[aria-label="Explorer tabs"] [aria-pressed="true"]',
               );
         target?.focus();
@@ -82,7 +87,7 @@ export function ModalDialog({
               ),
             ].filter((element) => !element.hidden);
             const index = buttons.indexOf(
-                document.activeElement as HTMLElement,
+                event.currentTarget.ownerDocument.activeElement as HTMLElement,
               ),
               next = event.shiftKey
                 ? index <= 0

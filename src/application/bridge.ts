@@ -282,6 +282,8 @@ export interface Bridge
     handler: () => Promise<boolean>,
     failed?: () => void,
   ): Promise<() => void>;
+  /** Closes or focuses the native Activities window, or focuses main; absent outside Tauri. */
+  activitiesWindow?(action: "close" | "focus" | "focus_main"): Promise<void>;
   watch(observer: (event: StreamEvent) => void): Promise<() => Promise<void>>;
 }
 export type Connection =

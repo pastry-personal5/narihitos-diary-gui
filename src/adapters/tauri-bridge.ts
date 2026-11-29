@@ -280,6 +280,7 @@ export const tauriBridge: Bridge = {
       current = async () => true;
     };
   },
+  activitiesWindow: (action) => invoke("activities_window", { action }),
   watch: async (observer) => {
     await invoke("open_session");
     let disposed = false;

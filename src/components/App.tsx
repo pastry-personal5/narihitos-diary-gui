@@ -10,6 +10,11 @@ import { useReview } from "./paragraph-review/useReview";
 import settingsIcon from "../assets/settings.png";
 import { AIActivityFeedback } from "./ai-activities/AIActivityFeedback";
 import { AIActivitiesDialog } from "./ai-activities/AIActivitiesDialog";
+import { ActivitiesWindow } from "./ai-activities/ActivitiesWindow";
+import {
+  windowAction,
+  useActivitiesWindow,
+} from "./ai-activities/useActivitiesWindow";
 import { AIActivityStatus } from "./ai-activities/AIActivityStatus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_STATUS_LINE } from "../application/bridge";
@@ -37,7 +42,9 @@ import { useCloseRequest } from "./standard-layout/useCloseRequest";
 import { useConnection } from "./standard-layout/useConnection";
 
 export function App({ bridge }: { bridge: Bridge }) {
-  const [activitiesOpen, setActivitiesOpen] = useState(false);
+  const [activitiesHost, setActivitiesOpen] = useActivitiesWindow(
+    bridge.activitiesWindow,
+  );
   const recoveryButton = useRef<HTMLButtonElement>(null);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
@@ -196,6 +203,33 @@ export function App({ bridge }: { bridge: Bridge }) {
     paragraphBlocked,
     paragraphContext,
   ]);
+  const focusChat = async () => {
+    document
+      .querySelector<HTMLElement>('[aria-label="AI Chat"] textarea')
+      ?.focus();
+    return true;
+  };
+  /** Brings the main window forward for navigation, which may ask about unsaved
+   * text; Activities closes only when navigation succeeds. */
+  const leaveActivities = async (go: () => Promise<boolean>) => {
+    const inline = activitiesHost === null;
+    if (inline) {
+      // The inline panel releases focus before navigation can ask about unsaved text.
+      setActivitiesOpen(false);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+    } else windowAction(bridge.activitiesWindow, "focus_main", window);
+    try {
+      const opened = await go();
+      // A native window stays as it was; reopening it here would run outside a user gesture.
+      if (opened || inline) setActivitiesOpen(!opened);
+      return opened;
+    } catch (error) {
+      if (inline) setActivitiesOpen(true);
+      throw error;
+    }
+  };
   return (
     <SymbolProvider value={symbols}>
       {closePending && (
@@ -419,86 +453,62 @@ export function App({ bridge }: { bridge: Bridge }) {
           messages={messages}
           exportSpeaks={(a) => exporter.speaks(a)}
         />
-        {activitiesOpen && (
-          <AIActivitiesDialog
+        {activitiesHost !== undefined && (
+          <ActivitiesWindow
+            host={activitiesHost}
             onClose={() => setActivitiesOpen(false)}
-            store={activity.store}
-            retry={() => latestConnect.current()}
-            view={async (job) => {
-              if (
-                job.progress?.kind === "generation" ||
-                job.progress?.kind === "illustrated"
-              ) {
-                // Let Activities release focus before navigation can ask about unsaved text.
-                setActivitiesOpen(false);
-                await new Promise<void>((resolve) =>
-                  requestAnimationFrame(() => resolve()),
+          >
+            <AIActivitiesDialog
+              onClose={() => setActivitiesOpen(false)}
+              store={activity.store}
+              retry={() => latestConnect.current()}
+              view={(job) => {
+                const progress = job.progress;
+                if (
+                  progress?.kind === "generation" ||
+                  progress?.kind === "illustrated"
+                )
+                  return leaveActivities(() =>
+                    progress.kind === "illustrated"
+                      ? illustrated.open(progress.origin_date)
+                      : model.chooseDate(progress.origin_date),
+                  );
+                return leaveActivities(focusChat);
+              }}
+              cancel={async (job) => {
+                await bridge.cancelJob(job.id);
+                // A paused export the Export dialog shows re-reads its new state.
+                if (job.origin && "operation_id" in job.origin)
+                  await exporter.refresh(job.origin.operation_id);
+              }}
+              open={async (job) => {
+                const origin = job.origin;
+                if (!origin) return;
+                return leaveActivities(() =>
+                  "chat_id" in origin
+                    ? focusChat()
+                    : openOrigin(origin, job.kind, {
+                        exportOperation: (id) => exporter.open(id),
+                        illustrated: (date) => illustrated.open(date),
+                        date: (date) => model.chooseDate(date),
+                      }),
                 );
-                try {
-                  const opened =
-                    job.progress.kind === "illustrated"
-                      ? await illustrated.open(job.progress.origin_date)
-                      : await model.chooseDate(job.progress.origin_date);
-                  if (!opened) setActivitiesOpen(true);
-                  return opened;
-                } catch (error) {
-                  setActivitiesOpen(true);
-                  throw error;
-                }
-              }
-              setActivitiesOpen(false);
-              requestAnimationFrame(() => {
-                document
-                  .querySelector<HTMLElement>('[aria-label="AI Chat"] textarea')
-                  ?.focus();
-              });
-              return true;
-            }}
-            cancel={async (job) => {
-              await bridge.cancelJob(job.id);
-              // A paused export the Export dialog shows re-reads its new state.
-              if (job.origin && "operation_id" in job.origin)
-                await exporter.refresh(job.origin.operation_id);
-            }}
-            open={async (job) => {
-              const origin = job.origin;
-              if (!origin) return;
-              setActivitiesOpen(false);
-              await new Promise<void>((resolve) =>
-                requestAnimationFrame(() => resolve()),
-              );
-              if ("chat_id" in origin) {
-                document
-                  .querySelector<HTMLElement>('[aria-label="AI Chat"] textarea')
-                  ?.focus();
-                return true;
-              }
-              const opened = await openOrigin(origin, job.kind, {
-                exportOperation: (id) => exporter.open(id),
-                illustrated: (date) => illustrated.open(date),
-                date: (date) => model.chooseDate(date),
-              });
-              if (!opened) setActivitiesOpen(true);
-              return opened;
-            }}
-            openRenders={async (date) => {
-              setActivitiesOpen(false);
-              await new Promise<void>((resolve) =>
-                requestAnimationFrame(() => resolve()),
-              );
-              if (!(await illustrated.open(date))) setActivitiesOpen(true);
-            }}
-            dismiss={(job) => activity.forget(job.id)}
-            discard={async (job) => {
-              const scope = activity.store.state.scope;
-              await generator.discard(job.id);
-              if (
-                scope === activity.store.state.scope &&
-                !generator.state.jobs.has(job.id)
-              )
-                activity.forget(job.id);
-            }}
-          />
+              }}
+              openRenders={async (date) => {
+                await leaveActivities(() => illustrated.open(date));
+              }}
+              dismiss={(job) => activity.forget(job.id)}
+              discard={async (job) => {
+                const scope = activity.store.state.scope;
+                await generator.discard(job.id);
+                if (
+                  scope === activity.store.state.scope &&
+                  !generator.state.jobs.has(job.id)
+                )
+                  activity.forget(job.id);
+              }}
+            />
+          </ActivitiesWindow>
         )}
         {illustrated.state.uncertain && (
           <div role="alert" className="notice">

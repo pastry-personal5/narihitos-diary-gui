@@ -65,6 +65,7 @@
     "allow-refresh-authentic",
     "allow-get-operation",
     "allow-watch-close",
-    "allow-finish-close"
+    "allow-finish-close",
+    "allow-activities-window"
   ]
 }
