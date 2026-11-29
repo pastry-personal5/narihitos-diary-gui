@@ -282,10 +282,10 @@ Notes: Completed 2026-11-16 with the full gate, scaffold-smoke lint/tests, five 
 
 ### P1-M40: Job GUI
 
-Status: Active
+Status: Done
 Goal: Show background jobs (illustration, AI generation, AI review, AI Chat, iCloud and Notion export) to the user as information.
 Plan: [overview/checklist](milestone-40-job-gui-overview.md), [work plan](milestone-40-job-gui-architecture.md).
-Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and before P1-M64 closes, and owns its lane UI; takes export progress from M39. Plan reviewed against code and all open items decided (owner, 2026-11-29).
+Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and before P1-M64 closes, and owns its lane UI; takes export progress from M39. Plan reviewed against code and all open items decided (owner, 2026-11-29). Done 2026-11-29.
 
 ### P1-M64: Personal release qualification
 
