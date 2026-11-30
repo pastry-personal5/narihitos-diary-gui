@@ -14,7 +14,7 @@ import {
   within,
 } from "@testing-library/react";
 import { App } from "../src/components/App";
-import type { Bridge } from "../src/application/bridge";
+import { SettingsError, type Bridge } from "../src/application/bridge";
 import { settingsFake, type SettingsFake } from "./settings-fake";
 
 const status = {
@@ -182,6 +182,54 @@ describe("Settings", () => {
       expect(screen.queryByText(/could not be read/u)).toBeNull(),
     );
   });
+
+  it.each([
+    ["conflict", /changed elsewhere/u],
+    ["uncertain", /save may not have completed/u],
+  ] as const)(
+    "reloads after a %s during recovery",
+    async (failure, message) => {
+      const fake = settingsFake({
+        revision: "bad",
+        recoverable: true,
+        warnings: [{ section: "file", code: "file_invalid" }],
+      });
+      const adapter = bridge(fake);
+      adapter.updateUserSettings = async (update) => {
+        const saved = await fake.updateUserSettings(update);
+        if (update.recover) throw new SettingsError("uncertain");
+        return saved;
+      };
+      render(<App adapters={appAdapters} bridge={adapter} />);
+      await openSettings("Writing Language");
+      await screen.findByText(/settings file could not be read/u);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Recover settings…" }),
+      );
+
+      if (failure === "conflict") {
+        // Another instance finished recovery before the user confirmed.
+        fake.user = {
+          ...fake.user,
+          revision: "elsewhere",
+          recoverable: false,
+          warnings: [],
+        };
+      }
+      fireEvent.click(screen.getByRole("button", { name: "Confirm recovery" }));
+      await screen.findByText(message);
+      await waitFor(() =>
+        expect(screen.queryByText(/could not be read/u)).toBeNull(),
+      );
+      const recoveredRevision = fake.user.revision;
+      fireEvent.change(screen.getByLabelText("Language tag"), {
+        target: { value: "ko-KR" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save language" }));
+      await screen.findByText(/Current: ko-KR/u);
+      expect(fake.updates[1]?.expectedRevision).toBe(recoveredRevision);
+    },
+  );
 
   it("explains a read-only newer file and offers no language save", async () => {
     languages(["en-US"]);

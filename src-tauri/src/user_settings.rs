@@ -1,6 +1,6 @@
 //! Client-owned user preferences in `user_settings.json` (see docs/architecture/user-settings.md).
 //! The server never reads this file. Nothing here logs or returns section contents or paths.
-use diary_logging::private_fs::PrivateDir;
+use diary_logging::private_fs::{FsError, PrivateDir};
 use serde::{Deserialize, Serialize, de};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -17,7 +17,9 @@ mod locale;
 pub use locale::canonical_tag;
 
 const FILE: &str = "user_settings.json";
-const TEMP: &str = "user_settings.json.tmp";
+// Older clients stage into user_settings.json.tmp without taking the lock.
+const TEMP: &str = "user_settings.json.v2.tmp";
+const LOCK: &str = "user_settings.json.lock";
 const MAX_BYTES: usize = 256 * 1024;
 const SECTIONS: [&str; 5] = [
     "keybindings",
@@ -151,8 +153,25 @@ enum Disk {
 struct Observed {
     revision: String,
     disk: Disk,
-    /// A valid version 1 file. `disk` holds its converted sections.
-    v1: bool,
+    /// Original bytes of a valid version 1 file. `disk` holds its converted sections.
+    v1_source: Option<Vec<u8>>,
+}
+impl Observed {
+    fn missing() -> Self {
+        Self {
+            revision: "missing".into(),
+            disk: Disk::Missing,
+            v1_source: None,
+        }
+    }
+
+    fn unsafe_location() -> Self {
+        Self {
+            revision: "unsafe".into(),
+            disk: Disk::Unsafe,
+            v1_source: None,
+        }
+    }
 }
 
 /// Top-level object that refuses duplicate keys.
@@ -340,7 +359,7 @@ fn snapshot_of(r: &Observed, migration: Option<Migration>) -> Snapshot {
 pub(crate) enum Fault {
     None,
     Backup,
-    /// Another program replaces the file after the backup.
+    /// Another program edits the file after the replacement has been staged.
     ExternalEdit(&'static str),
     BeforeRename,
     AfterRename,
@@ -380,31 +399,25 @@ impl Store {
     }
 
     fn read(&self) -> Observed {
-        let missing = || Observed {
-            revision: "missing".into(),
-            disk: Disk::Missing,
-            v1: false,
-        };
-        let unsafe_ = || Observed {
-            revision: "unsafe".into(),
-            disk: Disk::Unsafe,
-            v1: false,
-        };
         match std::fs::symlink_metadata(&self.dir) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return missing(),
-            Err(_) => return unsafe_(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Observed::missing(),
+            Err(_) => return Observed::unsafe_location(),
             Ok(_) => {}
         }
-        let Ok(dir) = PrivateDir::open(&self.dir) else {
-            return unsafe_();
-        };
+        match PrivateDir::open(&self.dir) {
+            Ok(dir) => Self::read_from(&dir),
+            Err(_) => Observed::unsafe_location(),
+        }
+    }
+
+    fn read_from(dir: &PrivateDir) -> Observed {
         match dir.list() {
             Ok(names) if names.iter().any(|n| n == FILE) => {}
-            Ok(_) => return missing(),
-            Err(_) => return unsafe_(),
+            Ok(_) => return Observed::missing(),
+            Err(_) => return Observed::unsafe_location(),
         }
         let Ok(file) = dir.read(FILE) else {
-            return unsafe_();
+            return Observed::unsafe_location();
         };
         let mut bytes = Vec::new();
         if file
@@ -412,13 +425,13 @@ impl Store {
             .read_to_end(&mut bytes)
             .is_err()
         {
-            return unsafe_();
+            return Observed::unsafe_location();
         }
         let (disk, v1) = parse(&bytes);
         Observed {
             revision: revision(&bytes),
             disk,
-            v1,
+            v1_source: v1.then_some(bytes),
         }
     }
 
@@ -437,10 +450,10 @@ impl Store {
         let Disk::Valid(map) = &current.disk else {
             return None;
         };
-        if !current.v1 {
-            return None;
-        }
-        let result = self.write(&mut inner, &current, map.clone());
+        current.v1_source.as_ref()?;
+        let result = self
+            .write(&mut inner, &current, map.clone(), false)
+            .map(|_| ());
         if result.is_err_and(|e| e != Error::Uncertain) {
             inner.record(Outcome::Failed);
         }
@@ -456,12 +469,10 @@ impl Store {
         if current.revision != expected {
             return Err(Error::Conflict);
         }
+        let recover = matches!(change, Change::Recover);
         let mut map = match (&change, &current.disk) {
             (_, Disk::Unsafe) => return Err(Error::Unavailable),
-            (Change::Recover, Disk::Invalid | Disk::Newer) => {
-                self.backup()?;
-                Map::new()
-            }
+            (Change::Recover, Disk::Invalid | Disk::Newer) => Map::new(),
             (Change::Recover, _) => return Err(Error::Invalid),
             (_, Disk::Newer) => return Err(Error::ReadOnly),
             (_, Disk::Invalid) => return Err(Error::FileInvalid),
@@ -517,9 +528,9 @@ impl Store {
                 map.insert("keybindings".into(), Value::Object(next));
             }
         }
-        self.write(&mut inner, &current, map)?;
+        let saved = self.write(&mut inner, &current, map, recover)?;
         // Read back what is on disk; memory never runs ahead of a confirmed publication.
-        Ok(snapshot_of(&self.read(), inner.migration))
+        Ok(snapshot_of(&saved, inner.migration))
     }
 
     /// Every save ends here, so a version 1 file is never replaced without a backup.
@@ -528,30 +539,37 @@ impl Store {
         inner: &mut Inner,
         current: &Observed,
         map: Map<String, Value>,
-    ) -> Result<(), Error> {
+        recover: bool,
+    ) -> Result<Observed, Error> {
         let bytes = encode(map)?;
-        if !current.v1 {
-            return self.publish(inner, &bytes);
-        }
-        #[cfg(test)]
-        if inner.fault == Fault::Backup {
-            return Err(Error::Unavailable);
-        }
-        self.backup()?;
-        #[cfg(test)]
-        if let Fault::ExternalEdit(text) = inner.fault {
-            std::fs::write(self.dir.join(FILE), text).expect("external edit");
-        }
-        if self.read().revision != current.revision {
+        let dir = self.open_for_write()?;
+        // Keep a stable lock file across renames and hold the lock through readback.
+        let _lock = dir.lock(LOCK).map_err(|error| match error {
+            FsError::Busy => Error::Conflict,
+            _ => Error::Unavailable,
+        })?;
+        if Self::read_from(&dir).revision != current.revision {
             return Err(Error::Conflict);
         }
-        let result = self.publish(inner, &bytes);
-        match result {
-            Ok(()) => inner.record(Outcome::Updated),
-            Err(Error::Uncertain) => inner.record(Outcome::Uncertain),
-            Err(_) => {}
+        if let Some(original) = &current.v1_source {
+            #[cfg(test)]
+            if inner.fault == Fault::Backup {
+                return Err(Error::Unavailable);
+            }
+            Self::backup(&dir, original.as_slice())?;
+        } else if recover {
+            let original = dir.read(FILE).map_err(|_| Error::Unavailable)?;
+            Self::backup(&dir, original)?;
         }
-        result
+        let result = self.publish(inner, &dir, &current.revision, &bytes);
+        if current.v1_source.is_some() {
+            match result {
+                Ok(()) => inner.record(Outcome::Updated),
+                Err(Error::Uncertain) => inner.record(Outcome::Uncertain),
+                Err(_) => {}
+            }
+        }
+        result.map(|()| Self::read_from(&dir))
     }
 
     fn open_for_write(&self) -> Result<PrivateDir, Error> {
@@ -564,12 +582,10 @@ impl Store {
         }
         PrivateDir::open(&self.dir).map_err(|_| Error::Unavailable)
     }
-    fn backup(&self) -> Result<(), Error> {
-        let dir = self.open_for_write()?;
+    fn backup(dir: &PrivateDir, mut source: impl Read) -> Result<(), Error> {
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let mut source = dir.read(FILE).map_err(|_| Error::Unavailable)?;
         for n in 0..100 {
             let name = format!("{FILE}.bak-{secs}-{n}");
             if let Ok(mut target) = dir.create(&name) {
@@ -580,23 +596,35 @@ impl Store {
         }
         Err(Error::Unavailable)
     }
-    fn publish(&self, inner: &mut Inner, bytes: &[u8]) -> Result<(), Error> {
-        let dir = self.open_for_write()?;
+    fn publish(
+        &self,
+        inner: &mut Inner,
+        dir: &PrivateDir,
+        expected: &str,
+        bytes: &[u8],
+    ) -> Result<(), Error> {
         let _ = dir.remove(TEMP);
-        let abandon = |dir: &PrivateDir| {
+        let abandon = |error| {
             let _ = dir.remove(TEMP);
-            Error::Unavailable
+            error
         };
         let mut file = dir.create(TEMP).map_err(|_| Error::Unavailable)?;
         if file.write_all(bytes).is_err() || file.sync_all().is_err() {
-            return Err(abandon(&dir));
+            return Err(abandon(Error::Unavailable));
         }
         #[cfg(test)]
         if inner.fault == Fault::BeforeRename {
-            return Err(abandon(&dir));
+            return Err(abandon(Error::Unavailable));
+        }
+        #[cfg(test)]
+        if let Fault::ExternalEdit(text) = inner.fault {
+            std::fs::write(self.dir.join(FILE), text).expect("external edit");
+        }
+        if self.read().revision != expected {
+            return Err(abandon(Error::Conflict));
         }
         if dir.rename(TEMP, FILE, false).is_err() {
-            return Err(abandon(&dir));
+            return Err(abandon(Error::Unavailable));
         }
         #[cfg(test)]
         let forced = inner.fault == Fault::AfterRename;

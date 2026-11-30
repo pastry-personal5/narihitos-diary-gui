@@ -1090,6 +1090,8 @@ fn a_change_by_another_program_during_conversion_is_kept() {
     f.store.set_fault(Fault::ExternalEdit(EXTERNAL));
     assert_eq!(f.store.migrate(), Some(Err(Error::Conflict)));
     assert_eq!(bytes(&f), EXTERNAL.as_bytes());
+    assert_eq!(backups(&f), [OLD]);
+    assert!(!f.dir.join(TEMP).exists());
     let s = f.store.snapshot();
     assert_eq!(s.migration, migration(1, Outcome::Failed));
     assert_eq!(s.writing_locale.as_deref(), Some("fr-FR"));
@@ -1101,7 +1103,57 @@ fn a_change_by_another_program_during_conversion_is_kept() {
         Some(Error::Conflict)
     );
     assert_eq!(bytes(&f), EXTERNAL.as_bytes());
+    assert_eq!(backups(&f), [OLD, OLD]);
     assert_eq!(f.store.snapshot().migration, s.migration);
+}
+
+#[test]
+fn an_active_writer_keeps_its_staged_file_when_another_store_tries_to_save() {
+    let f = fx();
+    put(&f, OLD);
+    let other = Store::new(f.dir.clone());
+    let revision = other.snapshot().revision;
+    let dir = PrivateDir::open(&f.dir).unwrap();
+    let lock = dir.lock(LOCK).unwrap();
+    dir.create(TEMP).unwrap().write_all(b"staged").unwrap();
+
+    assert_eq!(other.migrate(), Some(Err(Error::Conflict)));
+    assert_eq!(
+        other.update(&revision, Change::Generation(2)).err(),
+        Some(Error::Conflict)
+    );
+    assert_eq!(fs::read(f.dir.join(TEMP)).unwrap(), b"staged");
+    assert_eq!(bytes(&f), OLD.as_bytes());
+    assert!(backups(&f).is_empty());
+
+    drop(lock);
+    assert_eq!(f.store.migrate(), Some(Ok(())));
+    assert_eq!(backups(&f), [OLD]);
+    assert_eq!(
+        other.update(&revision, Change::Generation(2)).err(),
+        Some(Error::Conflict)
+    );
+    assert_eq!(on_disk(&f)["schema_version"], 2);
+}
+
+#[test]
+fn edits_after_staging_are_preserved_during_save_and_recovery() {
+    for (original, change, expected_backups) in [
+        (r#"{"schema_version":2}"#, Change::Generation(2), vec![]),
+        ("{broken", Change::Recover, vec!["{broken"]),
+    ] {
+        let f = fx();
+        put(&f, original);
+        let revision = f.store.snapshot().revision;
+        f.store.set_fault(Fault::ExternalEdit(EXTERNAL));
+        assert_eq!(
+            f.store.update(&revision, change).err(),
+            Some(Error::Conflict)
+        );
+        assert_eq!(bytes(&f), EXTERNAL.as_bytes());
+        assert_eq!(backups(&f), expected_backups);
+        assert!(!f.dir.join(TEMP).exists());
+    }
 }
 
 #[test]
@@ -1145,6 +1197,7 @@ fn leftover_files_do_not_block_the_next_start() {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
     };
     private(TEMP);
+    private("user_settings.json.tmp");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -1155,6 +1208,10 @@ fn leftover_files_do_not_block_the_next_start() {
     assert_eq!(f.store.migrate(), Some(Ok(())));
     assert_eq!(on_disk(&f)["schema_version"], 2);
     assert!(!f.dir.join(TEMP).exists());
+    assert_eq!(
+        fs::read(f.dir.join("user_settings.json.tmp")).unwrap(),
+        b"partial"
+    );
     let all = backups(&f);
     assert_eq!(all.iter().filter(|text| *text == "partial").count(), 30);
     assert_eq!(all.iter().filter(|text| *text == OLD).count(), 1);

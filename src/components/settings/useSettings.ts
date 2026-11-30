@@ -75,6 +75,7 @@ export function useSettings(bridge: Bridge, connected: boolean) {
         | "status_line"
         | "agent_progress",
       value: unknown,
+      recover = false,
     ) => {
       if (revision.current === undefined) return false;
       try {
@@ -82,7 +83,7 @@ export function useSettings(bridge: Bridge, connected: boolean) {
           section,
           value,
           expectedRevision: revision.current,
-          recover: false,
+          recover,
         });
         if (!alive.current) return false;
         adopt(next);
@@ -90,10 +91,16 @@ export function useSettings(bridge: Bridge, connected: boolean) {
         return true;
       } catch (e) {
         if (!alive.current) return false;
-        setError(code(e));
+        const failure = code(e);
+        setError(failure);
         // A stale or uncertain write is resolved by reloading what is on disk.
-        if (["conflict", "uncertain"].includes(code(e)))
-          await bridge.getUserSettings().then(adopt, () => {});
+        if (failure === "conflict" || failure === "uncertain")
+          await bridge.getUserSettings().then(
+            (next) => {
+              if (alive.current) adopt(next);
+            },
+            () => {},
+          );
         return false;
       }
     },
@@ -194,22 +201,7 @@ export function useSettings(bridge: Bridge, connected: boolean) {
     },
     setGenerationCount: (count: number) => update("generation", { count }),
     setKeybindings: (value: unknown) => update("keybindings", value),
-    recover: async () => {
-      if (revision.current === undefined) return;
-      try {
-        adopt(
-          await bridge.updateUserSettings({
-            section: "writing",
-            value: null,
-            expectedRevision: revision.current,
-            recover: true,
-          }),
-        );
-        setError(undefined);
-      } catch (e) {
-        setError(code(e));
-      }
-    },
+    recover: () => update("writing", null, true),
     reload: async () => {
       setReloading(true);
       let failed: string | undefined;

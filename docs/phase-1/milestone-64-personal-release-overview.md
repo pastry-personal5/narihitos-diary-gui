@@ -34,6 +34,23 @@ User guidance, architecture and owner decision/changelog are updated.
 No private diary input, packaged GUI proof, future-version qualification or
 M64 release closure is claimed.
 
+## M43 settings review follow-up
+
+Review the M43 startup-to-WebView path, the shared settings writer and recent Activities and connector changes. The settings fixes implement the existing backup, revision and recovery contract.
+
+- [x] Independent settings writers cannot replace one another's staged files. A stale writer reports a conflict, and contention leaves the active write alone.
+- [x] Migration backs up the exact bytes it parsed. An edit after staging and before replacement is preserved, including during Recover.
+- [x] Recover reloads settings after an uncertain write or conflict, and ordinary settings saves can continue from the reloaded revision.
+- [x] Focused regression tests and all seven gate lanes pass. Record any remaining verification gaps.
+
+The focused runs passed 47 Rust settings tests and 72 Vitest tests covering
+settings UI, bridge DTOs, shortcuts, app actions and documentation. All seven
+gate lanes passed in `run.4p7QFL`, including 121 diary-client tests and 606 Vitest
+tests. The
+[release ledger](milestone-64-release-evidence.md#p1-m43-evidence-impact-2026-11-30)
+tracks the packaged native refresh. Older-app behavior retains the original
+M43 verification gap.
+
 ## Repository review follow-up (2026-11-16)
 
 Owner-requested whole-repository review. Demonstrated defects only; no behavior,
