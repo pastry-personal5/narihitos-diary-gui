@@ -8,6 +8,7 @@ import {
 } from "../../application/generation/controller";
 import { ModalDialog } from "../ModalDialog";
 import {
+  CANDIDATE_REVIEW_MESSAGE,
   EMPTY_CANDIDATE_REVIEW_STATE,
   type CandidateReviewController,
 } from "../../application/candidate-review/controller";
@@ -192,15 +193,18 @@ export function CandidateEditor({
       {review && slot.status === "ready" && candidate && (
         <button
           disabled={
+            !reviewing.supported ||
             job.stale_baseline ||
             reviewing.busy ||
             !!reviewing.view ||
             job.job.state === "running"
           }
           title={
-            job.stale_baseline
-              ? "Authentic diary changed — regenerate to review"
-              : undefined
+            !reviewing.supported
+              ? CANDIDATE_REVIEW_MESSAGE.version_mismatch
+              : job.stale_baseline
+                ? "Authentic diary changed — regenerate to review"
+                : undefined
           }
           onClick={async () => {
             if (!slot.id) return;

@@ -27,7 +27,7 @@ function setup() {
     chat: { loadProfiles: vi.fn(async () => {}), onEvent: vi.fn() },
     generator: { connect: vi.fn(), loadProfiles: vi.fn(), onEvent: vi.fn() },
     activity: { event: vi.fn() },
-    review: { onAuthenticChanged: vi.fn() },
+    review: { onAuthenticChanged: vi.fn(), setServerCapabilities: vi.fn() },
   } as unknown as Parameters<typeof useConnection>[2];
   return { bridge, controllers, stop };
 }

@@ -113,29 +113,29 @@ pub async fn discard_generation(
     state.discard_generation(job_id).await
 }
 #[tauri::command]
-pub async fn start_review(
+pub async fn start_candidate_review(
     window: WebviewWindow,
     state: State<'_, Bridge>,
     input: bridge::StartCandidateReviewInput,
 ) -> Result<bridge::CandidateReviewView, bridge::AuthenticError> {
     main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
-    state.start_review(input).await
+    state.start_candidate_review(input).await
 }
 #[tauri::command]
-pub async fn decide_review(
+pub async fn decide_candidate_review(
     window: WebviewWindow,
     state: State<'_, Bridge>,
     input: bridge::DecideCandidateReviewInput,
 ) -> Result<bridge::CandidateReviewDecision, bridge::AuthenticError> {
     main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
-    state.decide_review(input).await
+    state.decide_candidate_review(input).await
 }
 #[tauri::command]
-pub async fn end_review(
+pub async fn end_candidate_review(
     window: WebviewWindow,
     state: State<'_, Bridge>,
     review_id: String,
 ) -> Result<(), bridge::AuthenticError> {
     main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
-    state.end_review(review_id).await
+    state.end_candidate_review(review_id).await
 }

@@ -722,7 +722,7 @@ async fn review_start(f: &Fx, candidate: &str) -> (StatusCode, Value) {
     call(
         &f.s,
         "POST",
-        "/api/v1/reviews",
+        "/api/v1/candidate-reviews",
         Some(json!({"review_id":REVIEW_ID,"date":"2026-11-06","candidate_id":candidate})),
     )
     .await
@@ -737,7 +737,7 @@ async fn t09_review_routes_validate_and_reject_writes_nothing() {
     let (st, _) = call(
         &f.s,
         "POST",
-        "/api/v1/reviews",
+        "/api/v1/candidate-reviews",
         Some(json!({"review_id":REVIEW_ID,"date":"2026-11-06","candidate_id":"nope"})),
     )
     .await;
@@ -745,7 +745,7 @@ async fn t09_review_routes_validate_and_reject_writes_nothing() {
     let (st, _) = call(
         &f.s,
         "POST",
-        "/api/v1/reviews",
+        "/api/v1/candidate-reviews",
         Some(json!({"review_id":REVIEW_ID,"date":"2026-11-07","candidate_id":candidate})),
     )
     .await;
@@ -753,7 +753,7 @@ async fn t09_review_routes_validate_and_reject_writes_nothing() {
     let (st, _) = call(
         &f.s,
         "POST",
-        "/api/v1/reviews",
+        "/api/v1/candidate-reviews",
         Some(json!({"review_id":REVIEW_ID,"date":"2026-11-06","candidate_id":candidate,"x":1})),
     )
     .await;
@@ -774,7 +774,7 @@ async fn t09_review_routes_validate_and_reject_writes_nothing() {
     assert_eq!(v["hunks"][0]["text"], "PRIVATE_DRAFT");
     let hunk = v["hunks"][0]["id"].as_str().unwrap().to_owned();
     let decision = |action: &str, op: &str, set: &str| json!({"operation_id":op,"hunk_id":hunk,"action":action,"expected_revision":null,"expected_set_digest":set});
-    let path = format!("/api/v1/reviews/{REVIEW_ID}/decisions");
+    let path = format!("/api/v1/candidate-reviews/{REVIEW_ID}/decisions");
     let set = v["set_digest"].as_str().unwrap().to_owned();
     let (st, _) = call(&f.s, "POST", &path, Some(decision("merge", OP_ID, &set))).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
@@ -829,7 +829,7 @@ async fn t09_review_routes_validate_and_reject_writes_nothing() {
         let (st, _) = call(
             &f.s,
             "DELETE",
-            &format!("/api/v1/reviews/{REVIEW_ID}"),
+            &format!("/api/v1/candidate-reviews/{REVIEW_ID}"),
             None,
         )
         .await;
@@ -840,11 +840,32 @@ async fn t09_review_routes_validate_and_reject_writes_nothing() {
 }
 
 #[tokio::test]
+async fn old_candidate_review_route_is_not_found_and_starts_nothing() {
+    let mut f = setup(AgentKind::Codex, false, false, false);
+    ServerState::set_candidate_review_hasher(&mut f.s, Arc::new(TestHash));
+    let candidate = ready_candidate(&f).await;
+    let (st, v) = call(
+        &f.s,
+        "POST",
+        "/api/v1/reviews",
+        Some(json!({"review_id":OP_ID,"date":"2026-11-06","candidate_id":candidate})),
+    )
+    .await;
+    assert_eq!(
+        (st, v["error"]["code"].as_str()),
+        (StatusCode::NOT_FOUND, Some("not_found"))
+    );
+    // A review left behind by the old route would make this one `review_active`.
+    let (st, v) = review_start(&f, &candidate).await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+}
+
+#[tokio::test]
 async fn t09_review_needs_a_session_and_the_hasher() {
     let f = setup(AgentKind::Codex, false, false, false);
     let (st, v) = review_start(&f, "job-1").await;
     assert_ne!(st, StatusCode::CREATED, "{v}");
-    let r = request("POST", "/api/v1/reviews");
+    let r = request("POST", "/api/v1/candidate-reviews");
     let response = router(f.s.clone()).oneshot(r).await.unwrap();
     assert!(response.status().is_client_error());
 }

@@ -23,6 +23,12 @@ describe("redacted DTO boundary", () => {
     ])
       expect(() => statusDto(value)).toThrow();
   });
+  it("accepts capabilities it does not know, so a newer server still connects", () => {
+    const capabilities = [...status.capabilities, "candidate_review", "future"];
+    expect(statusDto({ ...status, capabilities }).capabilities).toEqual(
+      capabilities,
+    );
+  });
   it("drops fields outside the allowlist", () => {
     expect(
       statusDto({

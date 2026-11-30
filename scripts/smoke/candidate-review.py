@@ -114,10 +114,10 @@ with tempfile.TemporaryDirectory(prefix='diary-review-smoke-') as temporary:
             assert code == 200, (code, saved)
 
         def review(self, review_id, candidate):
-            return self.call('/reviews', 'POST', {'review_id': review_id, 'date': DATE, 'candidate_id': candidate})
+            return self.call('/candidate-reviews', 'POST', {'review_id': review_id, 'date': DATE, 'candidate_id': candidate})
 
         def decide(self, review_id, view, hunk, action, op=None):
-            return self.call(f'/reviews/{review_id}/decisions', 'POST', {'operation_id': op or OP(), 'hunk_id': hunk, 'action': action, 'expected_revision': view['revision'], 'expected_set_digest': view['set_digest']})
+            return self.call(f'/candidate-reviews/{review_id}/decisions', 'POST', {'operation_id': op or OP(), 'hunk_id': hunk, 'action': action, 'expected_revision': view['revision'], 'expected_set_digest': view['set_digest']})
 
     def stop(process):
         process.send_signal(signal.SIGINT)
@@ -141,7 +141,7 @@ with tempfile.TemporaryDirectory(prefix='diary-review-smoke-') as temporary:
         code, rejected = c.decide(rid, view, hunk, 'reject')
         assert code == 200 and rejected['view']['hunks'] == [] and rejected['receipt'] is None, (code, rejected)
         assert c.call('/authentic/' + DATE)[1]['exists'] is False, 'reject wrote a file'
-        assert c.call(f'/reviews/{rid}', 'DELETE', {})[0] == 200 and c.call(f'/reviews/{rid}', 'DELETE', {})[0] == 200
+        assert c.call(f'/candidate-reviews/{rid}', 'DELETE', {})[0] == 200 and c.call(f'/candidate-reviews/{rid}', 'DELETE', {})[0] == 200
         rid = OP()
         code, view = c.review(rid, cand)
         assert code == 201
@@ -155,7 +155,7 @@ with tempfile.TemporaryDirectory(prefix='diary-review-smoke-') as temporary:
         code, again = c.decide(rid, view, view['hunks'][0]['id'], 'accept', op_a)
         assert code == 200 and again['receipt']['revision'] == done['receipt']['revision'], (code, again)
         assert c.call('/authentic/' + DATE)[1]['revision'] == loaded['revision']
-        assert c.call(f'/reviews/{rid}', 'DELETE', {})[0] == 200
+        assert c.call(f'/candidate-reviews/{rid}', 'DELETE', {})[0] == 200
         assert c.call(f'/generations/{job}', 'DELETE', {})[0] == 200
         # 2. Invalidation: an unrelated save drops the remaining suggestions, never rebases.
         c.set_body('Hello.\n\n')
@@ -167,7 +167,7 @@ with tempfile.TemporaryDirectory(prefix='diary-review-smoke-') as temporary:
         code, bad = c.decide(rid, view, view['hunks'][0]['id'], 'accept')
         assert code == 409 and bad['error']['code'] == 'review_invalidated', (code, bad)
         assert c.call('/authentic/' + DATE)[1]['body'] == 'Changed elsewhere.\n\n'
-        assert c.call(f'/reviews/{rid}', 'DELETE', {})[0] == 200
+        assert c.call(f'/candidate-reviews/{rid}', 'DELETE', {})[0] == 200
         assert c.call(f'/generations/{job}', 'DELETE', {})[0] == 200
         stop(server)
 

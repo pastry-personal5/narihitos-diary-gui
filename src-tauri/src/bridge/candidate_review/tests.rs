@@ -36,20 +36,29 @@ async fn review_commands_use_fixed_routes() {
         http("200 OK", json!({})),
     ]);
     b.connect().await.unwrap();
-    assert_eq!(b.start_review(start_input()).await.unwrap().hunks.len(), 2);
+    assert_eq!(
+        b.start_candidate_review(start_input())
+            .await
+            .unwrap()
+            .hunks
+            .len(),
+        2
+    );
     assert!(
-        b.decide_review(decide_input())
+        b.decide_candidate_review(decide_input())
             .await
             .unwrap()
             .view
             .is_some()
     );
-    b.end_review(R.into()).await.unwrap();
+    b.end_candidate_review(R.into()).await.unwrap();
     let r = task.join().unwrap();
-    assert!(r[1].starts_with("POST /api/v1/reviews HTTP/1.1"));
-    assert!(r[2].starts_with(&format!("POST /api/v1/reviews/{R}/decisions HTTP/1.1")));
+    assert!(r[1].starts_with("POST /api/v1/candidate-reviews HTTP/1.1"));
+    assert!(r[2].starts_with(&format!(
+        "POST /api/v1/candidate-reviews/{R}/decisions HTTP/1.1"
+    )));
     assert!(r[2].contains("\"action\":\"accept\""));
-    assert!(r[3].starts_with(&format!("DELETE /api/v1/reviews/{R} HTTP/1.1")));
+    assert!(r[3].starts_with(&format!("DELETE /api/v1/candidate-reviews/{R} HTTP/1.1")));
 }
 
 #[tokio::test]
@@ -57,7 +66,10 @@ async fn malformed_input_never_reaches_the_network() {
     let (_t, b, _task) = fixture(vec![]);
     let mut s = start_input();
     s.candidate_id = "../x".into();
-    assert_eq!(b.start_review(s).await.err().unwrap().code, "invalid_input");
+    assert_eq!(
+        b.start_candidate_review(s).await.err().unwrap().code,
+        "invalid_input"
+    );
     for n in 0..4 {
         let mut d = decide_input();
         match n {
@@ -67,12 +79,16 @@ async fn malformed_input_never_reaches_the_network() {
             _ => d.hunk_id = "a/b".into(),
         }
         assert_eq!(
-            b.decide_review(d).await.err().unwrap().code,
+            b.decide_candidate_review(d).await.err().unwrap().code,
             "invalid_input"
         );
     }
     assert_eq!(
-        b.end_review("../x".into()).await.err().unwrap().code,
+        b.end_candidate_review("../x".into())
+            .await
+            .err()
+            .unwrap()
+            .code,
         "invalid_input"
     );
 }
@@ -89,7 +105,11 @@ async fn unsound_views_are_rejected() {
         let (_t, b, _task) = fixture(vec![http("201 Created", v)]);
         b.connect().await.unwrap();
         assert_eq!(
-            b.start_review(start_input()).await.err().unwrap().code,
+            b.start_candidate_review(start_input())
+                .await
+                .err()
+                .unwrap()
+                .code,
             "unavailable"
         );
     }
@@ -103,7 +123,11 @@ async fn review_error_codes_pass_through() {
     )]);
     b.connect().await.unwrap();
     assert_eq!(
-        b.decide_review(decide_input()).await.err().unwrap().code,
+        b.decide_candidate_review(decide_input())
+            .await
+            .err()
+            .unwrap()
+            .code,
         "review_invalidated"
     );
 }

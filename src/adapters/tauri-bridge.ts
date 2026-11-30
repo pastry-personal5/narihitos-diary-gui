@@ -221,12 +221,12 @@ export const tauriBridge: Bridge = {
     authentic("read_candidate", { candidateId }, candidateDto),
   discardGeneration: (jobId) =>
     authentic("discard_generation", { jobId }, () => undefined),
-  startReview: (input) =>
-    authentic("start_review", { input }, candidateReviewViewDto),
-  decideReview: (input) =>
-    authentic("decide_review", { input }, candidateReviewDecisionDto),
-  endReview: (reviewId) =>
-    authentic("end_review", { reviewId }, () => undefined),
+  startCandidateReview: (input) =>
+    authentic("start_candidate_review", { input }, candidateReviewViewDto),
+  decideCandidateReview: (input) =>
+    authentic("decide_candidate_review", { input }, candidateReviewDecisionDto),
+  endCandidateReview: (reviewId) =>
+    authentic("end_candidate_review", { reviewId }, () => undefined),
   getUserSettings: () =>
     settings("get_user_settings", undefined, userSettingsDto),
   updateUserSettings: (u) =>

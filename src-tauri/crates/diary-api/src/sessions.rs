@@ -7,7 +7,7 @@ use diary_application::jobs::{
 
 pub(crate) async fn status(State(s): State<Arc<ServerState>>) -> Json<Value> {
     Json(
-        json!({"instance_id":s.instance_id,"workspace_key":s.workspace_key,"server_version":env!("CARGO_PKG_VERSION"),"api_version":1,"api_minor":0,"config_schema_version":1,"storage_ready":s.storage_ready,"capabilities":["status","sessions","jobs","events","chat","generation"],"limits":{"http_bytes":10485760,"event_bytes":MAX_EVENT_BYTES,"replay_events":MAX_REPLAY_EVENTS,"replay_bytes":MAX_REPLAY_BYTES,"transient_bytes":MAX_TRANSIENT_BYTES,"business_jobs":MAX_BUSINESS_JOBS,"reserved_save_slots":RESERVED_SAVE_SLOTS,"agent_lane_depth":diary_application::jobs::Lane::Agent.depth(),"image_lane_depth":diary_application::jobs::Lane::Image.depth(),"illustrated_slot_candidates":24,"sse_connections":4,"candidate_jobs":5,"candidate_bytes":8388608}}),
+        json!({"instance_id":s.instance_id,"workspace_key":s.workspace_key,"server_version":env!("CARGO_PKG_VERSION"),"api_version":1,"api_minor":0,"config_schema_version":1,"storage_ready":s.storage_ready,"capabilities":["status","sessions","jobs","events","chat","generation","candidate_review"],"limits":{"http_bytes":10485760,"event_bytes":MAX_EVENT_BYTES,"replay_events":MAX_REPLAY_EVENTS,"replay_bytes":MAX_REPLAY_BYTES,"transient_bytes":MAX_TRANSIENT_BYTES,"business_jobs":MAX_BUSINESS_JOBS,"reserved_save_slots":RESERVED_SAVE_SLOTS,"agent_lane_depth":diary_application::jobs::Lane::Agent.depth(),"image_lane_depth":diary_application::jobs::Lane::Image.depth(),"illustrated_slot_candidates":24,"sse_connections":4,"candidate_jobs":5,"candidate_bytes":8388608}}),
     )
 }
 #[derive(Deserialize)]

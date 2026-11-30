@@ -445,16 +445,19 @@ pub fn router(state: Arc<ServerState>) -> Router {
         )
         .route("/api/v1/candidates/{id}", get(generations::candidate))
         .route(
-            "/api/v1/reviews",
+            "/api/v1/candidate-reviews",
             post(candidate_reviews::start)
                 .layer(DefaultBodyLimit::max(candidate_reviews::BODY_LIMIT)),
         )
         .route(
-            "/api/v1/reviews/{id}/decisions",
+            "/api/v1/candidate-reviews/{id}/decisions",
             post(candidate_reviews::decide)
                 .layer(DefaultBodyLimit::max(candidate_reviews::BODY_LIMIT)),
         )
-        .route("/api/v1/reviews/{id}", delete(candidate_reviews::end))
+        .route(
+            "/api/v1/candidate-reviews/{id}",
+            delete(candidate_reviews::end),
+        )
         .route("/api/v1/illustrated", get(illustrated::list))
         .route(
             "/api/v1/illustrated/{date}",

@@ -120,9 +120,9 @@ There are no open questions. The owner approved implementation on 2026-11-30 (R0
 
 ### Stage D - names shared between processes
 
-- [ ] D01 - Build and test the version check approved in A07 before any Tier 2 rename. Test matching versions and each mismatch listed in A05, including the message.
-- [ ] D02 - Apply the Tier 2 renames from A04, including Q7. Each rename updates the server, bridge, client, permissions, tests, smoke scripts and docs together.
-- [ ] D03 - M41 changes no saved names. The diff shows no changes to action IDs, settings keys, YAML keys, database names or saved formats, and the existing tests for saved data pass.
+- [x] D01 - Build and test the version check approved in A07 before any Tier 2 rename. Test matching versions and each mismatch listed in A05, including the message. See the [stage D evidence](milestone-41-consistency-cleanup-evidence.md#stage-d-names-shared-between-processes-2026-11-30).
+- [x] D02 - Apply the Tier 2 renames from A04, including Q7. Each rename updates the server, bridge, client, permissions, tests, smoke scripts and docs together. See the [stage D evidence](milestone-41-consistency-cleanup-evidence.md#stage-d-names-shared-between-processes-2026-11-30).
+- [x] D03 - M41 changes no saved names. The diff shows no changes to action IDs, settings keys, YAML keys, database names or saved formats, and the existing tests for saved data pass. See the [stage D evidence](milestone-41-consistency-cleanup-evidence.md#stage-d-names-shared-between-processes-2026-11-30).
 
 ### Stage E - other docs
 

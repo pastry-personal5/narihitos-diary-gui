@@ -69,6 +69,8 @@ The [background AI experience](architecture/ai-job-experience.md) uses Activitie
 
 Export uses a selected saved revision and reports its own pending/succeeded/conflict/uncertain status. Replacing externally changed iCloud/Notion output requires a fresh explicit Export preview and confirmation; another remote change invalidates that confirmation. A local iCloud write does not claim cloud upload completion. Structural/ambiguous Notion conflicts require inspection rather than an automatic re-sort.
 
+If the server does not support Candidate review, **Review candidate** is off and its tooltip says: "Candidate review needs matching versions of the Diary app and server. Update both, then restart them." If the app reconnects to such a server during a review, the review closes, shows that message, and reloads the saved text. Everything else still works.
+
 ## Paragraph Review
 
 The Paragraph Review bitmap action in the Main Toolbar Strip reviews the caret paragraph in the focused editable Authentic buffer, without requiring a Candidate. It uses the independent Paragraph Review profile in Settings → AI Agents and an isolated transient conversation that preserves the user’s AI Chat. The request identifies the target paragraph and supplies eligible D-1/D/D+1 snippet context under the [Paragraph Review contract](architecture/paragraph-review.md).

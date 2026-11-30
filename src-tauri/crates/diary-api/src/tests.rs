@@ -597,3 +597,32 @@ async fn configuration_folder_requires_an_active_session_and_configured_location
         }
     }
 }
+
+#[tokio::test]
+async fn status_advertises_candidate_review_without_changing_the_api_version() {
+    let response = router(state())
+        .oneshot(request("GET", "/api/v1/status"))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    let status: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        (&status["api_version"], &status["api_minor"]),
+        (&json!(1), &json!(0))
+    );
+    assert_eq!(
+        status["capabilities"],
+        json!([
+            "status",
+            "sessions",
+            "jobs",
+            "events",
+            "chat",
+            "generation",
+            "candidate_review"
+        ])
+    );
+}

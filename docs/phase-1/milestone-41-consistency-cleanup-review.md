@@ -4,7 +4,7 @@ Status: Active
 
 What the owner approves before any code changes (A07): the terms, text changes, renames and version check. It also lists the saved names for P1-M43, which the owner can decide later. The terms are in [UX terms](../ux-terms.md), and the findings are in the [evidence](milestone-41-consistency-cleanup-evidence.md).
 
-Updated docs already use the proposed terms. The text in section 1 is now in the app (C06). Only the version message in section 3 is still **pending**, until D01. M41 cannot close while it is pending.
+Updated docs already use the proposed terms. The text in section 1 (C06) and the version message in section 3 (D01) are now in the app. Nothing is pending.
 
 ## 1. Text changes
 

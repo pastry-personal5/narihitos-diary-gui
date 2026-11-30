@@ -135,3 +135,35 @@ There are still 911 Rust tests. `hex::tests::stored_text_forms_are_fixed` was ad
 | TypeScript check including the tests | The same 68 errors as before stage C                                |
 
 The first full run after the text changes had one failure: a test expected part of the old text ("Draft changed"). The test was updated; the app already showed the approved text. After the final gate, one code comment was corrected. Formatting, ESLint and TypeScript were then checked again.
+
+## Stage D: names shared between processes (2026-11-30)
+
+### Changes
+
+- **D01:** the server's status now lists `candidate_review`; `api_version` and `api_minor` are unchanged. The app checks for it on each connection, before it opens the event stream, and again when the status is refreshed. Without it, Review candidate is off and shows the approved message. Starting a review checks before and after saving pending edits. If the app reconnects to a server without it, an open review closes without calling the missing routes. If a decision is still being sent, the review closes after that finishes.
+- **Problems found in the first test run:** Vitest had nine failures. One was an app bug: ending a review that was already closing reported "busy" and could block navigation. It now waits for the close to finish. The other eight were test setup problems: one new file did not set its browser environment, and an existing stand-in did not have the new method, which caused seven failures. One run also reported an unhandled error in the connection tests; it did not appear again after the fixes.
+- **D02:** the routes, Tauri commands and bridge methods have the approved names, as do the permissions, command lists, tests, smoke scripts and API docs. Access is unchanged. The first rename missed the full `/api/v1/reviews` paths, and the search for leftovers used the same pattern, so it missed them too. A plain-text search found them. Now only the old-route test and the M41 plans use the old path. `endReview` in `generation/navigation.ts` is a callback, not the bridge method, so it keeps its name.
+- **D03:** compared with `3e3a28a`, there are no changes to `registry.json`, the eight SQL migrations, the prompts, the example config or `user_settings.rs`. All quoted text in non-test Rust files was compared too. The differences are the approved API names and capability, code and test text from the stage B `hex` change, and strings from the removed `ProtocolVersion` test. Five sample saved names, including `review_accept`, appear as often as before. Saved-data tests in the client pass. Stage D did not change the infrastructure crate; F05 runs its tests again.
+
+### Version combinations
+
+No old build was run. The tests stand in for one.
+
+| App | Server | Evidence                                                                                                                                                                                                                        |
+| --- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New | New    | Controller, bridge and API tests, and the Candidate review smoke                                                                                                                                                                |
+| New | Old    | Tests without the capability cover the button and message, starting, reconnecting, an uncertain decision and a decision still being sent. No Candidate review route is called after the change.                                 |
+| Old | New    | Both status checks accept names they do not know. Their rules have not changed since `3e3a28a`. The old route returns 404 `not_found` and starts no review. Before the rename, this test failed because the route returned 201. |
+| Old | Old    | Not changed by M41, so not run                                                                                                                                                                                                  |
+
+### Results
+
+| Check                                           | Result                                                                              |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `diary-api` tests                               | 118 passed, 0 ignored, 0 failed                                                     |
+| `diary-client` tests                            | 101 passed, 0 ignored, 0 failed                                                     |
+| Vitest                                          | 584 passed in 75 files: the 574 from stage C and 10 new tests                       |
+| Clippy, default features                        | Passes                                                                              |
+| Synthetic smokes: Candidate review and AI Agent | Both pass. Each script built its own server and fake AI command line before it ran. |
+
+There are three new Rust tests: one for the status response, one for unknown capability names and one for the old route. **Not checked yet:** whether the built app shows the tooltip while Review candidate is off (F03).

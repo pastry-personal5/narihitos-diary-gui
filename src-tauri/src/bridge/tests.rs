@@ -58,6 +58,18 @@ async fn real_handshake_is_authenticated_and_bound_to_discovery() {
     assert!(!request.contains("?token="));
 }
 #[tokio::test]
+async fn unknown_capabilities_do_not_block_the_handshake() {
+    let (_temp, bridge, task) = fixture(|_| {
+        let mut value = status();
+        let capabilities = value["capabilities"].as_array_mut().unwrap();
+        capabilities.extend(["candidate_review".into(), "future".into()]);
+        json_response(value)
+    });
+    let status = bridge.connect().await.unwrap();
+    assert!(status.capabilities.iter().any(|c| c == "candidate_review"));
+    task.join().unwrap();
+}
+#[tokio::test]
 async fn incompatible_handshakes_clear_credentials_before_session_admission() {
     for key in [
         "instance_id",

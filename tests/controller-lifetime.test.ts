@@ -86,12 +86,12 @@ it("preserves typing that arrives while candidate review is starting", async () 
   };
   graph.model.resources.resources.set("authentic:2026-11-07", record as never);
   vi.spyOn(graph.model.resources, "openAuthentic").mockResolvedValue(true);
-  f.calls.startReview.mockImplementationOnce(async () => {
+  f.calls.startCandidateReview.mockImplementationOnce(async () => {
     buffer.text = "Typed during the request";
     return view();
   });
   expect(await graph.candidateReview.start("2026-11-07", "job-1")).toBe(false);
   expect(buffer.getText()).toBe("Typed during the request");
   expect(buffer.reviewing).toBe(false);
-  expect(f.calls.endReview).toHaveBeenCalled();
+  expect(f.calls.endCandidateReview).toHaveBeenCalled();
 });

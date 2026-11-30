@@ -34,12 +34,12 @@ export interface CandidateReviewDecision {
   view: CandidateReviewView | null;
 }
 export interface CandidateReviewBridge {
-  startReview?(input: {
+  startCandidateReview?(input: {
     review_id: string;
     date: string;
     candidate_id: string;
   }): Promise<CandidateReviewView>;
-  decideReview?(input: {
+  decideCandidateReview?(input: {
     review_id: string;
     operation_id: string;
     hunk_id: string;
@@ -47,5 +47,5 @@ export interface CandidateReviewBridge {
     expected_revision: Revision | null;
     expected_set_digest: string;
   }): Promise<CandidateReviewDecision>;
-  endReview?(reviewId: string): Promise<void>;
+  endCandidateReview?(reviewId: string): Promise<void>;
 }

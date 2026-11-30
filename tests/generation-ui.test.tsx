@@ -1,3 +1,5 @@
+import { CandidateReviewController } from "../src/application/candidate-review/controller";
+import { reviewFake } from "./candidate-review-fake";
 import { appAdapters } from "../src/composition";
 import { CodeMirrorBuffers } from "../src/editor/resource-buffers";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
@@ -50,7 +52,15 @@ function coordinator() {
   return r;
 }
 /** Candidate tabs as the app wires them: one tab per slot plus the active tab's banner. */
-function Tabs({ c, r }: { c: GenerationController; r: ResourceCoordinator }) {
+function Tabs({
+  c,
+  r,
+  review,
+}: {
+  c: GenerationController;
+  r: ResourceCoordinator;
+  review?: CandidateReviewController;
+}) {
   useCandidateTabs(c, r);
   useSyncExternalStore(r.subscribe, () => `${r.resources.size}:${r.activeKey}`);
   return (
@@ -66,6 +76,7 @@ function Tabs({ c, r }: { c: GenerationController; r: ResourceCoordinator }) {
         controller={c}
         resources={r}
         messages={controlMessages}
+        review={review}
       />
     </>
   );
@@ -246,6 +257,35 @@ describe("generation interaction", () => {
       await c.discard("j");
     });
     expect(await openGenerationCandidate(c, r, "j", 1)).toBe(false);
+  });
+
+  it("turns off Review candidate and explains a server version mismatch", async () => {
+    const { server, c } = await setup();
+    const r = coordinator();
+    const f = reviewFake();
+    const review = new CandidateReviewController(f.bridge, f.editor);
+    render(<Tabs c={c} r={r} review={review} />);
+    await act(async () => {
+      await c.start("2026-11-06", "ko-KR", 1);
+      server.finish();
+      await c.refresh(true);
+    });
+    await act(async () => {
+      await openGenerationCandidate(c, r, "j", 1);
+    });
+    const button = () =>
+      screen.getByRole("button", {
+        name: /^Review candidate/,
+      }) as HTMLButtonElement;
+    expect(button().disabled).toBe(false);
+    act(() => review.setServerCapabilities(["generation"]));
+    expect(button().disabled).toBe(true);
+    expect(button().title).toBe(
+      "Candidate review needs matching versions of the Diary app and server. Update both, then restart them.",
+    );
+    act(() => review.setServerCapabilities(["candidate_review"]));
+    expect(button().disabled).toBe(false);
+    expect(button().title).toBe("");
   });
 
   it("announces completion once, labels stale results and provides keyboard cancellation", async () => {

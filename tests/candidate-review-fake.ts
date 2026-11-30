@@ -45,12 +45,14 @@ export function view(
 }
 export function reviewFake() {
   const bridge = {
-    startReview: vi.fn(async () => view()),
-    decideReview: vi.fn(async (): Promise<CandidateReviewDecision> => ({
-      receipt: null,
-      view: view({ revision: rev(2), set_digest: digest("b"), hunks: [] }),
-    })),
-    endReview: vi.fn(async () => {}),
+    startCandidateReview: vi.fn(async () => view()),
+    decideCandidateReview: vi.fn(
+      async (): Promise<CandidateReviewDecision> => ({
+        receipt: null,
+        view: view({ revision: rev(2), set_digest: digest("b"), hunks: [] }),
+      }),
+    ),
+    endCandidateReview: vi.fn(async () => {}),
     loadAuthentic: vi.fn(async (date: string) => ({
       date,
       exists: true,

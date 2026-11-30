@@ -139,6 +139,7 @@ export function useConnection(
       if (!current()) return;
       const status = await bridge.connect();
       if (!current()) return;
+      review.setServerCapabilities(status.capabilities);
       const stop = await bridge.watch((event) => {
         if (!current()) return;
         model.onEvent(event);
@@ -166,8 +167,10 @@ export function useConnection(
           void bridge
             .status()
             .then((fresh) => {
-              if (current())
+              if (current()) {
+                review.setServerCapabilities(fresh.capabilities);
                 setConnection({ kind: "connected", status: fresh });
+              }
             })
             .catch(() => {
               if (current()) {

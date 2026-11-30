@@ -95,7 +95,7 @@ fn sound(v: &CandidateReviewView) -> bool {
 }
 
 impl Bridge {
-    pub async fn start_review(
+    pub async fn start_candidate_review(
         &self,
         input: StartCandidateReviewInput,
     ) -> Result<CandidateReviewView, AuthenticError> {
@@ -106,7 +106,7 @@ impl Bridge {
             return Err(invalid());
         }
         let view: CandidateReviewView = self
-            .authentic(Method::POST, "/reviews", Some(json!(input)))
+            .authentic(Method::POST, "/candidate-reviews", Some(json!(input)))
             .await?;
         if !sound(&view) || view.review_id != input.review_id {
             return Err(AuthenticError::new("unavailable"));
@@ -114,7 +114,7 @@ impl Bridge {
         Ok(view)
     }
 
-    pub async fn decide_review(
+    pub async fn decide_candidate_review(
         &self,
         input: DecideCandidateReviewInput,
     ) -> Result<CandidateReviewDecision, AuthenticError> {
@@ -127,7 +127,7 @@ impl Bridge {
         {
             return Err(invalid());
         }
-        let path = format!("/reviews/{}/decisions", input.review_id);
+        let path = format!("/candidate-reviews/{}/decisions", input.review_id);
         let body = json!({
             "operation_id": input.operation_id,
             "hunk_id": input.hunk_id,
@@ -150,12 +150,16 @@ impl Bridge {
         Ok(decision)
     }
 
-    pub async fn end_review(&self, review_id: String) -> Result<(), AuthenticError> {
+    pub async fn end_candidate_review(&self, review_id: String) -> Result<(), AuthenticError> {
         if !uuid(&review_id) {
             return Err(invalid());
         }
         let _: serde_json::Value = self
-            .authentic(Method::DELETE, &format!("/reviews/{review_id}"), None)
+            .authentic(
+                Method::DELETE,
+                &format!("/candidate-reviews/{review_id}"),
+                None,
+            )
             .await?;
         Ok(())
     }
