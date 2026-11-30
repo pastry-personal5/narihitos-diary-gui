@@ -3,12 +3,11 @@ import { CodeMirrorBuffers } from "../src/editor/resource-buffers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorView } from "@codemirror/view";
 import { undo, isolateHistory } from "@codemirror/commands";
+import { AuthenticError, type Bridge } from "../src/application/bridge";
 import {
-  AuthenticError,
-  type Bridge,
   type Revision,
   type SaveRequest,
-} from "../src/application/bridge";
+} from "../src/application/authentic/contracts";
 import {
   ResourceCoordinator,
   type SourceChoice,
@@ -17,7 +16,7 @@ import {
   ResourceBuffer,
   EditorPayloadPool,
 } from "../src/editor/resource-buffer";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { AuthenticSession } from "../src/application/authentic/session";
 import type {
   Source,

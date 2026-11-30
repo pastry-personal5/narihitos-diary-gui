@@ -1,9 +1,12 @@
-import type { IllustratedEntry } from "../illustrated/contracts";
+import type { IllustratedEntry } from "../illustrated-entry";
 import type { BufferPort } from "../authentic/session";
-import type { ReviewView } from "../review/contracts";
+import type { CandidateReviewView } from "../candidate-review/contracts";
 import type { ParagraphReviewEditor } from "../paragraph-review/contracts";
 
-export type ReviewDecide = (hunk: string, action: "accept" | "reject") => void;
+export type CandidateReviewDecide = (
+  hunk: string,
+  action: "accept" | "reject",
+) => void;
 
 /** Application needs only retained text and editing policy, never a DOM or CodeMirror state. */
 export interface ResourceBufferPort extends BufferPort {
@@ -12,7 +15,10 @@ export interface ResourceBufferPort extends BufferPort {
   readonly paragraphReview?: ParagraphReviewEditor;
   setEditable(editable: boolean): void;
   setIllustrated?(entry: IllustratedEntry, online: boolean): void;
-  setReview(view: ReviewView | null, decide: ReviewDecide): void;
+  setCandidateReview(
+    view: CandidateReviewView | null,
+    decide: CandidateReviewDecide,
+  ): void;
   focus(): void;
   dispose(): void;
 }

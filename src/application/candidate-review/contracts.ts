@@ -1,7 +1,7 @@
-import type { Revision } from "../bridge";
+import type { Revision } from "../authentic/contracts";
 
 export type HunkKind = "replace" | "insert" | "delete";
-export interface ReviewHunk {
+export interface CandidateReviewHunk {
   id: string;
   kind: HunkKind;
   /** Structural label such as "heading"; plain paragraphs have none. */
@@ -12,7 +12,7 @@ export interface ReviewHunk {
   /** Text this change would add. */
   text: string;
 }
-export interface ReviewView {
+export interface CandidateReviewView {
   review_id: string;
   date: string;
   candidate_id: string;
@@ -20,25 +20,25 @@ export interface ReviewView {
   set_digest: string;
   /** The saved text: baseline plus accepted changes. */
   body: string;
-  hunks: ReviewHunk[];
+  hunks: CandidateReviewHunk[];
 }
-export interface ReviewReceipt {
+export interface CandidateReviewReceipt {
   hunk: string;
   revision: Revision;
   before: string;
   after: string;
 }
-export interface ReviewDecision {
-  receipt: ReviewReceipt | null;
+export interface CandidateReviewDecision {
+  receipt: CandidateReviewReceipt | null;
   /** Null when the review no longer exists on the server (a replay after restart). */
-  view: ReviewView | null;
+  view: CandidateReviewView | null;
 }
-export interface ReviewBridge {
+export interface CandidateReviewBridge {
   startReview?(input: {
     review_id: string;
     date: string;
     candidate_id: string;
-  }): Promise<ReviewView>;
+  }): Promise<CandidateReviewView>;
   decideReview?(input: {
     review_id: string;
     operation_id: string;
@@ -46,6 +46,6 @@ export interface ReviewBridge {
     action: "accept" | "reject";
     expected_revision: Revision | null;
     expected_set_digest: string;
-  }): Promise<ReviewDecision>;
+  }): Promise<CandidateReviewDecision>;
   endReview?(reviewId: string): Promise<void>;
 }

@@ -1,9 +1,10 @@
-import { AuthenticError, type Bridge, type ProfileInfo } from "../bridge";
+import type { SnapshotJob } from "../jobs";
+import { AuthenticError, type Bridge } from "../bridge";
+import { type ProfileInfo } from "../ai-agents/contracts";
 import { IllustratedCandidates } from "./candidates";
-import type { AIActivitiesState } from "../ai-activities/store";
 import type { GlobalMessagesStore } from "../global-messages/store";
 import type { NavigationModel } from "../navigation/model";
-import { payloadBytes, type SessionBudget } from "../navigation/budget";
+import { payloadBytes, type SessionBudget } from "../session-budget";
 import {
   illustratedRunning,
   type ImageEngines,
@@ -22,7 +23,13 @@ export interface IllustratedState {
   deleting: boolean;
   confirmation: { date: string; version: string } | null;
 }
-/** Catalog/admission only: durable tab payloads belong to ResourceCoordinator and jobs to AIActivitiesRuntime. */
+/** The part of the shared job observations this feature reads. */
+export interface ObservedJobs {
+  readonly scope: string | null;
+  readonly stale: boolean;
+  readonly jobs: ReadonlyMap<string, { job: SnapshotJob }>;
+}
+/** Catalog/admission only: durable tab payloads belong to ResourceCoordinator and jobs to ActivitiesRuntime. */
 export class IllustratedController {
   readonly candidates: IllustratedCandidates;
   state: IllustratedState = {
@@ -114,7 +121,7 @@ export class IllustratedController {
     private model: NavigationModel,
     private messages: GlobalMessagesStore,
     private budget: SessionBudget,
-    private activities: () => AIActivitiesState,
+    private activities: () => ObservedJobs,
     private admitted: (id: string) => void,
     private flush: (date: string) => Promise<boolean>,
   ) {
@@ -332,7 +339,7 @@ export class IllustratedController {
     )
       return "Resolve the Authentic save problem before creating Illustrated diary.";
     if (source?.buffer.composing || source?.buffer.reviewing)
-      return "Finish composition or review before creating Illustrated diary.";
+      return "Finish composition or Candidate review before creating Illustrated diary.";
     if (!locale) return "Choose a Writing Language in Settings.";
     if (!profile) return "Choose a Generation profile in Settings.";
     if (

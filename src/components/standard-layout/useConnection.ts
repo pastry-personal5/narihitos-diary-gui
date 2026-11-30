@@ -2,7 +2,7 @@ import type { IllustratedController } from "../../application/illustrated/contro
 import type { TrashCoordinator } from "../../application/trash/coordinator";
 import type { GlobalMessagesStore } from "../../application/global-messages/store";
 import { useEffect, useRef, useState } from "react";
-import type { AIActivitiesRuntime } from "../../application/ai-activities/runtime";
+import type { ActivitiesRuntime } from "../../application/activities/runtime";
 import type { Bridge, Connection } from "../../application/bridge";
 import {
   rememberedChat,
@@ -10,8 +10,8 @@ import {
 } from "../../application/ai-chat/controller";
 import type { GenerationController } from "../../application/generation/controller";
 import type { NavigationModel } from "../../application/navigation/model";
-import type { ReviewController } from "../../application/review/controller";
-import { sourceImportAdvice } from "../../application/sourceAdvice";
+import type { CandidateReviewController } from "../../application/candidate-review/controller";
+import { sourceImportAdvice } from "../../application/source-advice";
 
 /** Connects in the background, wires server events to the controllers and reconnects with backoff. */
 export function useConnection(
@@ -32,8 +32,8 @@ export function useConnection(
     messages: GlobalMessagesStore;
     chat: AIChatController;
     generator: GenerationController;
-    activity: AIActivitiesRuntime;
-    review: ReviewController;
+    activity: ActivitiesRuntime;
+    review: CandidateReviewController;
     illustrated?: IllustratedController;
   },
 ) {

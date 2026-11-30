@@ -17,7 +17,7 @@ import {
 } from "../src/application/generation/candidates";
 import { candidateKey } from "../src/application/generation/contracts";
 import { ResourceCoordinator } from "../src/application/navigation/resources";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { FakeBuffer, FakeBuffers } from "./fake-buffers";
 import { navigationFake } from "./navigation-fake";
 import { generationServer } from "./generation-fake";

@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -98,7 +99,7 @@ describe("N01 Standard Layout containment", () => {
     }) as unknown as Bridge;
 
   it("places Global Messages inside the editor column and drives the grid from separators", () => {
-    render(<App bridge={bridge()} />);
+    render(<App adapters={appAdapters} bridge={bridge()} />);
     const messages = screen.getByLabelText("Global Messages");
     const editorColumn = messages.closest(".tabbed-editor");
     expect(editorColumn).toBeTruthy();

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { openOrigin } from "../src/application/ai-activities/open";
+import { openOrigin } from "../src/application/activities/open";
 
 const targets = () => ({
   exportOperation: vi.fn(async () => true),

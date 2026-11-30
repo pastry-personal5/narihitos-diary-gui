@@ -6,7 +6,7 @@ import exportIcloud from "../../assets/toolbar/export-icloud.png";
 import exportNotion from "../../assets/toolbar/export-notion.png";
 import commandPalette from "../../assets/toolbar/command-palette.png";
 import trashRecovery from "../../assets/toolbar/trash-recovery.png";
-import aiActivities from "../../assets/toolbar/ai-activities.png";
+import activities from "../../assets/toolbar/activities.png";
 import save from "../../assets/toolbar/save.png";
 import generate from "../../assets/toolbar/generate.png";
 import paragraphReview from "../../assets/toolbar/paragraph-review.png";
@@ -23,7 +23,7 @@ const ICONS = {
   exportNotion,
   commandPalette,
   trashRecovery,
-  aiActivities,
+  activities,
   save,
   generate,
   paragraphReview,

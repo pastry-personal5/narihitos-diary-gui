@@ -1,10 +1,13 @@
-import type { Revision } from "../application/bridge";
+import { responseChecks } from "./response-checks";
+import type { Revision } from "../application/authentic/contracts";
 import type {
   HunkKind,
-  ReviewDecision,
-  ReviewHunk,
-  ReviewView,
-} from "../application/review/contracts";
+  CandidateReviewDecision,
+  CandidateReviewHunk,
+  CandidateReviewView,
+} from "../application/candidate-review/contracts";
+
+const { record } = responseChecks("Invalid review response");
 
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_HUNKS = 4000;
@@ -13,11 +16,6 @@ const opaque = /^[A-Za-z0-9_-]{1,128}$/;
 const dateText = /^\d{4}-\d{2}-\d{2}$/;
 const kinds: HunkKind[] = ["replace", "insert", "delete"];
 
-function record(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new Error("Invalid review response");
-  return value as Record<string, unknown>;
-}
 function str(value: unknown, max: number, pattern?: RegExp): string {
   if (typeof value !== "string" || value.length > max)
     throw new Error("Invalid review response");
@@ -39,13 +37,13 @@ function revision(value: unknown): Revision | null {
 }
 
 /** Offsets are UTF-16 code units of `body`, ordered and inside it; the client trusts nothing else. */
-export function reviewViewDto(value: unknown): ReviewView {
+export function candidateReviewViewDto(value: unknown): CandidateReviewView {
   const v = record(value);
   const body = str(v.body, MAX_BODY);
   if (!Array.isArray(v.hunks) || v.hunks.length > MAX_HUNKS)
     throw new Error("Invalid review response");
   let last = 0;
-  const hunks = v.hunks.map((raw): ReviewHunk => {
+  const hunks = v.hunks.map((raw): CandidateReviewHunk => {
     const h = record(raw);
     const kind = str(h.kind, 8) as HunkKind;
     const from = offset(h.from),
@@ -80,7 +78,9 @@ export function reviewViewDto(value: unknown): ReviewView {
     hunks,
   };
 }
-export function reviewDecisionDto(value: unknown): ReviewDecision {
+export function candidateReviewDecisionDto(
+  value: unknown,
+): CandidateReviewDecision {
   const d = record(value);
   const receipt =
     d.receipt === null
@@ -96,7 +96,7 @@ export function reviewDecisionDto(value: unknown): ReviewDecision {
             after: str(r.after, 64, hex64),
           };
         })();
-  const view = d.view === null ? null : reviewViewDto(d.view);
+  const view = d.view === null ? null : candidateReviewViewDto(d.view);
   if (!receipt && !view) throw new Error("Invalid review response");
   return { receipt, view };
 }

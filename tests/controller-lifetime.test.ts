@@ -1,5 +1,5 @@
 import { FakeBuffers } from "./fake-buffers";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { describe, expect, it, vi } from "vitest";
 import { createAppControllers } from "../src/application/controllers";
 import type { Bridge } from "../src/application/bridge";
@@ -16,7 +16,7 @@ describe("application controller graph lifetime", () => {
       graph.model,
       graph.trash,
       graph.chat,
-      graph.review,
+      graph.candidateReview,
       graph.generator,
       graph.activity,
       graph.exporter,
@@ -60,7 +60,7 @@ describe("application controller graph lifetime", () => {
 });
 
 it("preserves typing that arrives while candidate review is starting", async () => {
-  const { reviewFake, view } = await import("./review-fake");
+  const { reviewFake, view } = await import("./candidate-review-fake");
   const f = reviewFake();
   const graph = createAppControllers(
     f.bridge,
@@ -90,7 +90,7 @@ it("preserves typing that arrives while candidate review is starting", async () 
     buffer.text = "Typed during the request";
     return view();
   });
-  expect(await graph.review.start("2026-11-07", "job-1")).toBe(false);
+  expect(await graph.candidateReview.start("2026-11-07", "job-1")).toBe(false);
   expect(buffer.getText()).toBe("Typed during the request");
   expect(buffer.reviewing).toBe(false);
   expect(f.calls.endReview).toHaveBeenCalled();

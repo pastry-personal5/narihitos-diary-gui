@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthenticError, type ClientEvent } from "../src/application/bridge";
 import { GenerationController } from "../src/application/generation/controller";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { generationServer } from "./generation-fake";
 const controllers: GenerationController[] = [];
 function deferred<T>() {

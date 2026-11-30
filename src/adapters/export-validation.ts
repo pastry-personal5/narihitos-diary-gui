@@ -1,3 +1,4 @@
+import { responseChecks } from "./response-checks";
 import type {
   ExportPreview,
   ExportReason,
@@ -6,13 +7,8 @@ import type {
   StartExportOutcome,
 } from "../application/export/contracts";
 
-function bad(): never {
-  throw new Error("Invalid export response");
-}
-function record(v: unknown): Record<string, unknown> {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return bad();
-  return v as Record<string, unknown>;
-}
+const { bad, record } = responseChecks("Invalid export response");
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function str(v: unknown, max: number, pattern?: RegExp): string {
   if (typeof v !== "string" || !v.length || v.length > max) return bad();

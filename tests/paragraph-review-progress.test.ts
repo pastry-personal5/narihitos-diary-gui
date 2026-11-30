@@ -6,10 +6,11 @@ import type {
   ParagraphReviewRequest,
 } from "../src/application/paragraph-review/contracts";
 import { ChatParagraphReviewer } from "../src/adapters/paragraph-review/chat-reviewer";
-import { AgentProgressMessages } from "../src/application/ai-activities/progress-messages";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
+import { AgentProgressMessages } from "../src/application/activities/progress-messages";
+import { ActivitiesStore } from "../src/application/activities/store";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
-import type { Bridge, ChatSnapshot } from "../src/application/bridge";
+import type { Bridge } from "../src/application/bridge";
+import type { ChatSnapshot } from "../src/application/ai-chat/contracts";
 
 const disposables: { dispose(): void }[] = [];
 afterEach(() => {
@@ -48,7 +49,7 @@ function setup(preferences: Record<string, boolean> = {}) {
     closeChat: vi.fn(async () => {}),
   } satisfies Partial<Bridge>;
   const messages = new GlobalMessagesStore();
-  const activity = new AIActivitiesStore();
+  const activity = new ActivitiesStore();
   activity.event({
     kind: "job_snapshot",
     instance_id: "i",
@@ -105,7 +106,7 @@ it("reports Review preparation and actual request/response stages every two seco
   await vi.advanceTimersByTimeAsync(2000);
   expect(s.messages.items).toHaveLength(1);
   expect(s.messages.items[0].text).toContain(
-    "review-profile · Review · job review-job · turn",
+    "review-profile · Paragraph Review · job review-job · turn",
   );
   expect(s.messages.items[0].text).toContain("request: starting AI Agent");
   s.phase("waiting_for_output");
@@ -113,7 +114,8 @@ it("reports Review preparation and actual request/response stages every two seco
   expect(s.messages.items.at(-1)?.text).toContain("response: waiting");
   await vi.advanceTimersByTimeAsync(2000);
   expect(
-    s.messages.items.filter((m) => m.text.includes(" · Review")).length,
+    s.messages.items.filter((m) => m.text.includes(" · Paragraph Review"))
+      .length,
   ).toBe(3);
   s.phase("receiving_output");
   await vi.advanceTimersByTimeAsync(2000);

@@ -1,3 +1,4 @@
+import { responseChecks } from "./response-checks";
 import type {
   TrashAcknowledged,
   TrashMember,
@@ -8,13 +9,8 @@ import type {
   TrashResult,
   TrashState,
 } from "../application/trash/contracts";
-function bad(): never {
-  throw new Error("Invalid Trash response");
-}
-function record(v: unknown): Record<string, unknown> {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return bad();
-  return v as Record<string, unknown>;
-}
+
+const { bad, list, record } = responseChecks("Invalid Trash response");
 function text(v: unknown, max: number): string {
   if (
     typeof v !== "string" ||
@@ -42,10 +38,6 @@ function integer(v: unknown, min = 0): number {
   if (!Number.isSafeInteger(v) || (v as number) < min) return bad();
   return v as number;
 }
-function array(v: unknown, max: number): unknown[] {
-  if (!Array.isArray(v) || v.length > max) return bad();
-  return v;
-}
 function choice<T extends string>(v: unknown, choices: readonly T[]): T {
   if (typeof v !== "string" || !choices.includes(v as T)) return bad();
   return v as T;
@@ -64,7 +56,7 @@ function label(v: unknown): string {
   return s;
 }
 function members(v: unknown): TrashMember[] {
-  const rows = array(v, 2);
+  const rows = list(v, 2);
   if (rows.length !== 2) return bad();
   return rows.map((v, i) => {
     const d = record(v),
@@ -103,7 +95,7 @@ function members(v: unknown): TrashMember[] {
   });
 }
 function ordinals(v: unknown): number[] {
-  const rows = array(v, 2).map((v) => integer(v));
+  const rows = list(v, 2).map((v) => integer(v));
   if (!rows.length || rows.some((n, i) => n > 1 || (i > 0 && rows[i - 1] >= n)))
     return bad();
   return rows;
@@ -164,7 +156,7 @@ export function trashResultDto(v: unknown): TrashResult {
 }
 export function trashPageDto(v: unknown): TrashPage {
   const d = record(v),
-    operations = array(d.operations, 100).map(trashResultDto);
+    operations = list(d.operations, 100).map(trashResultDto);
   if (
     operations.some((o) => o.state === "succeeded") ||
     new Set(operations.map((o) => o.operation_id)).size !== operations.length

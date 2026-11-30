@@ -1,17 +1,13 @@
+import { responseChecks } from "./response-checks";
 import { importJobDto } from "./navigation-validation";
+import type { IllustratedEntry } from "../application/illustrated-entry";
 import type {
-  IllustratedEntry,
   ImageEngine,
   ImageEngines,
 } from "../application/illustrated/contracts";
 import { civilDate } from "./navigation-validation";
-const bad = (): never => {
-  throw new Error("Invalid Illustrated response");
-};
-const obj = (v: unknown): Record<string, unknown> =>
-  v !== null && typeof v === "object" && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : bad();
+
+const { bad, record } = responseChecks("Invalid Illustrated response");
 const id = (v: unknown): string =>
   typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(v) ? v : bad();
 const uuid = (v: unknown): string =>
@@ -35,7 +31,7 @@ function text(v: unknown, max: number, empty = false): string {
     : bad();
 }
 export function illustratedDatesDto(value: unknown): string[] {
-  const v = obj(value);
+  const v = record(value);
   if (!Array.isArray(v.dates) || v.dates.length > 3660000) return bad();
   const dates = v.dates.map(civilDate);
   if (dates.some((d, i) => i > 0 && dates[i - 1] >= d)) return bad();
@@ -45,7 +41,7 @@ export function illustratedEntryDto(
   value: unknown,
   date: string,
 ): IllustratedEntry {
-  const v = obj(value);
+  const v = record(value);
   if (
     civilDate(v.date) !== date ||
     !Array.isArray(v.photos) ||
@@ -54,7 +50,7 @@ export function illustratedEntryDto(
   )
     return bad();
   const photos = v.photos.map((value, i) => {
-    const p = obj(value);
+    const p = record(value);
     if (p.file !== `${String(i + 1).padStart(2, "0")}.png`) return bad();
     return {
       file: p.file as string,
@@ -78,7 +74,7 @@ export function illustratedEntryDto(
   };
 }
 export function imageEngineDto(value: unknown): ImageEngine {
-  const v = obj(value);
+  const v = record(value);
   if (
     !["unchecked", "ready", "unavailable", "busy"].includes(
       v.status as string,
@@ -100,7 +96,7 @@ export function imageEngineDto(value: unknown): ImageEngine {
   };
 }
 export function imageEnginesDto(value: unknown): ImageEngines {
-  const v = obj(value);
+  const v = record(value);
   if (
     !Array.isArray(v.image_engines) ||
     v.image_engines.length > 64 ||
@@ -137,7 +133,7 @@ export function illustratedPhotoDto(value: unknown): Uint8Array {
 }
 
 export function illustratedAcceptedDto(value: unknown): { job_id: string } {
-  return { job_id: importJobDto(obj(value).job).id };
+  return { job_id: importJobDto(record(value).job).id };
 }
 
 export function illustratedCandidatesDto(

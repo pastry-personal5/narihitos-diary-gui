@@ -1,5 +1,5 @@
-import type { Revision } from "../bridge";
-import type { SnapshotJob } from "../events";
+import type { GenerationProgress } from "../jobs";
+import type { SnapshotJob } from "../jobs";
 export interface GenerationInput {
   request_id: string;
   date: string;
@@ -7,31 +7,6 @@ export interface GenerationInput {
   profile: string;
   locale: string;
   count: number;
-}
-export interface GenerationProgress {
-  kind: "generation";
-  job_id: string;
-  request_id: string;
-  instance_id: string;
-  session_id: string;
-  origin_date: string;
-  profile_id: string;
-  locale: string;
-  baseline_revision: Revision | null;
-  candidate_index: number | null;
-  requested_count: number;
-  finished_count: number;
-  ready_count: number;
-  failed_count: number;
-  cancelled_count: number;
-  not_started_count: number;
-  phase: string | null;
-  elapsed_ms: number;
-  silence_ms?: number;
-  last_agent_activity_at: number | null;
-  cancellation_requested: boolean;
-  candidate_ids: string[];
-  error_code: string | null;
 }
 export interface CandidateSlot {
   index: number;

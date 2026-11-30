@@ -63,8 +63,8 @@ Map context exhaustion, unavailable assets, unsupported language, refusal/guardr
 The composition root [App](../../src/components/App.tsx) uses one application
 [controller graph](../../src/application/controllers.ts) per bridge. The graph
 constructs NavigationModel, GlobalMessagesStore, SourceTrashController /
-TrashCoordinator, AIChatController, GenerationController, ReviewController,
-ExportController and AIActivitiesRuntime. Graph-specific leases defer final
+TrashCoordinator, AIChatController, GenerationController,
+CandidateReviewController, ExportController and ActivitiesRuntime. Graph-specific leases defer final
 teardown through React StrictMode rehearsal; replacement of a bridge disposes
 the old graph independently. Hooks subscribe and translate input rather than
 constructing another business-state lifecycle.
@@ -76,7 +76,7 @@ Activities does not replace controllers. Navigation owns calendar/import
 selection and retained resources, receives a message sink, and publishes source
 move reconciliation. SourceTrashController coordinates deletion guards and
 recovery separately from navigation. GlobalMessagesStore owns only bounded
-notices. AIActivitiesRuntime observes jobs of every kind independently of mounted
+notices. ActivitiesRuntime observes jobs of every kind independently of mounted
 feature panes, and its store is the one announcer of job outcomes (exports,
 imports and paragraph-review failure included); feature controllers keep only
 click-time refusals and editor results. Settings and AI Agents consume application interfaces; shared
@@ -84,7 +84,10 @@ profile wording lives in application, outside the polling hook.
 
 The outer [controller hook](../../src/components/useAppControllers.ts) creates
 one shared SessionBudget and a [CodeMirror buffer collection](../../src/editor/resource-buffers.ts),
-then injects them into the application graph. Application code depends on
+then injects them into the application graph. The
+[composition root](../../src/composition.ts) supplies the adapters, such as the
+photo loader and the Paragraph Review AI, so components and editor code never
+import an adapter. Application code depends on
 [buffer ports](../../src/application/editor/buffers.ts), never CodeMirror or a
 DOM host. The collection selects the active retained buffer and owns attachment;
 resource identity and transition ordering stay in ResourceCoordinator. Closing

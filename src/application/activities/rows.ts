@@ -1,11 +1,11 @@
-import type { JobKind, SnapshotJob } from "../events";
+import type { JobKind, SnapshotJob } from "../jobs";
 import { exportMessage, exportReasonText } from "../export/controller";
-import { agentProgress } from "./progress";
+import { agentProgress } from "../jobs";
 
 /** One label per kind; "Illustrated" is the agent-lane text job, "Illustrated photo" a render. */
 export const KIND_LABEL: Record<JobKind, string> = {
   chat: "AI Chat",
-  paragraph_review: "Paragraph review",
+  paragraph_review: "Paragraph Review",
   generation: "Generation",
   illustrated: "Illustrated",
   illustrated_render: "Illustrated photo",
@@ -37,7 +37,7 @@ export const paused = (job: SnapshotJob) =>
 export const uncertain = (job: SnapshotJob) =>
   job.progress?.kind === "export" && job.progress.uncertain;
 
-/** The most useful progress fact for a row (Q1). */
+/** The most useful progress fact for a row. */
 export function rowFact(job: SnapshotJob): string {
   const p = job.progress;
   if (job.state === "queued")
@@ -99,7 +99,7 @@ export interface Announcement {
   /** A pause or unknown outcome, which the Export dialog shows when it is working on that operation. */
   handoff?: true;
 }
-/** Whether a finished (or paused) job stays unread until seen (Q13). */
+/** Whether a finished (or paused) job stays unread until seen. */
 export function needsAttention(job: SnapshotJob): boolean {
   if (resultKind(job.kind)) return !live(job);
   if (isExport(job)) return job.state === "failed" || paused(job);
@@ -122,7 +122,7 @@ export function announce(job: SnapshotJob): Announcement | null {
       };
     case "paragraph_review":
       // Success is the inline suggestion; the review controller reports editor results,
-      // including "Entry changed while queued" for an `input_changed` failure (Q8).
+      // including the message for an `input_changed` failure.
       if (
         job.state === "failed" &&
         !(
@@ -134,13 +134,13 @@ export function announce(job: SnapshotJob): Announcement | null {
           text:
             job.progress?.kind === "paragraph_review" &&
             job.progress.error_code === "timeout"
-              ? "Paragraph review timed out. Your Draft is unchanged; try again."
-              : "Paragraph review could not finish. Your Draft is unchanged; try again.",
+              ? "Paragraph Review timed out. Your Authentic diary is unchanged; try again."
+              : "Paragraph Review could not finish. Your Authentic diary is unchanged; try again.",
           severity: "error",
         };
       if (job.state === "cancelled")
         return {
-          text: "Paragraph review cancelled. Your Draft is unchanged.",
+          text: "Paragraph Review cancelled. Your Authentic diary is unchanged.",
           severity: "info",
         };
       return null;
@@ -213,7 +213,7 @@ function exportAnnouncement(
 
 export type ActivityRow<R extends { job: SnapshotJob }> =
   | { kind: "job"; record: R }
-  /** Queued renders of one date collapse into one row (Q7). */
+  /** Queued renders of one date collapse into one row. */
   | { kind: "renders"; date: string; count: number };
 export interface ActivityGroup<R extends { job: SnapshotJob }> {
   title: "Happening now" | "Queued" | "Finished";

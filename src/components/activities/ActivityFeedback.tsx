@@ -2,11 +2,11 @@ import type { ParagraphReviewController } from "../../application/paragraph-revi
 import {
   AgentProgressMessages,
   agentProgressEnabled,
-} from "../../application/ai-activities/progress-messages";
-import { agentProgress } from "../../application/ai-activities/progress";
+} from "../../application/activities/progress-messages";
+import { agentProgress } from "../../application/jobs";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import type { AIActivitiesStore } from "../../application/ai-activities/store";
-import type { Announcement } from "../../application/ai-activities/rows";
+import type { ActivitiesStore } from "../../application/activities/store";
+import type { Announcement } from "../../application/activities/rows";
 import {
   GENERATION_MESSAGE,
   type GenerationController,
@@ -14,7 +14,7 @@ import {
 import type { AIChatController } from "../../application/ai-chat/controller";
 import type { GlobalMessagesStore } from "../../application/global-messages/store";
 /** Global Messages is the single polite announcement source for integrated AI work. */
-export function AIActivityFeedback({
+export function ActivityFeedback({
   activity,
   generator,
   chat,
@@ -24,7 +24,7 @@ export function AIActivityFeedback({
   review,
   exportSpeaks,
 }: {
-  activity: AIActivitiesStore;
+  activity: ActivitiesStore;
   generator: GenerationController;
   chat: AIChatController;
   messages: GlobalMessagesStore;

@@ -1,14 +1,12 @@
+import type {
+  PhotoLease,
+  PhotoLoader,
+} from "../application/illustrated/photos";
 import type { Bridge } from "../application/bridge";
-import type { SessionBudget } from "../application/navigation/budget";
+import type { SessionBudget } from "../application/session-budget";
 
-export interface PhotoLease {
-  url: string;
-  width: number;
-  height: number;
-  release(): void;
-}
 /** One transport at a time; retained PNGs share the session budget. Decoded RGBA has a separate 256 MiB ceiling. */
-export class IllustratedPhotos {
+export class IllustratedPhotos implements PhotoLoader {
   private tail: Promise<unknown> = Promise.resolve();
   private decoded = 0;
   private serial = 0;

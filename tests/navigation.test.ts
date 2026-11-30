@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthenticError } from "../src/application/bridge";
 import { ImportController } from "../src/application/navigation/imports";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import type {
   ImportPage,
   NavigationBridge,

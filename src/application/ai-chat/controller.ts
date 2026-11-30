@@ -1,13 +1,9 @@
-import { PreviewBuffer } from "../ai-activities/preview";
-import { SessionBudget, payloadBytes } from "../navigation/budget";
-import type { ChatProgress } from "../ai-activities/progress";
-import {
-  AuthenticError,
-  type Bridge,
-  type ChatDocumentSnapshot,
-  type ChatSnapshot,
-  type ProfileInfo,
-} from "../bridge";
+import { PreviewBuffer } from "./preview";
+import { SessionBudget, payloadBytes } from "../session-budget";
+import type { ChatProgress } from "../jobs";
+import { AuthenticError, type Bridge } from "../bridge";
+import { type ChatDocumentSnapshot, type ChatSnapshot } from "./contracts";
+import { type ProfileInfo } from "../ai-agents/contracts";
 import type { StreamEvent } from "../events";
 
 /** Plain text for the closed codes a chat action or turn may report. */
@@ -15,8 +11,8 @@ export const CHAT_MESSAGE: Record<string, string> = {
   session_limit:
     "There is not enough session space. Close unused tabs or discard results, then retry reading the chat.",
   busy: "This chat already has a queued or running reply.",
-  input_changed: "Entry changed while queued — start again.",
-  review_active: "Finish the active Draft review before trying again.",
+  input_changed: "Authentic diary changed while queued — start again.",
+  review_active: "Finish the active Candidate review before trying again.",
   engine_busy: "The image engine is busy. Re-roll this slot when it is ready.",
   profile_unavailable:
     "The queued profile is unavailable. Check Settings and start again.",

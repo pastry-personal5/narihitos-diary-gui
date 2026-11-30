@@ -1,4 +1,4 @@
-import type { SnapshotJob } from "../events";
+import type { SnapshotJob } from "../jobs";
 
 export interface OpenTargets {
   exportOperation(operationId: string): Promise<boolean>;

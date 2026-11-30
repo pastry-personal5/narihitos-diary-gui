@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { AIActivityStatus } from "../src/components/ai-activities/AIActivityStatus";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
+import { StatusLineActivity } from "../src/components/activities/StatusLineActivity";
+import { ActivitiesStore } from "../src/application/activities/store";
 import { generationView } from "./generation-fixtures";
 
 afterEach(cleanup);
 it("shows brief live activity and never claims stale work is still running", () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   const v = generationView();
   const baseline = (jobs = [{ ...v.job, progress: v.progress }]) =>
     act(() =>
@@ -21,14 +21,14 @@ it("shows brief live activity and never claims stale work is still running", () 
       }),
     );
   baseline([]);
-  const ui = render(<AIActivityStatus store={store} />);
+  const ui = render(<StatusLineActivity store={store} />);
   const status = () => screen.getByLabelText("Activities status").textContent;
   expect(status()).toBe("Idle");
   ui.rerender(
-    <AIActivityStatus store={store} preparing="Sending AI Chat message" />,
+    <StatusLineActivity store={store} preparing="Sending AI Chat message" />,
   );
   expect(status()).toBe("Sending AI Chat message");
-  ui.rerender(<AIActivityStatus store={store} />);
+  ui.rerender(<StatusLineActivity store={store} />);
   baseline();
   expect(status()).toBe("Running generation for 2026-11-06");
   act(() =>

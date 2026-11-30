@@ -1,12 +1,8 @@
 import { useSyncExternalStore } from "react";
-import type { AIActivitiesStore } from "../../application/ai-activities/store";
-import { agentProgress } from "../../application/ai-activities/progress";
-import {
-  KIND_LABEL,
-  jobDate,
-  paused,
-} from "../../application/ai-activities/rows";
-import type { SnapshotJob } from "../../application/events";
+import type { ActivitiesStore } from "../../application/activities/store";
+import { agentProgress } from "../../application/jobs";
+import { KIND_LABEL, jobDate, paused } from "../../application/activities/rows";
+import type { SnapshotJob } from "../../application/jobs";
 
 /** One line for the first active job of any kind. */
 function line(job: SnapshotJob) {
@@ -36,11 +32,11 @@ function line(job: SnapshotJob) {
   return `${verb} ${what}${date ? ` for ${date}` : ""}${photo}`;
 }
 
-export function AIActivityStatus({
+export function StatusLineActivity({
   store,
   preparing,
 }: {
-  store: AIActivitiesStore;
+  store: ActivitiesStore;
   preparing?: string;
 }) {
   const state = useSyncExternalStore(store.subscribe, () => store.state);

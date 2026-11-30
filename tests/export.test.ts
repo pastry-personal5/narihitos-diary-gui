@@ -151,7 +151,7 @@ describe("export controller", () => {
         target: "icloud",
       }),
     );
-    // Activities announces the outcome (M40 Q2).
+    // Activities announces the outcome.
     expect(notes).toEqual([]);
     expect(c.getSnapshot().announcement).toBe("Export finished.");
     expect(c.getSnapshot().phase).toBe("idle");
@@ -286,7 +286,7 @@ describe("export recovery and truthful status", () => {
     await c.start("2026-11-05");
     expect(polls).toBe(121);
     expect(c.getSnapshot().phase).toBe("idle");
-    // Activities announces the outcome (M40 Q2).
+    // Activities announces the outcome.
     expect(notes).toEqual([]);
     expect(c.getSnapshot().announcement).toBe("Export finished.");
   });

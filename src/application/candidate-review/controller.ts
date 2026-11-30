@@ -1,27 +1,28 @@
-import { AuthenticError, type Bridge, type Revision } from "../bridge";
-import type { ReviewView } from "./contracts";
+import { AuthenticError, type Bridge } from "../bridge";
+import { type Revision } from "../authentic/contracts";
+import type { CandidateReviewView } from "./contracts";
 
-export interface ReviewEditor {
+export interface CandidateReviewEditor {
   /** Settles the date's Authentic queue; true when nothing is pending or failed. */
   flush(date: string): Promise<boolean>;
   /** Opens the date's Authentic tab and shows the review in it, or clears it with null. */
   show(
     date: string,
-    view: ReviewView | null,
+    view: CandidateReviewView | null,
     decide: (hunk: string, action: "accept" | "reject") => void,
   ): Promise<boolean>;
   /** Asks the Authentic session to rescan and adopt the saved text. */
   reload(date: string): void;
 }
-export interface ReviewState {
-  view: ReviewView | null;
+export interface CandidateReviewState {
+  view: CandidateReviewView | null;
   busy: boolean;
   invalidated: boolean;
   uncertain: boolean;
   error: string | null;
   announcement: string;
 }
-export const EMPTY_REVIEW_STATE: ReviewState = {
+export const EMPTY_CANDIDATE_REVIEW_STATE: CandidateReviewState = {
   view: null,
   busy: false,
   invalidated: false,
@@ -29,19 +30,20 @@ export const EMPTY_REVIEW_STATE: ReviewState = {
   error: null,
   announcement: "",
 };
-export const REVIEW_MESSAGE: Record<string, string> = {
-  stale_baseline: "Entry changed — regenerate to review.",
-  review_invalidated: "Entry changed — regenerate to review.",
+export const CANDIDATE_REVIEW_MESSAGE: Record<string, string> = {
+  stale_baseline: "Authentic diary changed — regenerate to review.",
+  review_invalidated: "Authentic diary changed — regenerate to review.",
   review_unsupported:
     "This text cannot be split into reviewable paragraphs. Use the candidate text directly.",
-  review_limit: "This entry is too large to review paragraph by paragraph.",
-  review_active: "Finish the review of this date first.",
-  authentic_save: "Resolve the Entry save problem before reviewing.",
+  review_limit: "This Authentic diary is too large for Candidate review.",
+  review_active: "Finish the Candidate review for this date first.",
+  authentic_save:
+    "Resolve the Authentic diary's save problem before Candidate review.",
   busy: "Another change is being saved. Try again in a moment.",
   outcome_uncertain:
     "The result of the last change is unknown. Retry the same change to confirm it.",
   decided: "That change was already decided.",
-  unavailable: "Review is unavailable.",
+  unavailable: "Candidate review is unavailable.",
   failed: "The change could not be saved. Your saved text is unchanged.",
 };
 const INVALIDATING = new Set([
@@ -56,17 +58,17 @@ const same = (a: Revision | null, b: Revision | null) =>
 const code = (e: unknown) =>
   e instanceof AuthenticError ? e.code : "unavailable";
 
-/** One paragraph review at a time. Accepted text is saved by the server before it is shown as
+/** One Candidate review at a time. Accepted text is saved by the server before it is shown as
  * accepted; the editor shows exactly the server's `body` and never computes offsets itself. */
-export class ReviewController {
-  state: ReviewState = { ...EMPTY_REVIEW_STATE };
+export class CandidateReviewController {
+  state: CandidateReviewState = { ...EMPTY_CANDIDATE_REVIEW_STATE };
   private listeners = new Set<() => void>();
   private op: { hunk: string; action: string; id: string } | null = null;
   private recheck = false;
   private disposed = false;
   constructor(
     private bridge: Bridge,
-    private editor: ReviewEditor,
+    private editor: CandidateReviewEditor,
     private newId = () => crypto.randomUUID(),
   ) {}
   subscribe = (fn: () => void) => {
@@ -76,7 +78,7 @@ export class ReviewController {
     };
   };
   getSnapshot = () => this.state;
-  private set(patch: Partial<ReviewState>) {
+  private set(patch: Partial<CandidateReviewState>) {
     this.state = { ...this.state, ...patch };
     if (!this.disposed) for (const l of this.listeners) l();
   }
@@ -111,8 +113,8 @@ export class ReviewController {
       this.set({
         view,
         announcement: view.hunks.length
-          ? `Review started. ${view.hunks.length} changes to review.`
-          : "Review started. The candidate matches the saved entry.",
+          ? `Candidate review started. ${view.hunks.length} changes to review.`
+          : "Candidate review started. The candidate matches the saved Authentic diary.",
       });
       return true;
     } catch (e) {
@@ -123,7 +125,7 @@ export class ReviewController {
     }
   }
   private fail(error: string) {
-    this.set({ error, announcement: REVIEW_MESSAGE[error] ?? "" });
+    this.set({ error, announcement: CANDIDATE_REVIEW_MESSAGE[error] ?? "" });
     return false;
   }
   private pick = (hunk: string, action: "accept" | "reject") => {
@@ -210,7 +212,7 @@ export class ReviewController {
     }
   }
   /** Remaining suggestions are dropped; accepted text stays saved. */
-  private async invalidate(view: ReviewView) {
+  private async invalidate(view: CandidateReviewView) {
     await this.bridge.endReview!(view.review_id).catch(() => {});
     await this.editor.show(view.date, null, this.pick);
     this.editor.reload(view.date);
@@ -219,7 +221,7 @@ export class ReviewController {
       invalidated: true,
       uncertain: false,
       error: null,
-      announcement: REVIEW_MESSAGE.review_invalidated,
+      announcement: CANDIDATE_REVIEW_MESSAGE.review_invalidated,
     });
   }
   async end(): Promise<boolean> {

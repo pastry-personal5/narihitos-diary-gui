@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { AuthenticError, type Bridge } from "../src/application/bridge";
 import {
-  AuthenticError,
-  type Bridge,
   type ChatSnapshot,
   type ChatTurn,
-  type ProfileInfo,
-} from "../src/application/bridge";
+} from "../src/application/ai-chat/contracts";
+import { type ProfileInfo } from "../src/application/ai-agents/contracts";
 import { AIChatController } from "../src/application/ai-chat/controller";
 
 const cap = { available: true, reason: null };
@@ -305,8 +304,7 @@ it("cancels preparation before send without inference and restores the composer 
 
 it("refuses unaccounted frozen context before starting inference", async () => {
   const s = server();
-  const { SessionBudget } =
-    await import("../src/application/navigation/budget");
+  const { SessionBudget } = await import("../src/application/session-budget");
   const budget = new SessionBudget(64);
   const c = new AIChatController(
     s.bridge,

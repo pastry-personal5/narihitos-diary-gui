@@ -1,4 +1,4 @@
-import type { IllustratedEntry } from "../illustrated/contracts";
+import type { IllustratedEntry } from "../illustrated-entry";
 import type { AuthenticSession } from "../authentic/session";
 import type { SourceBody } from "./contracts";
 import type { ResourceBufferPort } from "../editor/buffers";

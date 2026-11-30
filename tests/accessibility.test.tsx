@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 import { connectFromSettings } from "./server-connection";
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
@@ -106,7 +107,7 @@ async function shell(items: object[] | false = false) {
     listAuthentic: async () => ({ items: [], next_cursor: null }),
     getSymbol: async () => ({ status: "ok" as const, png_base64: "AQ==" }),
   } as unknown as Bridge;
-  const view = render(<App bridge={bridge} />);
+  const view = render(<App adapters={appAdapters} bridge={bridge} />);
   connectFromSettings();
   await screen.findByText("Connected");
   fireEvent.click(screen.getByRole("button", { name: "Go back" }));

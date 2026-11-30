@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -132,7 +133,7 @@ describe("SymbolLabel", () => {
 describe("toolbar bitmaps", () => {
   it("uses distinct custom bitmap buttons with names, tooltips and disabled states", () => {
     const load = vi.fn(async () => ok);
-    render(<App bridge={appBridge(load)} />);
+    render(<App adapters={appAdapters} bridge={appBridge(load)} />);
     const toolbar = screen.getByLabelText("Main Toolbar Strip");
     const buttons = [...toolbar.querySelectorAll("button")];
     expect(buttons).toHaveLength(10);
@@ -170,7 +171,7 @@ describe("toolbar bitmaps", () => {
       ["exportNotion", "Notion", "export-notion"],
       ["commandPalette", "Command palette", "command-palette"],
       ["trashRecovery", "Trash Recovery", "trash-recovery"],
-      ["aiActivities", "Activities", "ai-activities"],
+      ["activities", "Activities", "activities"],
       ["save", "Save", "save"],
       ["generate", "Generate", "generate"],
     ] as const;
@@ -201,7 +202,7 @@ describe("toolbar bitmaps", () => {
     const load = vi.fn(async (): Promise<SymbolResult> => ({
       status: "unsupported",
     }));
-    render(<App bridge={appBridge(load)} />);
+    render(<App adapters={appAdapters} bridge={appBridge(load)} />);
     expect(
       screen
         .getByLabelText("Main Toolbar Strip")
@@ -210,7 +211,7 @@ describe("toolbar bitmaps", () => {
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
   it("keeps accessible names without a symbol bridge", () => {
-    render(<App bridge={appBridge(undefined)} />);
+    render(<App adapters={appAdapters} bridge={appBridge(undefined)} />);
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
 });

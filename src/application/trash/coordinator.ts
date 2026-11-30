@@ -1,5 +1,5 @@
 import { AuthenticError, type Bridge } from "../bridge";
-import { SessionBudget, payloadBytes } from "../navigation/budget";
+import { SessionBudget, payloadBytes } from "../session-budget";
 import type { DeleteBufferBaseline } from "../navigation/resources";
 import type {
   TrashConfirmRequest,

@@ -6,7 +6,7 @@ import {
   ResourceBuffer,
   EditorPayloadPool,
 } from "../src/editor/resource-buffer";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { IllustratedPhotos } from "../src/adapters/illustrated-photos";
 import type { Bridge } from "../src/application/bridge";
 import { illustratedEntry, png, deferred } from "./illustrated-fixtures";

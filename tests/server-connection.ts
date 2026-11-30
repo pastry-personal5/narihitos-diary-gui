@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 
 export function connectFromSettings() {
-  if (!screen.queryByRole("navigation", { name: "Settings sections" })) {
+  if (!screen.queryByRole("navigation", { name: "Settings sidebar" })) {
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   }
   fireEvent.click(screen.getByRole("button", { name: "Server", exact: true }));

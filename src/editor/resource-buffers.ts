@@ -1,11 +1,10 @@
-import type { Bridge } from "../application/bridge";
-import { IllustratedPhotos } from "../adapters/illustrated-photos";
+import type { PhotoLoader } from "../application/illustrated/photos";
 import type {
   ResourceBuffers,
   ResourceBufferPort,
   ResourceEditorHandlers,
 } from "../application/editor/buffers";
-import type { SessionBudget } from "../application/navigation/budget";
+import type { SessionBudget } from "../application/session-budget";
 import { EditorPayloadPool, ResourceBuffer } from "./resource-buffer";
 
 /** Outer editor adapter: retained state belongs to buffers; only this adapter owns the host. */
@@ -14,9 +13,10 @@ export class CodeMirrorBuffers implements ResourceBuffers {
   private readonly buffers = new WeakMap<ResourceBufferPort, ResourceBuffer>();
   private active: ResourceBuffer | null = null;
   private host: HTMLElement | null = null;
-  private readonly photos?: IllustratedPhotos;
-  constructor(budget: SessionBudget, bridge?: Bridge) {
-    if (bridge) this.photos = new IllustratedPhotos(bridge, budget);
+  constructor(
+    budget: SessionBudget,
+    private readonly photos?: PhotoLoader,
+  ) {
     this.pool = new EditorPayloadPool(budget);
   }
   create(

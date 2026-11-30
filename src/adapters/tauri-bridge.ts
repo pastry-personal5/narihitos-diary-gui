@@ -17,8 +17,11 @@ import {
   resolutionDto,
 } from "./navigation-validation";
 import { jobPageDto } from "./activity-validation";
-import { reviewDecisionDto, reviewViewDto } from "./review-validation";
-import { streamEvent } from "../application/events";
+import {
+  candidateReviewDecisionDto,
+  candidateReviewViewDto,
+} from "./candidate-review-validation";
+import { streamEvent } from "./event-validation";
 import {
   exportAckDto,
   exportPageDto,
@@ -218,9 +221,10 @@ export const tauriBridge: Bridge = {
     authentic("read_candidate", { candidateId }, candidateDto),
   discardGeneration: (jobId) =>
     authentic("discard_generation", { jobId }, () => undefined),
-  startReview: (input) => authentic("start_review", { input }, reviewViewDto),
+  startReview: (input) =>
+    authentic("start_review", { input }, candidateReviewViewDto),
   decideReview: (input) =>
-    authentic("decide_review", { input }, reviewDecisionDto),
+    authentic("decide_review", { input }, candidateReviewDecisionDto),
   endReview: (reviewId) =>
     authentic("end_review", { reviewId }, () => undefined),
   getUserSettings: () =>

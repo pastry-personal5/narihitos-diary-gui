@@ -7,7 +7,7 @@ import type { UserSettings } from "../../application/bridge";
 import { AuthenticEditor } from "./AuthenticEditor";
 import { CandidateEditor, GenerationControls } from "./CandidateEditor";
 import { GlobalMessages } from "../global-messages/GlobalMessages";
-import { ReviewControls } from "../paragraph-review/ReviewControls";
+import { ReviewControls } from "../candidate-review/ReviewControls";
 import { PaneSeparator } from "../standard-layout/PaneSeparator";
 import { SymbolLabel } from "../Symbol";
 import { saveOff } from "../../application/navigation/resources";
@@ -25,7 +25,7 @@ interface Props {
   active: Actions["active"];
   activeView: Actions["activeView"];
   editorHost: ComponentProps<typeof AuthenticEditor>["hostRef"];
-  review: Controllers["review"];
+  review: Controllers["candidateReview"];
   connected: boolean;
   storage: boolean;
   messageHeight: number;

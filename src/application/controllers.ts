@@ -1,10 +1,10 @@
 import { IllustratedController } from "./illustrated/controller";
 import type { ResourceBuffers } from "./editor/buffers";
-import type { SessionBudget } from "./navigation/budget";
+import type { SessionBudget } from "./session-budget";
 import { SourceTrashController } from "./trash/source-controller";
 import { GlobalMessagesStore } from "./global-messages/store";
 import type { Bridge } from "./bridge";
-import { AIActivitiesRuntime } from "./ai-activities/runtime";
+import { ActivitiesRuntime } from "./activities/runtime";
 import { AIChatController } from "./ai-chat/controller";
 import { ExportController } from "./export/controller";
 import { GenerationController } from "./generation/controller";
@@ -13,7 +13,7 @@ import {
   settleAuthentic,
 } from "./generation/navigation";
 import { NavigationModel } from "./navigation/model";
-import { ReviewController } from "./review/controller";
+import { CandidateReviewController } from "./candidate-review/controller";
 import { ParagraphReviewController } from "./paragraph-review/controller";
 import type { ParagraphReviewer } from "./paragraph-review/contracts";
 
@@ -62,7 +62,7 @@ export function createAppControllers(
     () => crypto.randomUUID(),
     budget,
   );
-  const review = new ReviewController(bridge, {
+  const candidateReview = new CandidateReviewController(bridge, {
     flush: settleAuthentic(model),
     show: async (date, view, decide) => {
       if (view && !(await model.resources.openAuthentic(date))) return false;
@@ -77,7 +77,7 @@ export function createAppControllers(
       )
         return false;
       try {
-        r.buffer.setReview(view, decide);
+        r.buffer.setCandidateReview(view, decide);
       } catch {
         return false;
       }
@@ -88,13 +88,13 @@ export function createAppControllers(
         .get(`authentic:${date}`)
         ?.session?.invalidated(),
   });
-  const unguard = model.guardDateChange(() => review.end());
+  const unguard = model.guardDateChange(() => candidateReview.end());
   const generator = new GenerationController(
     bridge,
     generationPreparation(
       model,
       () => chat.running,
-      async (date) => review.date !== date || review.end(),
+      async (date) => candidateReview.date !== date || candidateReview.end(),
     ),
     budget,
   );
@@ -106,11 +106,12 @@ export function createAppControllers(
     () => activity.store.state,
     (id) => activity.refresh(id),
     async (date) => {
-      if (review.date === date && !(await review.end())) return false;
+      if (candidateReview.date === date && !(await candidateReview.end()))
+        return false;
       return settleAuthentic(model)(date);
     },
   );
-  const activity = new AIActivitiesRuntime(
+  const activity = new ActivitiesRuntime(
     bridge,
     (job) => {
       if (job.progress?.kind === "generation")
@@ -158,7 +159,7 @@ export function createAppControllers(
     exporter.dispose();
     generator.dispose();
     chat.dispose();
-    review.dispose();
+    candidateReview.dispose();
     trash.dispose();
     model.dispose();
   };
@@ -168,7 +169,7 @@ export function createAppControllers(
     sourceTrash,
     trash,
     chat,
-    review,
+    candidateReview,
     paragraphReview,
     generator,
     activity,

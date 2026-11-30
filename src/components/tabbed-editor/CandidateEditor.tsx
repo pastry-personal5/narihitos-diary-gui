@@ -8,9 +8,9 @@ import {
 } from "../../application/generation/controller";
 import { ModalDialog } from "../ModalDialog";
 import {
-  EMPTY_REVIEW_STATE,
-  type ReviewController,
-} from "../../application/review/controller";
+  EMPTY_CANDIDATE_REVIEW_STATE,
+  type CandidateReviewController,
+} from "../../application/candidate-review/controller";
 import { useControllerSnapshot } from "../useControllerSnapshot";
 export function GenerationControls({
   controller,
@@ -158,10 +158,10 @@ export function CandidateEditor({
   controller: GenerationController;
   resources: ResourceCoordinator;
   messages: GlobalMessagesStore;
-  review?: ReviewController;
+  review?: CandidateReviewController;
 }) {
   const state = useGeneration(controller);
-  const reviewing = useControllerSnapshot(review, EMPTY_REVIEW_STATE);
+  const reviewing = useControllerSnapshot(review, EMPTY_CANDIDATE_REVIEW_STATE);
   const key =
     resources.active?.kind === "candidate" ? resources.activeKey : null;
   const cut = key?.lastIndexOf(":") ?? -1;
@@ -172,7 +172,7 @@ export function CandidateEditor({
   const candidate = slot?.id ? controller.candidate(slot.id) : undefined;
   const status =
     job && slot
-      ? `Candidate ${index} for ${job.date} · ${slot.status.replaceAll("_", " ")}${slot.status === "running" ? " · provisional" : ""} · read-only${job.stale_baseline ? " · Entry changed — regenerate to review" : ""}${slot.status === "ready" && !candidate ? " · Reading candidate…" : ""}${slot.error_code ? ` · ${GENERATION_MESSAGE[slot.error_code] ?? GENERATION_MESSAGE.failed}` : ""}`
+      ? `Candidate ${index} for ${job.date} · ${slot.status.replaceAll("_", " ")}${slot.status === "running" ? " · provisional" : ""} · read-only${job.stale_baseline ? " · Authentic diary changed — regenerate to review" : ""}${slot.status === "ready" && !candidate ? " · Reading candidate…" : ""}${slot.error_code ? ` · ${GENERATION_MESSAGE[slot.error_code] ?? GENERATION_MESSAGE.failed}` : ""}`
       : null;
   const severity = slot?.error_code
     ? "error"
@@ -199,7 +199,7 @@ export function CandidateEditor({
           }
           title={
             job.stale_baseline
-              ? "Entry changed — regenerate to review"
+              ? "Authentic diary changed — regenerate to review"
               : undefined
           }
           onClick={async () => {

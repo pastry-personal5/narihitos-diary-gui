@@ -8,21 +8,15 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
-import { AIActivitiesRuntime } from "../src/application/ai-activities/runtime";
-import {
-  agentProgress,
-  aiProgress,
-} from "../src/application/ai-activities/progress";
-import {
-  announce,
-  groups,
-  rowFact,
-} from "../src/application/ai-activities/rows";
-import { AIActivityDetails } from "../src/components/ai-activities/AIActivityDetails";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { ActivitiesStore } from "../src/application/activities/store";
+import { ActivitiesRuntime } from "../src/application/activities/runtime";
+import { agentProgress } from "../src/application/jobs";
+import { aiProgress } from "../src/adapters/job-validation";
+import { announce, groups, rowFact } from "../src/application/activities/rows";
+import { ActivityList } from "../src/components/activities/ActivityList";
+import { SessionBudget } from "../src/application/session-budget";
 import type { Bridge } from "../src/application/bridge";
-import type { SnapshotJob } from "../src/application/events";
+import type { SnapshotJob } from "../src/application/jobs";
 import { jobPageDto } from "../src/adapters/activity-validation";
 import { generationView } from "./generation-fixtures";
 
@@ -113,7 +107,7 @@ const generation: SnapshotJob = {
   lane: "agent",
   progress: view.progress,
 };
-const snapshot = (store: AIActivitiesStore, jobs: SnapshotJob[]) =>
+const snapshot = (store: ActivitiesStore, jobs: SnapshotJob[]) =>
   store.event({
     kind: "job_snapshot",
     ...scope,
@@ -170,7 +164,7 @@ it("never treats export, render or review progress as agent progress", () => {
 });
 
 it("keeps every kind except harness and finished renders, and imports without progress", () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   snapshot(store, [
     generation,
     exportJob(),
@@ -199,7 +193,7 @@ it("keeps every kind except harness and finished renders, and imports without pr
 });
 
 it("announces each outcome once with its severity, even two in one snapshot", () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   snapshot(store, [exportJob(), importJob(), review()]);
   expect(store.state.announcements).toEqual([]);
   snapshot(store, [
@@ -223,7 +217,7 @@ it("announces each outcome once with its severity, even two in one snapshot", ()
     importJob("succeeded"),
   ]);
   expect(store.state.announcements).toHaveLength(2);
-  // Review: failure and cancel only (Q8).
+  // Review: failure and cancel only.
   expect(announce(review("cancelled"))?.text).toMatch(/cancelled/);
   expect(announce(review("failed"))?.severity).toBe("error");
   expect(announce(review("succeeded"))).toBeNull();
@@ -239,7 +233,7 @@ it("announces each outcome once with its severity, even two in one snapshot", ()
     severity: "error",
     text: expect.stringMatching(/unknown outcome/),
   });
-  const s2 = new AIActivitiesStore();
+  const s2 = new ActivitiesStore();
   snapshot(s2, [exportJob()]);
   const pause = exportJob({
     sequence: 3,
@@ -269,7 +263,7 @@ it("words authentic Notion exports and input-changed reviews by content, and cle
   expect(announce(authentic({ state: "cancelled" }))?.text).toMatch(
     /The Notion section was not changed\.$/,
   );
-  // The review controller says "Entry changed while queued" itself (Q8).
+  // The review controller says "Authentic diary changed while queued" itself.
   expect(
     announce({
       ...review("failed"),
@@ -280,7 +274,7 @@ it("words authentic Notion exports and input-changed reviews by content, and cle
       },
     }),
   ).toBeNull();
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   snapshot(store, [exportJob()]);
   store.observe(
     exportJob({ sequence: 3, progress: exportProgress({ paused: true }) }),
@@ -290,8 +284,8 @@ it("words authentic Notion exports and input-changed reviews by content, and cle
   expect(store.state.jobs.get("exp")?.unread).toBe(false);
 });
 
-it("marks only attention-needing outcomes of non-AI kinds unread (Q13)", () => {
-  const store = new AIActivitiesStore();
+it("marks only attention-needing outcomes of non-AI kinds unread", () => {
+  const store = new ActivitiesStore();
   snapshot(store, [exportJob(), importJob(), review(), generation]);
   snapshot(store, [
     exportJob({ state: "succeeded", sequence: 3 }),
@@ -318,7 +312,7 @@ it("budgets a full image lane and skips queued renders when polling", async () =
   ];
   const all = [generation, exportJob(), review(), importJob(), ...renders];
   const getJob = vi.fn(async (id: string) => all.find((j) => j.id === id)!);
-  const runtime = new AIActivitiesRuntime(
+  const runtime = new ActivitiesRuntime(
     { getJob } as unknown as Bridge,
     undefined,
     undefined,
@@ -341,7 +335,7 @@ it("budgets a full image lane and skips queued renders when polling", async () =
 });
 
 it("groups rows into Happening now, Queued and Finished cards with lane tags", () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   const queuedChat: SnapshotJob = {
     ...generation,
     id: "c2",
@@ -386,7 +380,7 @@ it("groups rows into Happening now, Queued and Finished cards with lane tags", (
   const cancel = vi.fn().mockResolvedValue(undefined);
   const dismiss = vi.fn((job: SnapshotJob) => store.remove(job.id));
   render(
-    <AIActivityDetails
+    <ActivityList
       store={store}
       view={vi.fn()}
       cancel={cancel}
@@ -435,7 +429,7 @@ it("groups rows into Happening now, Queued and Finished cards with lane tags", (
   // Review rows: no Open and no View results (Q5, Q9).
   const finished = screen.getByRole("list", { name: "Finished" });
   expect(
-    within(finished).queryByRole("button", { name: /Open Paragraph review/ }),
+    within(finished).queryByRole("button", { name: /Open Paragraph Review/ }),
   ).toBeNull();
   expect(
     within(finished).queryByRole("button", { name: /View results/ }),
@@ -446,7 +440,7 @@ it("groups rows into Happening now, Queued and Finished cards with lane tags", (
 });
 
 it("opens AI Chat only for chat rows and never for review conversations", async () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   const chat: SnapshotJob = {
     id: "chat",
     sequence: 2,
@@ -459,7 +453,7 @@ it("opens AI Chat only for chat rows and never for review conversations", async 
   snapshot(store, [chat, review()]);
   const open = vi.fn().mockResolvedValue(undefined);
   render(
-    <AIActivityDetails
+    <ActivityList
       store={store}
       view={vi.fn()}
       cancel={vi.fn()}
@@ -468,7 +462,7 @@ it("opens AI Chat only for chat rows and never for review conversations", async 
     />,
   );
   expect(
-    screen.queryByRole("button", { name: /Open Paragraph review/ }),
+    screen.queryByRole("button", { name: /Open Paragraph Review/ }),
   ).toBeNull();
   fireEvent.click(
     screen.getByRole("button", { name: "Open AI Chat 2026-11-14" }),
@@ -477,19 +471,19 @@ it("opens AI Chat only for chat rows and never for review conversations", async 
 });
 
 it("posts every queued announcement once with its severity, except what the Export dialog shows", async () => {
-  const { AIActivityFeedback } =
-    await import("../src/components/ai-activities/AIActivityFeedback");
+  const { ActivityFeedback } =
+    await import("../src/components/activities/ActivityFeedback");
   const { GlobalMessagesStore } =
     await import("../src/application/global-messages/store");
   const { act: act_ } = await import("@testing-library/react");
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore();
   const subscribe = () => () => {};
   const idle = { subscribe, state: { submitting: false } };
   let shown: string | null = "exp";
   snapshot(activity, [exportJob(), importJob(), review()]);
   render(
-    <AIActivityFeedback
+    <ActivityFeedback
       activity={activity}
       messages={messages}
       generator={idle as never}
@@ -508,7 +502,7 @@ it("posts every queued announcement once with its severity, except what the Expo
   expect(messages.items.map((m) => [m.text, m.severity])).toEqual([
     ["2026-11-14: Import failed. Retry or refresh to continue.", "error"],
     [
-      "Paragraph review could not finish. Your Draft is unchanged; try again.",
+      "Paragraph Review could not finish. Your Authentic diary is unchanged; try again.",
       "error",
     ],
   ]);
@@ -539,7 +533,7 @@ it("says a review that hit the server's time limit timed out, as an error", () =
       progress: { ...job.progress!, error_code: "timeout" } as never,
     }),
   ).toEqual({
-    text: "Paragraph review timed out. Your Draft is unchanged; try again.",
+    text: "Paragraph Review timed out. Your Authentic diary is unchanged; try again.",
     severity: "error",
   });
 });

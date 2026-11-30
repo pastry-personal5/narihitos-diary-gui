@@ -1,4 +1,4 @@
-import type { Revision } from "../bridge";
+import type { Revision } from "./contracts";
 
 /** Pure autosave state machine. Timers and I/O are effects run by the caller (see `AuthenticSession`). */
 export const DEBOUNCE_MS = 300;

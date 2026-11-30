@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 import { logClientEvent, tauriBridge } from "../src/adapters/tauri-bridge";
-import { streamEvent } from "../src/application/events";
+import { streamEvent } from "../src/adapters/event-validation";
 beforeEach(() => {
   vi.useFakeTimers();
   mocks.invoke.mockReset().mockResolvedValue(undefined);

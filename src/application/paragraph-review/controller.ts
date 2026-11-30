@@ -20,7 +20,7 @@ export class ParagraphReviewController {
   state: ParagraphReviewState = {
     phase: "idle",
     progress: null,
-    reason: "Focus a Draft in the Tabbed Editor.",
+    reason: "Focus an Authentic diary in the Tabbed Editor.",
   };
   constructor(
     private reviewer: ParagraphReviewer,
@@ -39,13 +39,13 @@ export class ParagraphReviewController {
   private publish(phase = this.state.phase, progress = this.state.progress) {
     const { editor, profile, locale, blocked } = this.context;
     const reason = !editor
-      ? "Focus a Draft in the Tabbed Editor."
+      ? "Focus an Authentic diary in the Tabbed Editor."
       : blocked
         ? "Wait for the active AI request or review to finish."
         : !profile || !locale
           ? "Choose a ready Paragraph Review profile and Writing Language in Settings."
           : !this.reviewer.available
-            ? "Paragraph review is unavailable."
+            ? "Paragraph Review is unavailable."
             : phase === "reviewing"
               ? "Reviewing paragraph…"
               : phase === "suggestion"
@@ -86,7 +86,7 @@ export class ParagraphReviewController {
     const snapshot = editor.paragraph();
     if (!snapshot) {
       this.notify(
-        "Place the caret inside a non-empty Draft paragraph.",
+        "Place the caret inside a non-empty paragraph of the Authentic diary.",
         "warning",
       );
       return;
@@ -122,7 +122,7 @@ export class ParagraphReviewController {
               if (editor.getText() !== snapshot.body) {
                 operation.abort();
                 this.notify(
-                  "Entry changed while queued — start again.",
+                  "Authentic diary changed while queued — start again.",
                   "warning",
                 );
                 return;
@@ -141,7 +141,7 @@ export class ParagraphReviewController {
         throw new Error("invalid_reply");
       if (editor.getText() !== snapshot.body) {
         this.notify(
-          "The Draft changed during review. Review the paragraph again.",
+          "The Authentic diary changed during Paragraph Review. Review the paragraph again.",
           "warning",
         );
         return;
@@ -155,7 +155,7 @@ export class ParagraphReviewController {
           return;
         if (accept && !editor.acceptParagraph(snapshot, text))
           this.notify(
-            "The Draft changed. Review the paragraph again before accepting.",
+            "The Authentic diary changed. Review the paragraph again before accepting.",
             "warning",
           );
         this.cancel();
@@ -180,8 +180,8 @@ export class ParagraphReviewController {
       )
         this.notify(
           changed
-            ? "Entry changed while queued — start again."
-            : "Paragraph review could not finish. Your Draft is unchanged; try again.",
+            ? "Authentic diary changed while queued — start again."
+            : "Paragraph Review could not finish. Your Authentic diary is unchanged; try again.",
           "error",
         );
     } finally {

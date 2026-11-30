@@ -1,5 +1,6 @@
-import { SessionBudget, payloadBytes } from "../navigation/budget";
-import type { SnapshotJob, StreamEvent } from "../events";
+import { SessionBudget, payloadBytes } from "../session-budget";
+import type { SnapshotJob } from "../jobs";
+import type { StreamEvent } from "../events";
 import {
   announce,
   needsAttention,
@@ -7,16 +8,16 @@ import {
   resultKind,
   type Announcement,
 } from "./rows";
-export interface AIActivityRecord {
+export interface ActivityRecord {
   job: SnapshotJob;
   unread: boolean;
 }
 /** `notice` numbers announcements so a reader posts each exactly once. */
 export type QueuedAnnouncement = Announcement & { notice: number };
-export interface AIActivitiesState {
+export interface ActivitiesState {
   scope: string | null;
   stale: boolean;
-  jobs: ReadonlyMap<string, AIActivityRecord>;
+  jobs: ReadonlyMap<string, ActivityRecord>;
   /** The most recent announcements, oldest first. */
   announcements: readonly QueuedAnnouncement[];
   notice: number;
@@ -24,18 +25,18 @@ export interface AIActivitiesState {
 }
 const terminal = (job: SnapshotJob) =>
   !["queued", "running"].includes(job.state);
-/** Rows Activities keeps: harness jobs and finished renders never show (Q3). */
+/** Rows Activities keeps: harness jobs and finished renders never show. */
 export const shown = (job: SnapshotJob) =>
   job.kind !== "harness" &&
   !(job.kind === "illustrated_render" && terminal(job));
-/** A result kind without progress lost its server state (as before M40); others keep a row. */
+/** A result kind without progress lost its server state, so it has no row; others keep theirs. */
 const keep = (job: SnapshotJob) =>
   shown(job) && (!!job.progress || !resultKind(job.kind));
 /** Enough for every job one snapshot can finish; older entries were already read. */
 const QUEUE = 32;
 /** Metadata only. Controllers retain sole ownership of transcript/candidate payloads. */
-export class AIActivitiesStore {
-  state: AIActivitiesState = {
+export class ActivitiesStore {
+  state: ActivitiesState = {
     scope: null,
     stale: true,
     jobs: new Map(),
@@ -49,7 +50,7 @@ export class AIActivitiesStore {
   private terminals = new Map<string, number>();
   constructor(private budget = new SessionBudget()) {}
   private reserve(
-    jobs: ReadonlyMap<string, AIActivityRecord>,
+    jobs: ReadonlyMap<string, ActivityRecord>,
     terminals: Map<string, number>,
     staged: Map<string, SnapshotJob> | null,
   ) {
@@ -76,7 +77,7 @@ export class AIActivitiesStore {
       this.listeners.delete(listener);
     };
   };
-  private publish(update: Partial<AIActivitiesState>) {
+  private publish(update: Partial<ActivitiesState>) {
     this.state = { ...this.state, ...update };
     this.listeners.forEach((listener) => listener());
   }
@@ -92,10 +93,10 @@ export class AIActivitiesStore {
   /** Merges a read into its record: announcement, unread and kept progress. */
   private merge(
     job: SnapshotJob,
-    previous: AIActivityRecord | undefined,
+    previous: ActivityRecord | undefined,
     terminals: Map<string, number>,
     announce_: boolean,
-  ): { record: AIActivityRecord; said: Announcement | null } {
+  ): { record: ActivityRecord; said: Announcement | null } {
     // Non-result kinds keep their last progress when the server's feature state is gone.
     const latest =
       !job.progress && previous?.job.progress && !resultKind(job.kind)
@@ -104,13 +105,13 @@ export class AIActivitiesStore {
     const completed =
       terminal(latest) && latest.sequence > (this.terminals.get(job.id) ?? 0);
     if (terminal(latest)) terminals.set(job.id, latest.sequence);
-    // A paused export needs the user once per pause (Q14).
+    // A paused export needs the user once per pause.
     const pausing = paused(latest) && !(previous && paused(previous.job));
     const said = announce_ && (completed || pausing) ? announce(latest) : null;
     return {
       record: {
         job: latest,
-        // A new outcome replaces the mark, so a paused export that then succeeds is read (Q13).
+        // A new outcome replaces the mark, so a paused export that then succeeds is read.
         unread:
           completed || pausing
             ? needsAttention(latest)
@@ -166,7 +167,7 @@ export class AIActivitiesStore {
         return;
       }
       const terminals = new Map(this.terminals);
-      const jobs = new Map<string, AIActivityRecord>();
+      const jobs = new Map<string, ActivityRecord>();
       const said: Announcement[] = [];
       for (const [id, job] of staged) {
         const previous = this.state.jobs.get(id);

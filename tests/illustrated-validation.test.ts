@@ -5,9 +5,9 @@ import {
   illustratedPhotoDto,
   imageEnginesDto,
 } from "../src/adapters/illustrated-validation";
-import { aiProgress } from "../src/application/ai-activities/progress";
+import { aiProgress } from "../src/adapters/job-validation";
 import { jobPageDto } from "../src/adapters/activity-validation";
-import { streamEvent } from "../src/application/events";
+import { streamEvent } from "../src/adapters/event-validation";
 import {
   illustratedEntry,
   illustratedDate,

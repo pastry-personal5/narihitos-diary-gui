@@ -1,4 +1,5 @@
-import { jobIdentity } from "../application/events";
+import { responseChecks } from "./response-checks";
+import { jobIdentity } from "./job-validation";
 import { exportResultDto } from "./export-validation";
 import type {
   GenerationView,
@@ -10,28 +11,31 @@ import {
   AuthenticError,
   type AppMetadata,
   type SymbolResult,
-  type AuthenticFile,
-  type AuthenticPage,
   type Availability,
-  type ProfileInfo,
-  type ProfileCapability,
-  type ChatSnapshot,
-  type ChatTurn,
   type ReloadResult,
   type ServerSettings,
   SettingsError,
   type UserSettings,
   type OperationState,
+  type Status,
+} from "../application/bridge";
+import {
+  type AuthenticFile,
+  type AuthenticPage,
   type RefreshReport,
   type Revision,
   type SaveAck,
-  type Status,
-} from "../application/bridge";
-function record(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new Error("Invalid server response");
-  return value as Record<string, unknown>;
-}
+} from "../application/authentic/contracts";
+import {
+  type ProfileInfo,
+  type ProfileCapability,
+} from "../application/ai-agents/contracts";
+import {
+  type ChatSnapshot,
+  type ChatTurn,
+} from "../application/ai-chat/contracts";
+
+const { list, record } = responseChecks("Invalid server response");
 function text(value: unknown, max: number): string {
   if (typeof value !== "string" || value.length === 0 || value.length > max)
     throw new Error("Invalid server response");
@@ -207,11 +211,6 @@ export function authenticErrorDto(value: unknown): AuthenticError {
   return new AuthenticError("unavailable", false);
 }
 
-function list(value: unknown, max: number): unknown[] {
-  if (!Array.isArray(value) || value.length > max)
-    throw new Error("Invalid server response");
-  return value;
-}
 function availabilityDto(value: unknown): Availability {
   const dto = record(value);
   if (typeof dto.available !== "boolean")

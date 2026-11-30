@@ -668,15 +668,15 @@ footer {
   background: var(--surface);
 }
 
-.ai-activity-details ul {
+.activity-details ul {
   list-style: none;
   padding: 0;
 }
-.ai-activity-details li + li {
+.activity-details li + li {
   border-top: 1px solid var(--line);
   margin-top: 0.5rem;
 }
-.ai-activity-details button {
+.activity-details button {
   margin: 0.2rem;
 }
 
@@ -703,26 +703,26 @@ footer {
   padding: 0.25rem 0.5rem;
   border-bottom: 1px solid var(--line);
 }
-.cm-review-removed {
+.cm-candidate-review-removed {
   background: color-mix(in srgb, var(--diff-del) 18%, transparent);
   text-decoration: line-through;
   text-decoration-color: var(--diff-del);
 }
-.cm-review-inserted {
+.cm-candidate-review-inserted {
   background: color-mix(in srgb, var(--diff-add) 20%, transparent);
   text-decoration: underline;
   text-decoration-color: var(--diff-add);
   text-decoration-style: dotted;
   white-space: pre-wrap;
 }
-.cm-review-controls {
+.cm-candidate-review-controls {
   display: inline-flex;
   gap: 0.25rem;
   margin-inline: 0.25rem;
   font-size: 0.8em;
   vertical-align: baseline;
 }
-.cm-review-controls button {
+.cm-candidate-review-controls button {
   padding: 0 0.4rem;
   border: 1px solid currentColor;
   border-radius: 4px;
@@ -731,21 +731,21 @@ footer {
   cursor: pointer;
   font: inherit;
 }
-.cm-review-controls .cm-review-accept {
+.cm-candidate-review-controls .cm-candidate-review-accept {
   color: var(--success);
 }
-.cm-review-controls .cm-review-reject {
+.cm-candidate-review-controls .cm-candidate-review-reject {
   color: var(--danger);
 }
-.cm-review-label {
+.cm-candidate-review-label {
   padding: 0 0.3rem;
   border-radius: 4px;
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
-.cm-review-gutter {
+.cm-candidate-review-gutter {
   width: 0.5rem;
 }
-.cm-review-bar {
+.cm-candidate-review-bar {
   display: block;
   width: 3px;
   height: 100%;
@@ -870,7 +870,7 @@ footer {
 }
 
 .trash-recovery-dialog,
-.ai-activities-dialog {
+.activities-dialog {
   width: min(960px, calc(100vw - 48px));
   height: min(740px, calc(100dvh - 48px));
   max-height: calc(100dvh - 48px);
@@ -882,7 +882,7 @@ footer {
   background: var(--bg);
 }
 .trash-recovery-header,
-.ai-activities-dialog .ai-activities-header {
+.activities-dialog .activities-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -892,18 +892,18 @@ footer {
   background: var(--panel);
 }
 .trash-recovery-header h2,
-.ai-activities-dialog .ai-activities-header h2 {
+.activities-dialog .activities-header h2 {
   margin: 4px 0 0;
   font-size: 26px;
 }
 .trash-recovery-eyebrow,
-.ai-activities-eyebrow {
+.activities-eyebrow {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
 }
 .trash-recovery-close,
-.ai-activities-header > button {
+.activities-header > button {
   flex: 0 0 40px;
   height: 40px;
   font-size: 24px;
@@ -911,7 +911,7 @@ footer {
   border-radius: 10px;
 }
 .trash-recovery-body,
-.ai-activities-body {
+.activities-body {
   padding: 24px 32px 32px;
   overflow: auto;
   min-height: 0;
@@ -938,7 +938,7 @@ footer {
   gap: 16px;
 }
 .trash-recovery-guide article,
-.ai-activity-details li {
+.activity-details li {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -957,7 +957,7 @@ footer {
 .trash-recovery-dialog .trash-activity-heading {
   justify-content: space-between;
 }
-.ai-activity-details li {
+.activity-details li {
   overflow-wrap: anywhere;
 }
 .activity-help-dialog {
@@ -974,7 +974,7 @@ footer {
   border: 1px solid var(--line);
   box-shadow: 0 12px 48px var(--shadow);
 }
-.ai-activities-dialog {
+.activities-dialog {
   width: min(1200px, calc(100vw - 48px));
   height: min(900px, calc(100dvh - 48px));
   font-size: 12px;
@@ -990,42 +990,42 @@ footer {
   border-radius: 0;
   box-shadow: none;
 }
-.ai-activities-dialog button {
+.activities-dialog button {
   font-size: 12px;
 }
-.ai-activities-dialog .ai-activities-header {
+.activities-dialog .activities-header {
   padding: 16px 24px;
 }
-.ai-activities-dialog .ai-activities-header h2 {
+.activities-dialog .activities-header h2 {
   font-size: 18px;
 }
-.ai-activities-dialog .ai-activities-header > button {
+.activities-dialog .activities-header > button {
   flex-basis: 32px;
   height: 32px;
   font-size: 18px;
 }
-.ai-activities-dialog .ai-activities-body {
+.activities-dialog .activities-body {
   padding: 16px 24px 24px;
   line-height: 1.4;
 }
-.ai-activity-details h3 {
+.activity-details h3 {
   font-size: 13px;
 }
 /* Each group (Happening now, Queued, Finished) is one card; rows are divided lines inside it. */
-.ai-activity-details section[aria-label] > section {
+.activity-details section[aria-label] > section {
   margin-top: 12px;
   padding: 12px 16px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.ai-activity-details section > section > h3 {
+.activity-details section > section > h3 {
   margin: 0 0 4px;
 }
-.ai-activity-details section > section > ul {
+.activity-details section > section > ul {
   margin: 0;
 }
-.ai-activity-details li.activity-row {
+.activity-details li.activity-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1035,7 +1035,7 @@ footer {
   border: 0;
   border-radius: 0;
 }
-.ai-activity-details li.activity-row + li.activity-row {
+.activity-details li.activity-row + li.activity-row {
   border-top: 1px solid var(--line);
 }
 .activity-lane {
@@ -1062,11 +1062,11 @@ footer {
   gap: 4px;
   margin-left: auto;
 }
-.ai-activity-details .activity-actions button {
+.activity-details .activity-actions button {
   margin: 0;
   padding: 2px 8px;
 }
-.activity-help-dialog .ai-activities-header {
+.activity-help-dialog .activities-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1074,7 +1074,7 @@ footer {
   padding: 0 0 16px;
   border-bottom: 1px solid var(--line);
 }
-.activity-help-dialog .ai-activities-header h2 {
+.activity-help-dialog .activities-header h2 {
   margin: 0;
 }
 footer {
@@ -1089,8 +1089,8 @@ footer {
   }
   .trash-recovery-header,
   .trash-recovery-body,
-  .ai-activities-dialog .ai-activities-header,
-  .ai-activities-body {
+  .activities-dialog .activities-header,
+  .activities-body {
     padding: 20px;
   }
 }

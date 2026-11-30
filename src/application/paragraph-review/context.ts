@@ -1,10 +1,11 @@
-import type { Source } from "../navigation/contracts";
+import type { SourceDating, SourceDisplay } from "../source-time";
 import type { ParagraphReviewSnippet } from "./contracts";
 
 /** Header created_at evidence only; filename and filesystem times are not substitutes. */
-export function snippetCreationTime(
-  source: Pick<Source, "dating" | "navigation">,
-): ParagraphReviewSnippet["creation_time"] {
+export function snippetCreationTime(source: {
+  dating: SourceDating;
+  navigation: SourceDisplay | null;
+}): ParagraphReviewSnippet["creation_time"] {
   if (!("header" in source.dating)) return null;
   const { header } = source.dating;
   const timestamp = new Date(header.unix_ms);

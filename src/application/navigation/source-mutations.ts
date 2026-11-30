@@ -1,5 +1,5 @@
 import { AuthenticError, type Bridge } from "../bridge";
-import type { SessionBudget } from "./budget";
+import type { SessionBudget } from "../session-budget";
 import type {
   EditorResource,
   DeleteBufferBaseline,

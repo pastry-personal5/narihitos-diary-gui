@@ -248,7 +248,7 @@ it("keeps job kind strings equal on server, bridge and client", () => {
       .matchAll(/^\s*([A-Z][A-Za-z]*),/gmu),
   ].map((m) => m[1].replace(/(?<!^)([A-Z])/gu, "_$1").toLowerCase());
   const client = [
-    ...block("src/application/events.ts", "export const JOB_KINDS = [")
+    ...block("src/application/jobs.ts", "export const JOB_KINDS = [")
       .replace(/\] as const.*/su, "")
       .matchAll(/"([a-z_]+)"/gu),
   ].map((m) => m[1]);
@@ -260,7 +260,7 @@ it("keeps job kind strings equal on server, bridge and client", () => {
 it("keeps the closed lane list equal on server, bridge and client", () => {
   const server = readFileSync("src-tauri/crates/diary-api/src/jobs.rs", "utf8");
   const bridge = readFileSync("src-tauri/src/bridge/types.rs", "utf8");
-  const client = readFileSync("src/application/events.ts", "utf8");
+  const client = readFileSync("src/application/jobs.ts", "utf8");
   for (const [name, variant] of [
     ["agent", "Agent"],
     ["image", "Image"],

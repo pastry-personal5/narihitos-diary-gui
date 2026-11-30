@@ -87,12 +87,51 @@ The UX docs and `user-guide.md`, `product-behavior.md`, `README.md`, `ai-job-exp
 
 Clippy passes with `-D warnings`, with and without `scaffold-smoke`.
 
-| Check                                                                                                                                                              | Result                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| Rust tests after B01 and B05, default and `scaffold-smoke`                                                                                                         | 894 passed, 17 ignored, 0 failed in each                                |
-| Rust tests at the end of stage B, default and `scaffold-smoke`                                                                                                     | 894 passed, 17 ignored, 0 failed in each                                |
-| Architecture, boundary and native-smoke checks in Vitest                                                                                                           | 16 passed                                                               |
-| Python script tests                                                                                                                                                | 30 passed                                                               |
-| Synthetic smokes: server, Authentic, Candidate review, imports, export, agent, image engines, Illustrated, Illustrated Notion (fake server) and Trash (both modes) | All passed. Each log shows success; the logs do not include exit codes. |
+| Check                                                                                                                                                              | Result                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Rust tests after B01 and B05, default and `scaffold-smoke`                                                                                                         | 894 passed, 17 ignored, 0 failed in each                                                                                       |
+| Rust tests at the end of stage B, default and `scaffold-smoke`                                                                                                     | 894 passed, 17 ignored, 0 failed in each                                                                                       |
+| Architecture, boundary and native-smoke checks in Vitest                                                                                                           | 16 passed                                                                                                                      |
+| Python script tests                                                                                                                                                | 30 passed                                                                                                                      |
+| Synthetic smokes: server, Authentic, Candidate review, imports, export, agent, image engines, Illustrated, Illustrated Notion (fake server) and Trash (both modes) | All passed. The test runner reported exit code 0 for all 15 stage B runs; the logs show success but do not include exit codes. |
 
 There are still 911 Rust tests. `hex::tests::stored_text_forms_are_fixed` was added, and `incompatible_peers_cannot_pass_handshake` was removed with `ProtocolVersion`. The job tests moved from `tests::` to `jobs::tests::`, the Candidate review tests moved with their modules, and `queued_generation_rejects_a_new_draft_review_without_another_agent_call` now says `candidate_review` instead of `draft_review`.
+
+## Stage C: TypeScript client (2026-11-30)
+
+### Changes
+
+- **C01:** `jobs.ts`, `session-budget.ts`, `source-time.ts` and `illustrated-entry.ts` now hold the shared code. Types in `bridge.ts` for Authentic, agent profiles and AI Chat moved to those features. Parsing moved from the application to `src/adapters`; no application code called it. Comparing every top-level code block before and after (600 and 601) found nothing lost. The extra one is a small new type, and the other differences are planned type changes and opening comments for new files.
+- **C02:** `composition.ts` supplies the Paragraph Review and photo adapters. The editor uses a `PhotoLoader` type, and the photo adapter's limits and cleanup are unchanged. Tests that render `App` use the same setup as the app.
+- **C03:** there are no import loops between files or feature folders, including type-only imports. The boundary checker also covers layers, unresolved imports, the exact feature imports allowed and rules that name missing paths. Each new rule has a test that breaks it on purpose. Several older tests accepted any error, so a newer rule could hide a broken one; they now expect their own rule's error.
+- **C04:** `response-checks.ts` holds the two checks whose rules were identical: "is this an object?" (seven copies) and the list limit (three copies). Each parser keeps its own error message. The same 10 tests, confirmed by their hash (`93802965…`), passed before and after the change. Text, ID, date and number checks have different rules, so they stay separate. `bool` and `choice` had only two copies each.
+- **C05:** TypeScript's rename tool made 27 renames, and 25 files moved. The CSS classes, toolbar icon and its drawing script, and the boundary rules were updated too. The shared `review` controller is now `candidateReview`. No old names from the rename map remain in the code.
+- **C06:** every approved row matched the current text the expected number of times before it changed. No other visible text was changed on purpose. The packaged-app smoke script uses the new "Connection status" name.
+- **C07:** the review searched every client folder for unused exports, milestone references and stale comments. It did not read every line. Removed as unused: `authentic-editor.ts`, `scratch-editor.ts` and `EXPORT_MESSAGE`. Comments that named milestones or decision labels were rewritten. Exports used only as types for public functions, or only within their own file, stay.
+
+### Differences from the approved rename list
+
+- `tests/review-editor.test.ts` keeps its name, because it tests both review features.
+- `tests/review-progress.test.ts` tests Paragraph Review, so it is now `paragraph-review-progress.test.ts`.
+- `saveQueue.test.ts` is now `save-queue.test.ts`, to match the file it tests.
+
+### Tests
+
+- **Tests that would have checked nothing:** two tests confirm there is no "Open Paragraph review" button. After the text change they would always have passed, so they now look for "Paragraph Review". A search of similar tests found no others affected by the text changes.
+- **Types in tests:** `tsconfig.json` covers only `src`, so a separate check included the tests. It found one test still using the old `review` controller name, which is fixed. There were 68 type errors before stage C, and there are 68 now; they were there already and were not changed.
+- **Removed tests:** the `scratch-editor.ts` test ("dedicated editor disposes its DOM without writing files") was removed with that unused file. With the `ProtocolVersion` test from stage B, two tests have been removed, both for unused code.
+- **Added tests:** six boundary tests and ten parser tests. Changed expectations use the approved text, the new names and the exact boundary errors.
+- **Not checked yet:** the new text, accessible names and styles in the built app (F03).
+
+### Results
+
+| Check                                | Result                                                              |
+| ------------------------------------ | ------------------------------------------------------------------- |
+| `scripts/gate.sh`                    | G01 to G07 pass; each exit code is 0                                |
+| Vitest                               | 574 passed in 74 files: 559 at the baseline, 16 added and 1 removed |
+| Rust tests (gate)                    | 894 passed, 17 ignored, 0 failed                                    |
+| `scaffold-smoke` Clippy              | Passes                                                              |
+| Production frontend build            | Passes, with one warning about file size                            |
+| TypeScript check including the tests | The same 68 errors as before stage C                                |
+
+The first full run after the text changes had one failure: a test expected part of the old text ("Draft changed"). The test was updated; the app already showed the approved text. After the final gate, one code comment was corrected. Formatting, ESLint and TypeScript were then checked again.

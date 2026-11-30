@@ -7,9 +7,9 @@ import type {
   NavigationBridge,
   Source,
   SourceItem,
-  TimeAuthority,
 } from "./contracts";
-import { SessionBudget, payloadBytes } from "./budget";
+import type { TimeAuthority } from "../source-time";
+import { SessionBudget, payloadBytes } from "../session-budget";
 
 export interface Inclusion {
   digest: string;

@@ -49,7 +49,7 @@ export function SettingsView({
   connection: Connection;
   onConnect: () => void;
   profiles: ProfileStatusModel;
-  paragraphProfiles?: import("../../application/bridge").ProfileInfo[];
+  paragraphProfiles?: import("../../application/ai-agents/contracts").ProfileInfo[];
   paragraphProfile?: string | null;
   onParagraphProfile?: (alias: string) => void;
   onClose: () => void;
@@ -72,7 +72,7 @@ export function SettingsView({
   const last = server?.last_reload;
   return (
     <section aria-label="Settings" className="settings">
-      <nav aria-label="Settings sections">
+      <nav aria-label="Settings sidebar">
         <button
           autoFocus
           className="settings-back"
@@ -170,7 +170,7 @@ export function SettingsView({
           <div>
             <div className="card" aria-label="Server connection">
               <h2>Server</h2>
-              <p role="status" aria-label="Server connection status">
+              <p role="status" aria-label="Connection status">
                 {connection.kind === "connected"
                   ? connection.status.storage_ready
                     ? "Connected"
@@ -245,7 +245,7 @@ export function SettingsView({
                 <p>Connect to the server to see its sources.</p>
               </div>
             )}
-            <div className="card" aria-label="Server configuration folder">
+            <div className="card" aria-label="Server configuration">
               <h3>Server configuration</h3>
               <p>
                 Edit sources in the server configuration file, then reload

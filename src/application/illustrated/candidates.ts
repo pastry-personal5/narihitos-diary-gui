@@ -1,4 +1,4 @@
-import { SessionBudget, payloadBytes } from "../navigation/budget";
+import { SessionBudget, payloadBytes } from "../session-budget";
 import { AuthenticError } from "../bridge";
 import type {
   IllustratedBridge,

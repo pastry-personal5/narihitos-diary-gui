@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 import { connectFromSettings } from "./server-connection";
 import { navigationFake } from "./navigation-fake";
 // @vitest-environment jsdom
@@ -12,12 +13,11 @@ import {
 } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { App } from "../src/components/App";
+import { AuthenticError, type Bridge } from "../src/application/bridge";
 import {
-  AuthenticError,
-  type Bridge,
   type Revision,
   type SaveRequest,
-} from "../src/application/bridge";
+} from "../src/application/authentic/contracts";
 import type { StreamEvent } from "../src/application/events";
 
 import { settingsFake } from "./settings-fake";
@@ -116,7 +116,7 @@ class FakeServer {
 }
 
 async function open(server: FakeServer) {
-  render(<App bridge={server.bridge()} />);
+  render(<App adapters={appAdapters} bridge={server.bridge()} />);
   connectFromSettings();
   await screen.findByText("Connected");
   fireEvent.click(screen.getByRole("button", { name: "Go back" }));

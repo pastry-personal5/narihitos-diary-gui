@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { render, act, cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { AIActivityFeedback } from "../src/components/ai-activities/AIActivityFeedback";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
+import { ActivityFeedback } from "../src/components/activities/ActivityFeedback";
+import { ActivitiesStore } from "../src/application/activities/store";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
 import type { AIChatController } from "../src/application/ai-chat/controller";
 import type { GenerationController } from "../src/application/generation/controller";
 import { generationView } from "./generation-fixtures";
 afterEach(cleanup);
 it("restores silently and announces a later terminal transition once without tick noise", () => {
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore();
   const v = generationView(),
     job = { ...v.job, progress: v.progress };
@@ -33,7 +33,7 @@ it("restores silently and announces a later terminal transition once without tic
   } as unknown as AIChatController;
   snapshot([job]);
   render(
-    <AIActivityFeedback
+    <ActivityFeedback
       activity={activity}
       messages={messages}
       generator={generator}
@@ -57,7 +57,7 @@ it("restores silently and announces a later terminal transition once without tic
 });
 
 it("announces waiting and cancellation once without repeated silence ticks", () => {
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore(),
     v = generationView();
   const job = { ...v.job, progress: { ...v.progress, silence_ms: 0 } };
@@ -79,7 +79,7 @@ it("announces waiting and cancellation once without repeated silence ticks", () 
     state: { submitting: false },
   } as unknown as AIChatController;
   render(
-    <AIActivityFeedback
+    <ActivityFeedback
       activity={activity}
       messages={messages}
       generator={generator}
@@ -118,7 +118,7 @@ it("announces waiting and cancellation once without repeated silence ticks", () 
 });
 
 it("reports generation preparation and admission failures once in Global Messages", () => {
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore();
   const subscribe = () => () => {};
   const generator = {
@@ -130,19 +130,19 @@ it("reports generation preparation and admission failures once in Global Message
     state: { submitting: false },
   } as unknown as AIChatController;
   const props = { activity, messages, generator, chat };
-  const view = render(<AIActivityFeedback {...props} />);
+  const view = render(<ActivityFeedback {...props} />);
   expect(messages.items).toHaveLength(1);
   expect(messages.items[0]).toMatchObject({
     severity: "error",
     text: "The selected sources changed. Refresh the import and confirm your selection.",
   });
-  view.rerender(<AIActivityFeedback {...props} />);
+  view.rerender(<ActivityFeedback {...props} />);
   expect(messages.items).toHaveLength(1);
 });
 
 it("applies progress preferences immediately and waits for settings before reporting", () => {
   vi.useFakeTimers();
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore();
   const v = generationView();
   activity.event({
@@ -163,22 +163,22 @@ it("applies progress preferences immediately and waits for settings before repor
     state: { submitting: false },
   } as unknown as AIChatController;
   const props = { activity, messages, generator, chat };
-  const view = render(<AIActivityFeedback {...props} progressReady={false} />);
+  const view = render(<ActivityFeedback {...props} progressReady={false} />);
   try {
     act(() => vi.advanceTimersByTime(4000));
     expect(messages.items).toHaveLength(0);
     view.rerender(
-      <AIActivityFeedback {...props} progressPreferences={{ main: false }} />,
+      <ActivityFeedback {...props} progressPreferences={{ main: false }} />,
     );
     act(() => vi.advanceTimersByTime(4000));
     expect(messages.items).toHaveLength(0);
     view.rerender(
-      <AIActivityFeedback {...props} progressPreferences={{ main: true }} />,
+      <ActivityFeedback {...props} progressPreferences={{ main: true }} />,
     );
     act(() => vi.advanceTimersByTime(2000));
     expect(messages.items).toHaveLength(1);
     view.rerender(
-      <AIActivityFeedback {...props} progressPreferences={{ main: false }} />,
+      <ActivityFeedback {...props} progressPreferences={{ main: false }} />,
     );
     act(() => vi.advanceTimersByTime(4000));
     expect(messages.items).toHaveLength(1);
@@ -192,7 +192,7 @@ it("applies progress preferences immediately and waits for settings before repor
 });
 
 it("gates preparation and waiting notices by profile without hiding errors or completion", () => {
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore();
   const v = generationView();
   activity.event({
@@ -219,11 +219,11 @@ it("gates preparation and waiting notices by profile without hiding errors or co
   } as unknown as AIChatController;
   const props = { activity, messages, generator, chat };
   const view = render(
-    <AIActivityFeedback {...props} progressPreferences={{ main: false }} />,
+    <ActivityFeedback {...props} progressPreferences={{ main: false }} />,
   );
   expect(messages.items.map((m) => m.text)).toEqual(["Generation failed."]);
   view.rerender(
-    <AIActivityFeedback {...props} progressPreferences={{ main: true }} />,
+    <ActivityFeedback {...props} progressPreferences={{ main: true }} />,
   );
   expect(messages.items.some((m) => m.text.includes("Still waiting"))).toBe(
     true,
@@ -248,7 +248,7 @@ it("gates preparation and waiting notices by profile without hiding errors or co
 
 it("does not postpone the heartbeat when settings snapshots change during a run", () => {
   vi.useFakeTimers();
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore();
   const v = generationView();
   activity.event({
@@ -270,12 +270,12 @@ it("does not postpone the heartbeat when settings snapshots change during a run"
   } as unknown as AIChatController;
   const props = { activity, messages, generator, chat };
   const view = render(
-    <AIActivityFeedback {...props} progressPreferences={{ main: true }} />,
+    <ActivityFeedback {...props} progressPreferences={{ main: true }} />,
   );
   try {
     act(() => vi.advanceTimersByTime(1000));
     view.rerender(
-      <AIActivityFeedback
+      <ActivityFeedback
         {...props}
         progressPreferences={{ main: true, other: false }}
       />,
@@ -283,7 +283,7 @@ it("does not postpone the heartbeat when settings snapshots change during a run"
     act(() => vi.advanceTimersByTime(1000));
     expect(messages.items).toHaveLength(1);
     view.rerender(
-      <AIActivityFeedback {...props} progressPreferences={{ main: false }} />,
+      <ActivityFeedback {...props} progressPreferences={{ main: false }} />,
     );
     act(() => vi.advanceTimersByTime(2000));
     expect(messages.items).toHaveLength(1);

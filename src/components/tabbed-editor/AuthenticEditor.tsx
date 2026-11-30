@@ -1,6 +1,6 @@
 import type { GlobalMessagesStore } from "../../application/global-messages/store";
 import { useEffect, useState, type ReactNode } from "react";
-import type { Action } from "../../application/authentic/saveQueue";
+import type { Action } from "../../application/authentic/save-queue";
 import type { SessionView } from "../../application/authentic/session";
 import { ToolbarButton } from "../standard-layout/ToolbarButton";
 

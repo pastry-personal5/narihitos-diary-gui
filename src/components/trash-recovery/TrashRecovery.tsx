@@ -39,7 +39,10 @@ export function TrashRecovery({
           each file. A snippet and its related audio move separately, so some
           files may have moved while others remain in their original location.
         </p>
-        <section className="trash-recovery-status" aria-label="Recovery status">
+        <section
+          className="trash-recovery-status"
+          aria-label="Current situation"
+        >
           <h3>Current situation</h3>
           <p role="status">
             {!coordinator.online

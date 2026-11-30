@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sourceImportAdvice } from "../src/application/sourceAdvice";
+import { sourceImportAdvice } from "../src/application/source-advice";
 
 describe("source import advice", () => {
   it("explains how to add a source when none is configured", () => {

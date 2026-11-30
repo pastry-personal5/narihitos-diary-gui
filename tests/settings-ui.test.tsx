@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 import { connectFromSettings } from "./server-connection";
 import { navigationFake } from "./navigation-fake";
 // @vitest-environment jsdom
@@ -73,11 +74,11 @@ describe("Settings", () => {
           finish = resolve;
         }),
     );
-    render(<App bridge={adapter} />);
+    render(<App adapters={appAdapters} bridge={adapter} />);
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
-    expect(screen.queryByLabelText("Server connection status")).toBeNull();
+    expect(screen.queryByLabelText("Connection status")).toBeNull();
     await openSettings("Server");
-    expect(screen.getByLabelText("Server connection status").textContent).toBe(
+    expect(screen.getByLabelText("Connection status").textContent).toBe(
       "Server disconnected",
     );
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -94,19 +95,19 @@ describe("Settings", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
-    expect(screen.queryByLabelText("Server connection status")).toBeNull();
+    expect(screen.queryByLabelText("Connection status")).toBeNull();
     expect(screen.queryByLabelText("Save status")).toBeNull();
   });
 
   it("stores the first system language once and keeps it across a restart", async () => {
     languages(["ja-JP", "en-US"]);
     const fake = settingsFake();
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await waitFor(() => expect(fake.user.writing_locale).toBe("ja-JP"));
     expect(fake.updates.map((u) => u.section)).toEqual(["writing_init"]);
     cleanup();
     languages(["ko-KR"]);
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Writing Language");
     await screen.findByText(/Current: ja-JP/u);
     expect(fake.updates).toHaveLength(1);
@@ -115,7 +116,7 @@ describe("Settings", () => {
   it("shows the error and the two shortcuts when the language is unresolved", async () => {
     languages(["???"]);
     const fake = settingsFake();
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Writing Language");
     await screen.findByText(/system language could not be resolved/u);
     expect(fake.user.writing_locale).toBeNull();
@@ -128,7 +129,7 @@ describe("Settings", () => {
   it("validates typed tags and reports a rejected one", async () => {
     languages(["en-US"]);
     const fake = settingsFake({ writing_locale: "en-US", revision: "r0" });
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Writing Language");
     const input = await screen.findByLabelText("Language tag");
     fireEvent.change(input, { target: { value: "not a tag" } });
@@ -145,7 +146,7 @@ describe("Settings", () => {
   it("reloads from disk when another window changed the settings", async () => {
     languages(["en-US"]);
     const fake = settingsFake({ writing_locale: "en-US", revision: "r0" });
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Writing Language");
     await screen.findByText(/Current: en-US/u);
     fake.user = {
@@ -168,7 +169,7 @@ describe("Settings", () => {
       recoverable: true,
       warnings: [{ section: "file", code: "file_invalid" }],
     });
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Writing Language");
     await screen.findByText(/settings file could not be read/u);
     expect(fake.updates).toHaveLength(0); // no default installed over an invalid file
@@ -189,7 +190,7 @@ describe("Settings", () => {
       recoverable: true,
       warnings: [{ section: "file", code: "newer_schema" }],
     });
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Writing Language");
     await screen.findByText(/newer version/u);
     expect(
@@ -217,7 +218,7 @@ describe("Settings", () => {
       config_generation: null,
       issues: [{ path: "server", code: "restart_required" }],
     };
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Server");
     await screen.findByText(
       "Connect to the server to see its configuration status.",
@@ -244,7 +245,7 @@ describe("Settings", () => {
       { writing_locale: "en-US", revision: "r0" },
       { sources: [{ alias: "ayumi", available: true, reason: "ready" }] },
     );
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     connectFromSettings();
     await screen.findByText("Connected");
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
@@ -286,7 +287,7 @@ describe("Command palette and Keyboard Shortcuts", () => {
   it("opens from the toolbar and the default shortcut, filters, runs and restores focus", async () => {
     languages(["en-US"]);
     const fake = settingsFake({ writing_locale: "en-US", revision: "r0" });
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     const button = screen.getByRole("button", { name: "Command palette" });
     button.focus();
     fireEvent.click(button);
@@ -308,7 +309,7 @@ describe("Command palette and Keyboard Shortcuts", () => {
     await screen.findByRole("heading", { name: "Status" });
     expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     press({ code: "KeyP", metaKey: true, shiftKey: true });
     await palette();
     const input = screen.getByLabelText("Filter actions");
@@ -320,7 +321,7 @@ describe("Command palette and Keyboard Shortcuts", () => {
     languages(["en-US"]);
     const adapter = bridge(settingsFake({ revision: "r0" }));
     adapter.connect = vi.fn().mockRejectedValue(new Error("offline"));
-    render(<App bridge={adapter} />);
+    render(<App adapters={appAdapters} bridge={adapter} />);
     press({ code: "KeyP", metaKey: true, shiftKey: true });
     await palette();
     fireEvent.change(screen.getByLabelText("Filter actions"), {
@@ -339,7 +340,12 @@ describe("Command palette and Keyboard Shortcuts", () => {
 
   it("Command+S with no file posts the reason instead of saving", async () => {
     languages(["en-US"]);
-    render(<App bridge={bridge(settingsFake({ revision: "r0" }))} />);
+    render(
+      <App
+        adapters={appAdapters}
+        bridge={bridge(settingsFake({ revision: "r0" }))}
+      />,
+    );
     press({ code: "KeyS", metaKey: true });
     await screen.findByText(/No file is open\./u);
   });
@@ -347,7 +353,7 @@ describe("Command palette and Keyboard Shortcuts", () => {
   it("shows the table, captures by code, reassigns on conflict and resets", async () => {
     languages(["en-US"]);
     const fake = settingsFake({ writing_locale: "en-US", revision: "r0" });
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Keyboard Shortcuts");
     expect(screen.getAllByRole("row")).toHaveLength(17);
     const edit = screen.getByRole("button", { name: "Edit Open Settings" });
@@ -390,7 +396,7 @@ describe("Command palette and Keyboard Shortcuts", () => {
   it("Escape cancels capture; read-only disables editing; shortcuts are spoken text", async () => {
     languages(["en-US"]);
     const fake = settingsFake({ writing_locale: "en-US", revision: "r0" });
-    render(<App bridge={bridge(fake)} />);
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />);
     await openSettings("Keyboard Shortcuts");
     expect(
       screen.getAllByLabelText("Shift plus Command plus P").length,
@@ -413,6 +419,7 @@ describe("Command palette and Keyboard Shortcuts", () => {
     cleanup();
     render(
       <App
+        adapters={appAdapters}
         bridge={bridge(settingsFake({ read_only: true, revision: "r0" }))}
       />,
     );
@@ -429,7 +436,7 @@ describe("Command palette and Keyboard Shortcuts", () => {
 
 it("persists generation count and reloads the saved value", async () => {
   const fake = settingsFake({ writing_locale: "en-US" });
-  const app = render(<App bridge={bridge(fake)} />);
+  const app = render(<App adapters={appAdapters} bridge={bridge(fake)} />);
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Settings" })).toHaveProperty(
       "disabled",
@@ -448,7 +455,7 @@ it("persists generation count and reloads the saved value", async () => {
     recover: false,
   });
   app.unmount();
-  render(<App bridge={bridge(fake)} />);
+  render(<App adapters={appAdapters} bridge={bridge(fake)} />);
   await openSettings("Generation");
   await waitFor(() =>
     expect(screen.getByLabelText("Candidates per generation")).toHaveProperty(
@@ -468,7 +475,7 @@ it("close_failure_keeps_window_available and reports the server failure", async 
     failed = onFailure ?? (() => {});
     return () => {};
   };
-  render(<App bridge={b} />);
+  render(<App adapters={appAdapters} bridge={b} />);
   await waitFor(() =>
     expect(screen.getByText(/Connected to the Diary server/u)).toBeTruthy(),
   );
@@ -506,7 +513,7 @@ it("groups configuration and profiles in their requested categories and reveals 
         finish = resolve;
       }),
   );
-  render(<App bridge={adapter} />);
+  render(<App adapters={appAdapters} bridge={adapter} />);
   expect(screen.queryByLabelText("Chat profile")).toBeNull();
   expect(screen.queryByLabelText("Generation profile")).toBeNull();
   await openSettings("Sources");
@@ -560,12 +567,12 @@ it("groups configuration and profiles in their requested categories and reveals 
 it("orders Settings categories and persists independent ready indicator toggles", async () => {
   const fake = settingsFake({ writing_locale: "en-US" });
   const adapter = bridge(fake);
-  const first = render(<App bridge={adapter} />);
+  const first = render(<App adapters={appAdapters} bridge={adapter} />);
   await waitFor(() =>
     expect(screen.getByLabelText("Activities status")).toBeTruthy(),
   );
   await openSettings("Status Line");
-  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  const nav = screen.getByRole("navigation", { name: "Settings sidebar" });
   expect(
     within(nav)
       .getAllByRole("button")
@@ -593,7 +600,7 @@ it("orders Settings categories and persists independent ready indicator toggles"
     true,
   );
   first.unmount();
-  render(<App bridge={adapter} />);
+  render(<App adapters={appAdapters} bridge={adapter} />);
   await openSettings("Status Line");
   await waitFor(() =>
     expect(screen.getByRole("checkbox", { name: "Chat ready" })).toHaveProperty(
@@ -633,7 +640,7 @@ it("hides and restores the ready label without hiding operational status", async
     transcript: [],
     turn: null,
   });
-  render(<App bridge={adapter} />);
+  render(<App adapters={appAdapters} bridge={adapter} />);
   const footer = document.querySelector("footer")!;
   await waitFor(() =>
     expect(within(footer).getByText("Chat ready")).toBeTruthy(),
@@ -668,7 +675,7 @@ it("saves independent default-on agent progress toggles and restores them after 
         generate: { available: true, reason: null },
       },
     }));
-  const first = render(<App bridge={adapter} />);
+  const first = render(<App adapters={appAdapters} bridge={adapter} />);
   connectFromSettings();
   fireEvent.click(
     screen.getByRole("button", { name: "AI Agents", exact: true }),
@@ -688,7 +695,7 @@ it("saves independent default-on agent progress toggles and restores them after 
   );
   expect(main).toHaveProperty("checked", false);
   first.unmount();
-  render(<App bridge={adapter} />);
+  render(<App adapters={appAdapters} bridge={adapter} />);
   connectFromSettings();
   fireEvent.click(
     screen.getByRole("button", { name: "AI Agents", exact: true }),

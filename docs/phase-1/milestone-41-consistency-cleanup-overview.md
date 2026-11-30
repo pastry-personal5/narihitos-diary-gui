@@ -110,13 +110,13 @@ There are no open questions. The owner approved implementation on 2026-11-30 (R0
 
 ### Stage C - TypeScript client
 
-- [ ] C01 - Move shared types, the session budget and response parsing to the places named in the work plan. No file cycles remain, including type-only imports.
-- [ ] C02 - Build `ChatParagraphReviewer` in the composition root. Editor code uses Illustrated photos without importing an adapter. No component or editor file imports an adapter.
-- [ ] C03 - Remove the feature-folder loops listed in the work plan. Extend `scripts/frontend-boundaries.mjs` and `tests/frontend-boundaries.test.js` with the new rules. Each rule fails on a deliberate violation. Unresolved relative imports fail, and so does any rule that names a path that does not exist.
-- [ ] C04 - Share only parser checks with the same rules. Before each merge, tests pin the accepted and rejected values at the edges (length, Unicode, control characters, letter case and number range) and the error message. They pass unchanged afterward.
-- [ ] C05 - Apply the client names from A04 to files, types, CSS, assets and tests. Searches for the old names find only the exceptions in the rename map.
-- [ ] C06 - Apply only the approved text changes and the F6 accessible names. Update the affected tests, and list every changed string in the evidence.
-- [ ] C07 - Review each client folder for unused code, mixed responsibilities and stale comments. Fix each finding or record why it stays.
+- [x] C01 - Move shared types, the session budget and response parsing to the places named in the work plan. No file cycles remain, including type-only imports. See the [stage C evidence](milestone-41-consistency-cleanup-evidence.md#stage-c-typescript-client-2026-11-30).
+- [x] C02 - Build `ChatParagraphReviewer` in the composition root. Editor code uses Illustrated photos without importing an adapter. No component or editor file imports an adapter. See the [stage C evidence](milestone-41-consistency-cleanup-evidence.md#stage-c-typescript-client-2026-11-30).
+- [x] C03 - Remove the feature-folder loops listed in the work plan. Extend `scripts/frontend-boundaries.mjs` and `tests/frontend-boundaries.test.js` with the new rules. Each rule fails on a deliberate violation. Unresolved relative imports fail, and so does any rule that names a path that does not exist. See the [stage C evidence](milestone-41-consistency-cleanup-evidence.md#stage-c-typescript-client-2026-11-30).
+- [x] C04 - Share only parser checks with the same rules. Before each merge, tests pin the accepted and rejected values at the edges (length, Unicode, control characters, letter case and number range) and the error message. They pass unchanged afterward. See the [stage C evidence](milestone-41-consistency-cleanup-evidence.md#stage-c-typescript-client-2026-11-30).
+- [x] C05 - Apply the client names from A04 to files, types, CSS, assets and tests. Searches for the old names find only the exceptions in the rename map. See the [stage C evidence](milestone-41-consistency-cleanup-evidence.md#stage-c-typescript-client-2026-11-30).
+- [x] C06 - Apply only the approved text changes and the F6 accessible names. Update the affected tests, and list every changed string in the evidence. See the [stage C evidence](milestone-41-consistency-cleanup-evidence.md#stage-c-typescript-client-2026-11-30).
+- [x] C07 - Review each client folder for unused code, mixed responsibilities and stale comments. Fix each finding or record why it stays. See the [stage C evidence](milestone-41-consistency-cleanup-evidence.md#stage-c-typescript-client-2026-11-30).
 
 ### Stage D - names shared between processes
 

@@ -1,9 +1,19 @@
 import type { IllustratedBridge } from "./illustrated/contracts";
 import type { GenerationBridge } from "./generation/contracts";
-import type { ReviewBridge } from "./review/contracts";
+import type { CandidateReviewBridge } from "./candidate-review/contracts";
 import type { NavigationBridge } from "./navigation/contracts";
 import type { TrashBridge, TrashResult } from "./trash/contracts";
 import type { ExportBridge, ExportResult } from "./export/contracts";
+import type { ProfileInfo } from "./ai-agents/contracts";
+import type { ChatDocumentSnapshot, ChatSnapshot } from "./ai-chat/contracts";
+import type {
+  AuthenticFile,
+  AuthenticPage,
+  RefreshReport,
+  SaveAck,
+  SaveRequest,
+} from "./authentic/contracts";
+import type { JobPage } from "./jobs";
 import type { StreamEvent } from "./events";
 /** Only redacted DTOs belong here. Discovery paths and credentials stay in Rust. */
 export interface AppMetadata {
@@ -51,29 +61,6 @@ export interface ClientEvent {
       | "cancelled";
   };
 }
-export interface Revision {
-  sequence: number;
-  sha256: string;
-}
-export interface AuthenticFile {
-  date: string;
-  exists: boolean;
-  revision: Revision | null;
-  body: string;
-}
-export interface SaveAck {
-  operation_id: string;
-  revision: Revision;
-  buffer_generation: number;
-}
-export interface AuthenticPage {
-  items: { date: string; revision: Revision | null; problem: string | null }[];
-  next_cursor: string | null;
-}
-export interface RefreshReport {
-  files: number;
-  problems: number;
-}
 export interface OperationState {
   operation_id: string;
   kind?: string;
@@ -84,13 +71,6 @@ export interface OperationState {
   result: string | null;
   trash?: TrashResult;
   export?: ExportResult;
-}
-export interface SaveRequest {
-  date: string;
-  operationId: string;
-  expectedRevision: Revision | null;
-  body: string;
-  bufferGeneration: number;
 }
 /** Allowlisted failure of an Authentic command; never carries server text or paths. */
 export class AuthenticError extends Error {
@@ -123,68 +103,6 @@ export interface ServerSettings {
   storage_ready: boolean;
   sources: Availability[];
   profiles: Availability[];
-}
-export type ProfileState =
-  | "unchecked"
-  | "missing"
-  | "unsupported_version"
-  | "unavailable"
-  | "available_auth_unknown"
-  | "unauthenticated"
-  | "ready"
-  | "busy"
-  | "failed";
-export type ProfileReason =
-  "assets_missing" | "assets_invalid" | "adapter_unimplemented";
-export interface ProfileCapability {
-  available: boolean;
-  reason: ProfileReason | null;
-}
-/** Closed reasons behind a profile status; the list lives in profile-reasons.json. */
-export type ProfileStatusReason = string;
-/** Read-only agent profile status. Nothing here can start a run. */
-export interface ProfileInfo {
-  alias: string;
-  type: string;
-  status: ProfileState;
-  /** `null` when ready, unchecked or not attributed. */
-  reason: ProfileStatusReason | null;
-  capabilities: {
-    chat: ProfileCapability;
-    generate: ProfileCapability;
-    illustrated?: ProfileCapability;
-  };
-}
-/** The active editor snapshot sent with one chat message. */
-export interface ChatDocumentSnapshot {
-  kind: "authentic" | "source";
-  date: string;
-  unsaved: boolean;
-  body: string;
-}
-export type ChatTurnState =
-  "queued" | "running" | "done" | "failed" | "cancelled";
-export interface ChatTurn {
-  job_id: string;
-  state: ChatTurnState;
-  /** Closed agent error code; never model text. */
-  error_code: string | null;
-  stage: string | null;
-  revision: number;
-  /** Provisional text while running; replaced by the validated reply in the transcript. */
-  provisional: string | null;
-}
-export interface ChatMessage {
-  role: "user" | "assistant";
-  text: string;
-}
-export interface ChatSnapshot {
-  chat_id: string;
-  profile: string;
-  type: string;
-  locale: string;
-  transcript: ChatMessage[];
-  turn: ChatTurn | null;
 }
 export interface StatusLineSettings {
   generate_ready: boolean;
@@ -238,7 +156,7 @@ export interface Bridge
     NavigationBridge,
     TrashBridge,
     GenerationBridge,
-    ReviewBridge,
+    CandidateReviewBridge,
     ExportBridge,
     IllustratedBridge {
   logClientEvent?(event: ClientEvent): Promise<void>;
@@ -290,10 +208,3 @@ export type Connection =
   | { kind: "disconnected"; message: string }
   | { kind: "connecting" }
   | { kind: "connected"; status: Status };
-
-/** Body-less discovery page; event_cursor anchors replay after the first page. */
-export interface JobPage {
-  jobs: import("./events").SnapshotJob[];
-  next_cursor: string | null;
-  event_cursor: number;
-}

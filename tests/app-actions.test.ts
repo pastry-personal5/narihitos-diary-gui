@@ -12,7 +12,7 @@ import type {
   Connection,
   UserSettings,
 } from "../src/application/bridge";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { FakeBuffers } from "./fake-buffers";
 import { navigationFake } from "./navigation-fake";
 const cleanup: Array<() => void> = [];

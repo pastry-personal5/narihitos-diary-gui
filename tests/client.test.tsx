@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 import { connectFromSettings } from "./server-connection";
 import { navigationFake } from "./navigation-fake";
 // @vitest-environment jsdom
@@ -12,7 +13,6 @@ import {
   within,
 } from "@testing-library/react";
 import { App } from "../src/components/App";
-import { mountScratchEditor } from "../src/editor/scratch-editor";
 import type { Bridge } from "../src/application/bridge";
 import { settingsFake } from "./settings-fake";
 const status = {
@@ -54,7 +54,7 @@ function bridge(): Bridge {
 }
 describe("scaffold shell", () => {
   it("renders canonical regions and explains unavailable features", async () => {
-    render(<App bridge={bridge()} />);
+    render(<App adapters={appAdapters} bridge={bridge()} />);
     for (const name of [
       "Standard Layout",
       "Main Toolbar Strip",
@@ -83,7 +83,7 @@ describe("scaffold shell", () => {
     expect(screen.getByText("No saved dates yet.")).toBeTruthy();
   });
   it("opens Activities and its bitmap explanations with keyboard focus restoration", async () => {
-    render(<App bridge={bridge()} />);
+    render(<App adapters={appAdapters} bridge={bridge()} />);
     const opener = within(
       screen.getByLabelText("Main Toolbar Strip"),
     ).getByRole("button", { name: "Activities" });
@@ -99,7 +99,7 @@ describe("scaffold shell", () => {
     });
     expect(document.activeElement).toBe(close);
     expect(within(dialog).getByText(/No activities yet/)).toBeTruthy();
-    // Owner (M40 B11): no intro text, guidance cards or (i) buttons.
+    // No intro text, guidance cards or (i) buttons.
     expect(within(dialog).queryByText(/See every background job/)).toBeNull();
     expect(
       within(dialog).queryByRole("button", { name: /^About / }),
@@ -111,7 +111,7 @@ describe("scaffold shell", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
   it("opens Trash Recovery from the toolbar and keeps recovery controls out of Global Messages", async () => {
-    render(<App bridge={bridge()} />);
+    render(<App adapters={appAdapters} bridge={bridge()} />);
     const toolbar = screen.getByLabelText("Main Toolbar Strip");
     const opener = within(toolbar).getByRole("button", {
       name: "Trash Recovery",
@@ -151,7 +151,7 @@ describe("scaffold shell", () => {
       .fn()
       .mockRejectedValueOnce(new Error("private token must not appear"))
       .mockResolvedValueOnce(status);
-    render(<App bridge={adapter} />);
+    render(<App adapters={appAdapters} bridge={adapter} />);
     connectFromSettings();
     await screen.findByText(/Server unavailable/);
     expect(screen.queryByText(/private token/)).toBeNull();
@@ -159,7 +159,7 @@ describe("scaffold shell", () => {
     await screen.findByText("Connected · Storage unavailable");
   });
   it("destroys CodeMirror on unmount and permits a clean remount", async () => {
-    const view = render(<App bridge={bridge()} />);
+    const view = render(<App adapters={appAdapters} bridge={bridge()} />);
     connectFromSettings();
     await screen.findByText("Connected · Storage unavailable");
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
@@ -168,22 +168,11 @@ describe("scaffold shell", () => {
     );
     view.unmount();
     expect(document.querySelectorAll(".cm-editor").length).toBe(0);
-    render(<App bridge={bridge()} />);
+    render(<App adapters={appAdapters} bridge={bridge()} />);
     expect(document.querySelectorAll(".cm-editor").length).toBe(0);
   });
-  it("dedicated editor disposes its DOM without writing files", () => {
-    const parent = document.createElement("div");
-    document.body.append(parent);
-    const changed = vi.fn();
-    const dispose = mountScratchEditor(parent, "synthetic", changed);
-    expect(parent.textContent).toContain("synthetic");
-    expect(changed).not.toHaveBeenCalled();
-    dispose();
-    expect(parent.childElementCount).toBe(0);
-    parent.remove();
-  });
   it("is read-only without a toolbar save status while disconnected", async () => {
-    render(<App bridge={bridge()} />);
+    render(<App adapters={appAdapters} bridge={bridge()} />);
     expect(document.querySelector(".cm-editor")).toBeNull();
     expect(
       within(screen.getByLabelText("Main Toolbar Strip")).queryByRole("status"),
@@ -209,7 +198,7 @@ describe("scaffold shell", () => {
       observer = listener;
       return stop;
     };
-    render(<App bridge={adapter} />);
+    render(<App adapters={appAdapters} bridge={adapter} />);
     connectFromSettings();
     await waitFor(() => expect(observer).toBeDefined());
     await act(async () => observer({ kind: "disconnected" }));
@@ -228,7 +217,7 @@ describe("scaffold shell", () => {
     expect(stop).toHaveBeenCalled();
   });
   it("tells in Global Messages how to enable source import when no source is available", async () => {
-    render(<App bridge={bridge()} />);
+    render(<App adapters={appAdapters} bridge={bridge()} />);
     connectFromSettings();
     await screen.findByText("Connected · Storage unavailable");
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
@@ -247,7 +236,7 @@ describe("scaffold shell", () => {
         { sources: [{ alias: "ayumi", available: true, reason: "ready" }] },
       ),
     };
-    render(<App bridge={adapter} />);
+    render(<App adapters={appAdapters} bridge={adapter} />);
     connectFromSettings();
     await screen.findByText("Connected · Storage unavailable");
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
@@ -263,7 +252,7 @@ describe("scaffold shell", () => {
     adapter.connect = vi
       .fn()
       .mockRejectedValue(new Error("private token /private/path"));
-    render(<App bridge={adapter} />);
+    render(<App adapters={appAdapters} bridge={adapter} />);
     connectFromSettings();
     await screen.findByText(/Server unavailable/);
     for (const spy of spies)

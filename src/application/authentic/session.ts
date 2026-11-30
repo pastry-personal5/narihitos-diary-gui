@@ -1,4 +1,5 @@
-import { AuthenticError, type Bridge, type Revision } from "../bridge";
+import { AuthenticError, type Bridge } from "../bridge";
+import { type Revision } from "./contracts";
 import {
   type Action,
   type Effect,
@@ -7,8 +8,8 @@ import {
   guard,
   initialQueue,
   step,
-} from "./saveQueue";
-import type { SessionBudget } from "../navigation/budget";
+} from "./save-queue";
+import type { SessionBudget } from "../session-budget";
 
 /** Permanently bound to one retained resource, including while that resource is inactive. */
 export interface BufferPort {

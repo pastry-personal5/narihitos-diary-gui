@@ -1,17 +1,5 @@
-import type { SnapshotJob } from "../events";
-
-export interface IllustratedEntry {
-  date: string;
-  version: string;
-  markdown: string;
-  source_authentic_id: string;
-  source_revision: number;
-  source_sha256: string;
-  agent_profile: string;
-  image_engine: string;
-  theme_count: number;
-  photos: { file: string; seed: number; prompt: string }[];
-}
+import type { IllustratedEntry } from "../illustrated-entry";
+import type { SnapshotJob } from "../jobs";
 export interface IllustratedInput {
   request_id: string;
   profile: string;
@@ -28,17 +16,6 @@ export interface ImageEngines {
   image_engines: ImageEngine[];
   illustrated_engine: string | null;
   illustrated_available: boolean;
-}
-export interface IllustratedProgress {
-  kind: "illustrated";
-  job_id: string;
-  instance_id: string;
-  session_id: string;
-  origin_date: string;
-  phase: "text" | "photo" | "stopping" | "finished";
-  photo_index: number;
-  photo_count: number;
-  error_code: string | null;
 }
 /** Optional in older/fake bridges; absence leaves the feature unavailable. */
 export interface IllustratedBridge {

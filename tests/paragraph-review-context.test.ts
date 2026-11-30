@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { snippetCreationTime } from "../src/application/paragraph-review/context";
-import type { SourceDating } from "../src/application/navigation/contracts";
+import type { SourceDating } from "../src/application/source-time";
 
 const header = {
   unix_ms: Date.parse("2026-11-08T23:30:00.123Z"),

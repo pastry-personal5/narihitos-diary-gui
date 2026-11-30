@@ -1,9 +1,7 @@
-import type {
-  IllustratedEntry,
-  IllustratedProgress,
-  ImageEngines,
-} from "../src/application/illustrated/contracts";
-import type { ProfileInfo } from "../src/application/bridge";
+import type { IllustratedEntry } from "../src/application/illustrated-entry";
+import type { IllustratedProgress } from "../src/application/jobs";
+import type { ImageEngines } from "../src/application/illustrated/contracts";
+import type { ProfileInfo } from "../src/application/ai-agents/contracts";
 export const illustratedDate = "2026-11-13";
 export const illustratedEntry = (
   patch: Partial<IllustratedEntry> = {},

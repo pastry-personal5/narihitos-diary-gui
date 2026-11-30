@@ -1,4 +1,7 @@
-import type { ProfileCapability, ProfileInfo } from "../../application/bridge";
+import type {
+  ProfileCapability,
+  ProfileInfo,
+} from "../../application/ai-agents/contracts";
 import { SymbolLabel } from "../Symbol";
 import {
   PROFILE_REASON,

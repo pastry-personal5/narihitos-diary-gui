@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 import { CodeMirrorBuffers } from "../src/editor/resource-buffers";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
 import { App } from "../src/components/App";
@@ -28,7 +29,7 @@ import { candidateKey } from "../src/application/generation/contracts";
 import { openGenerationCandidate } from "../src/application/generation/candidates";
 import { useGeneration } from "../src/components/tabbed-editor/useGeneration";
 import { ResourceCoordinator } from "../src/application/navigation/resources";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { useSyncExternalStore } from "react";
 function coordinator() {
   const budget = new SessionBudget();
@@ -273,7 +274,7 @@ describe("generation interaction", () => {
     });
     expect(
       controlMessages.items.find((m) =>
-        m.text.includes("Entry changed — regenerate to review"),
+        m.text.includes("Authentic diary changed — regenerate to review"),
       ),
     ).toBeTruthy();
     expect(status.textContent).toContain("1 cancelled");
@@ -343,7 +344,7 @@ it.each([false, true])(
         reimport_required: false,
       }),
     } as Bridge;
-    const app = render(<App bridge={bridge} />);
+    const app = render(<App adapters={appAdapters} bridge={bridge} />);
     await waitFor(() =>
       expect(
         screen

@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
-import { AgentProgressMessages } from "../src/application/ai-activities/progress-messages";
+import { ActivitiesStore } from "../src/application/activities/store";
+import { AgentProgressMessages } from "../src/application/activities/progress-messages";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
-import type { SnapshotJob } from "../src/application/events";
+import type { SnapshotJob } from "../src/application/jobs";
 import { generationView } from "./generation-fixtures";
 
 const reporters: AgentProgressMessages[] = [];
@@ -12,7 +12,7 @@ afterEach(() => {
 });
 function setup(preferences?: Record<string, boolean>) {
   vi.useFakeTimers();
-  const activity = new AIActivitiesStore();
+  const activity = new ActivitiesStore();
   const messages = new GlobalMessagesStore();
   const v = generationView();
   const job: SnapshotJob = {

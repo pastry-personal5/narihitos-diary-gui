@@ -9,7 +9,7 @@ import {
   type SourceChoice,
 } from "../src/application/navigation/resources";
 import { ImportController } from "../src/application/navigation/imports";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import {
   day,
   sourceId,

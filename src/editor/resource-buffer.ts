@@ -1,5 +1,5 @@
-import type { IllustratedEntry } from "../application/illustrated/contracts";
-import type { IllustratedPhotos } from "../adapters/illustrated-photos";
+import type { IllustratedEntry } from "../application/illustrated-entry";
+import type { PhotoLoader } from "../application/illustrated/photos";
 import {
   illustratedViewer,
   inertIllustratedControls,
@@ -14,14 +14,14 @@ import {
   historyKeymap,
 } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { SessionBudget, payloadBytes } from "../application/navigation/budget";
+import { SessionBudget, payloadBytes } from "../application/session-budget";
 import type {
   ResourceBufferPort,
-  ReviewDecide,
+  CandidateReviewDecide,
   ResourceEditorHandlers,
 } from "../application/editor/buffers";
-import type { ReviewView } from "../application/review/contracts";
-import { reviewExtension } from "./review-extension";
+import type { CandidateReviewView } from "../application/candidate-review/contracts";
+import { candidateReviewExtension } from "./candidate-review-extension";
 
 export class ResourceLimit extends Error {
   constructor() {
@@ -70,7 +70,10 @@ export class ResourceBuffer implements ResourceBufferPort {
   private illustrated: { entry: IllustratedEntry; online: boolean } | null =
     null;
   private editable = false;
-  private review: { view: ReviewView; decide: ReviewDecide } | null = null;
+  private review: {
+    view: CandidateReviewView;
+    decide: CandidateReviewDecide;
+  } | null = null;
   private scroll = { top: 0, left: 0 };
   composing = false;
   constructor(
@@ -78,7 +81,7 @@ export class ResourceBuffer implements ResourceBufferPort {
     private readonly label: string,
     private readonly pool: EditorPayloadPool,
     private readonly handlers: ResourceEditorHandlers,
-    private readonly photos?: IllustratedPhotos,
+    private readonly photos?: PhotoLoader,
   ) {
     this.state = this.create("");
     if (!this.account(this.state)) throw new ResourceLimit();
@@ -90,7 +93,7 @@ export class ResourceBuffer implements ResourceBufferPort {
         this.access.of(this.accessExtensions(this.editable)),
         this.paragraphReview.extension(),
         this.review && this.review.view.body === doc
-          ? reviewExtension(
+          ? candidateReviewExtension(
               this.review.view,
               Text.of(doc.split("\n")),
               this.review.decide,
@@ -155,7 +158,10 @@ export class ResourceBuffer implements ResourceBufferPort {
   }
   /** Shows a review (the editor text becomes the server's saved body) or clears it, keeping
    * the text. History resets with the replacement, which is an explicit server-side change. */
-  setReview(view: ReviewView | null, decide: ReviewDecide) {
+  setCandidateReview(
+    view: CandidateReviewView | null,
+    decide: CandidateReviewDecide,
+  ) {
     const previous = this.review;
     this.review = view ? { view, decide } : null;
     const text = view ? view.body : this.getText();

@@ -1,5 +1,6 @@
 import { vi } from "vitest";
-import type { Bridge, ProfileInfo } from "../src/application/bridge";
+import type { Bridge } from "../src/application/bridge";
+import type { ProfileInfo } from "../src/application/ai-agents/contracts";
 import type {
   Preparation,
   SelectedSnippet,

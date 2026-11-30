@@ -1,8 +1,8 @@
 import {
-  REVIEW_MESSAGE,
-  type ReviewController,
-} from "../../application/review/controller";
-import { useReview } from "./useReview";
+  CANDIDATE_REVIEW_MESSAGE,
+  type CandidateReviewController,
+} from "../../application/candidate-review/controller";
+import { useCandidateReview } from "./useCandidateReview";
 
 /** Review status and the controls that are not tied to one change. Announcements come from one
  * polite status region so a long review never floods the screen reader. */
@@ -10,10 +10,10 @@ export function ReviewControls({
   controller,
   coordinated = false,
 }: {
-  controller: ReviewController;
+  controller: CandidateReviewController;
   coordinated?: boolean;
 }) {
-  const s = useReview(controller);
+  const s = useCandidateReview(controller);
   const pending = s.view?.hunks.length ?? 0;
   return (
     <>
@@ -45,7 +45,9 @@ export function ReviewControls({
           )}
           {s.invalidated && (
             <>
-              <span role="alert">{REVIEW_MESSAGE.review_invalidated}</span>
+              <span role="alert">
+                {CANDIDATE_REVIEW_MESSAGE.review_invalidated}
+              </span>
               <button onClick={() => controller.dismissInvalidated()}>
                 Dismiss
               </button>
@@ -53,7 +55,8 @@ export function ReviewControls({
           )}
           {s.error && !s.invalidated && (
             <span role="alert">
-              {REVIEW_MESSAGE[s.error] ?? REVIEW_MESSAGE.failed}
+              {CANDIDATE_REVIEW_MESSAGE[s.error] ??
+                CANDIDATE_REVIEW_MESSAGE.failed}
             </span>
           )}
         </div>

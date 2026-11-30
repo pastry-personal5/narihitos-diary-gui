@@ -1,5 +1,5 @@
 import { FakeBuffers } from "./fake-buffers";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
 import { expect, it, vi } from "vitest";
 import type { Bridge } from "../src/application/bridge";

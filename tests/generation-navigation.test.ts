@@ -1,5 +1,5 @@
 import { FakeBuffers } from "./fake-buffers";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";

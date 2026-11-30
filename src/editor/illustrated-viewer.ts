@@ -7,11 +7,11 @@ import {
   readOnlyExtension,
   atomicMarkdownSyntax,
 } from "@atomic-editor/editor";
-import type { IllustratedEntry } from "../application/illustrated/contracts";
+import type { IllustratedEntry } from "../application/illustrated-entry";
 import type {
-  IllustratedPhotos,
+  PhotoLoader,
   PhotoLease,
-} from "../adapters/illustrated-photos";
+} from "../application/illustrated/photos";
 
 class PhotoWidget extends WidgetType {
   private cleanup = new WeakMap<HTMLElement, () => void>();
@@ -19,7 +19,7 @@ class PhotoWidget extends WidgetType {
     private entry: IllustratedEntry,
     private n: number,
     private alt: string,
-    private photos: IllustratedPhotos | undefined,
+    private photos: PhotoLoader | undefined,
     private online: boolean,
   ) {
     super();
@@ -131,7 +131,7 @@ export function inertIllustratedControls(view: EditorView) {
 }
 export function illustratedViewer(
   entry: IllustratedEntry,
-  photos: IllustratedPhotos | undefined,
+  photos: PhotoLoader | undefined,
   online: boolean,
 ): Extension {
   return [

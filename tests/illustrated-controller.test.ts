@@ -4,10 +4,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { IllustratedController } from "../src/application/illustrated/controller";
 import { illustratedRunning } from "../src/application/illustrated/contracts";
 import { NavigationModel } from "../src/application/navigation/model";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
 import { AuthenticError, type Bridge } from "../src/application/bridge";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
+import { ActivitiesStore } from "../src/application/activities/store";
 import { FakeBuffers } from "./fake-buffers";
 import { navigationFake } from "./navigation-fake";
 import {
@@ -53,7 +53,7 @@ async function setup() {
     model = new NavigationModel(bridge, messages, budget, new FakeBuffers());
   await model.connect(true, "i", 1, true);
   await model.chooseDate(date);
-  const store = new AIActivitiesStore(budget);
+  const store = new ActivitiesStore(budget);
   store.event({
     kind: "job_snapshot",
     instance_id: "i",
@@ -429,7 +429,8 @@ it("opens an Illustrated date without an Authentic file and ignores a disconnect
 
 it("settles a real Authentic save queue before creation and reports acknowledged later saves without a filesystem watcher", async () => {
   const s = await setup();
-  const saved = deferred<import("../src/application/bridge").SaveAck>();
+  const saved =
+    deferred<import("../src/application/authentic/contracts").SaveAck>();
   s.bridge.saveAuthentic = vi.fn(() => saved.promise);
   s.flush.mockImplementation(settleAuthentic(s.model));
   const off = s.model.resources.subscribe(() => s.controller.observeSources());
@@ -471,9 +472,7 @@ it("keeps an Illustrated tab adjacent to its day's Authentic and rejects obsolet
     keys.indexOf(`authentic:${date}`) + 1,
   );
   const delayed =
-    deferred<
-      import("../src/application/illustrated/contracts").IllustratedEntry
-    >();
+    deferred<import("../src/application/illustrated-entry").IllustratedEntry>();
   vi.mocked(s.bridge.readIllustrated!).mockReturnValue(delayed.promise);
   const work = s.model.resources.openIllustrated(date, false, true);
   await s.model.resources.connect(false, false);

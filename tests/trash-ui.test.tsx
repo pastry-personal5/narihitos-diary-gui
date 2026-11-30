@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 import { connectFromSettings } from "./server-connection";
 // @vitest-environment jsdom
 import { useEffect, useReducer } from "react";
@@ -11,7 +12,7 @@ import {
   within,
 } from "@testing-library/react";
 import { TrashCoordinator } from "../src/application/trash/coordinator";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import type { Bridge } from "../src/application/bridge";
 import { TrashDialog } from "../src/components/trash-recovery/TrashDialog";
 import { TrashRecovery } from "../src/components/trash-recovery/TrashRecovery";
@@ -215,9 +216,9 @@ describe("Trash confirmation and recovery UI", () => {
     });
     expect(e.bridge.confirmSourceDelete).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(
-      screen.getByLabelText("Move to Trash activity").textContent,
-    ).toContain("Completed");
+    expect(screen.getByLabelText("Move to Trash").textContent).toContain(
+      "Completed",
+    );
   });
   it("describes missing expected audio without claiming it will move", async () => {
     const e = await setup();
@@ -246,9 +247,7 @@ describe("Trash confirmation and recovery UI", () => {
     await e.coordinator.connect(false);
     await e.coordinator.connect(true);
     render(<Surface coordinator={e.coordinator} />);
-    const items = screen
-      .getByLabelText("Move to Trash activity")
-      .querySelectorAll("li");
+    const items = screen.getByLabelText("Move to Trash").querySelectorAll("li");
     expect(items).toHaveLength(2);
     await act(async () => {
       fireEvent.click(
@@ -316,7 +315,7 @@ describe("Explorer Trash action", () => {
       watch: async () => async () => {},
       listAuthentic: async () => ({ items: [], next_cursor: null }),
     } as unknown as Bridge;
-    render(<App bridge={bridge} />);
+    render(<App adapters={appAdapters} bridge={bridge} />);
     connectFromSettings();
     await screen.findByText("Connected");
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));

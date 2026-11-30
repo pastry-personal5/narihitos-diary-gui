@@ -7,11 +7,8 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import {
-  AuthenticError,
-  type Bridge,
-  type ProfileInfo,
-} from "../src/application/bridge";
+import { AuthenticError, type Bridge } from "../src/application/bridge";
+import { type ProfileInfo } from "../src/application/ai-agents/contracts";
 import { AIChatController } from "../src/application/ai-chat/controller";
 import { AIChat } from "../src/components/ai-chat/AIChat";
 
@@ -109,7 +106,7 @@ describe("AIChat", () => {
   it("shows current context with a decorative bitmap inside the composer", async () => {
     const s = setup();
     await s.controller.loadProfiles();
-    let chip = "Entry on 2026-11-03";
+    let chip = "Authentic on 2026-11-03";
     const props = {
       controller: s.controller,
       connected: true,

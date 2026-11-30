@@ -7,7 +7,7 @@ import {
   ResourceCoordinator,
   type SourceChoice,
 } from "../src/application/navigation/resources";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import type {
   Source,
   SourceBody,

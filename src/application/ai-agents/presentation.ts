@@ -1,4 +1,4 @@
-import type { ProfileInfo } from "../bridge";
+import type { ProfileInfo } from "./contracts";
 
 /** Plain wording for the statuses; "unchecked" is the state before any explicit check. */
 export const PROFILE_STATUS: Record<ProfileInfo["status"], string> = {

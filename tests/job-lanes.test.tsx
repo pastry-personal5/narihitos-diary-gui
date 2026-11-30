@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
-import { AgentProgressMessages } from "../src/application/ai-activities/progress-messages";
+import { ActivitiesStore } from "../src/application/activities/store";
+import { AgentProgressMessages } from "../src/application/activities/progress-messages";
 import { GlobalMessagesStore } from "../src/application/global-messages/store";
-import { AIActivityStatus } from "../src/components/ai-activities/AIActivityStatus";
+import { StatusLineActivity } from "../src/components/activities/StatusLineActivity";
 import { generationView } from "./generation-fixtures";
-import { jobIdentity } from "../src/application/events";
+import { jobIdentity } from "../src/adapters/job-validation";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 it("shows queued work as waiting and emits no running progress timer", () => {
   vi.useFakeTimers();
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore();
   const v = generationView();
   activity.event({
@@ -31,7 +31,7 @@ it("shows queued work as waiting and emits no running progress timer", () => {
       },
     ],
   });
-  render(<AIActivityStatus store={activity} />);
+  render(<StatusLineActivity store={activity} />);
   expect(screen.getByLabelText("Activities status").textContent).toContain(
     "Queued",
   );
@@ -53,7 +53,7 @@ it("rejects unknown lanes while retaining known lane metadata", () => {
 
 it("keeps queued paragraph review quiet until promotion", () => {
   vi.useFakeTimers();
-  const activity = new AIActivitiesStore(),
+  const activity = new ActivitiesStore(),
     messages = new GlobalMessagesStore();
   const review = {
     state: {

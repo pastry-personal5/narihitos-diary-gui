@@ -1,8 +1,5 @@
-import type {
-  ProfileInfo,
-  ServerSettings,
-  UserSettings,
-} from "../../application/bridge";
+import type { ProfileInfo } from "../../application/ai-agents/contracts";
+import type { ServerSettings, UserSettings } from "../../application/bridge";
 import { PROFILE_REASON } from "../../application/ai-agents/presentation";
 
 export interface Blocker {

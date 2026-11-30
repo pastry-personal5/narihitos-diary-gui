@@ -1,4 +1,4 @@
-import type { ReviewDecide } from "../application/editor/buffers";
+import type { CandidateReviewDecide } from "../application/editor/buffers";
 import type { Extension } from "@codemirror/state";
 import {
   Decoration,
@@ -8,7 +8,10 @@ import {
   WidgetType,
   gutter,
 } from "@codemirror/view";
-import type { ReviewHunk, ReviewView } from "../application/review/contracts";
+import type {
+  CandidateReviewHunk,
+  CandidateReviewView,
+} from "../application/candidate-review/contracts";
 
 const excerpt = (text: string) => {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -25,7 +28,7 @@ class InsertedText extends WidgetType {
   }
   toDOM() {
     const el = document.createElement("span");
-    el.className = "cm-review-inserted";
+    el.className = "cm-candidate-review-inserted";
     el.setAttribute("role", "insertion");
     el.textContent = this.text;
     return el;
@@ -35,8 +38,8 @@ class InsertedText extends WidgetType {
 /** Structural label plus Accept and Reject; real buttons, named by an excerpt of the change. */
 class Controls extends WidgetType {
   constructor(
-    readonly hunk: ReviewHunk,
-    readonly decide: ReviewDecide,
+    readonly hunk: CandidateReviewHunk,
+    readonly decide: CandidateReviewDecide,
     readonly removed: string,
   ) {
     super();
@@ -49,20 +52,20 @@ class Controls extends WidgetType {
   }
   toDOM() {
     const wrap = document.createElement("span");
-    wrap.className = "cm-review-controls";
+    wrap.className = "cm-candidate-review-controls";
     wrap.setAttribute("role", "group");
     const what = excerpt(this.hunk.text || this.removed);
     wrap.setAttribute("aria-label", `${this.hunk.kind} change: ${what}`);
     if (this.hunk.label) {
       const label = document.createElement("span");
-      label.className = "cm-review-label";
+      label.className = "cm-candidate-review-label";
       label.textContent = this.hunk.label;
       wrap.append(label);
     }
     for (const action of ["accept", "reject"] as const) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = `cm-review-${action}`;
+      b.className = `cm-candidate-review-${action}`;
       b.textContent = action === "accept" ? "Accept" : "Reject";
       b.setAttribute(
         "aria-label",
@@ -77,10 +80,10 @@ class Controls extends WidgetType {
 }
 
 class Bar extends GutterMarker {
-  elementClass = "cm-review-gutter-line";
+  elementClass = "cm-candidate-review-gutter-line";
   toDOM() {
     const el = document.createElement("span");
-    el.className = "cm-review-bar";
+    el.className = "cm-candidate-review-bar";
     el.setAttribute("aria-hidden", "true");
     return el;
   }
@@ -88,9 +91,9 @@ class Bar extends GutterMarker {
 const bar = new Bar();
 
 function decorations(
-  view: ReviewView,
+  view: CandidateReviewView,
   doc: EditorView["state"]["doc"],
-  decide: ReviewDecide,
+  decide: CandidateReviewDecide,
 ): { marks: DecorationSet; lines: Set<number> } {
   const ranges: ReturnType<Decoration["range"]>[] = [];
   const lines = new Set<number>();
@@ -99,7 +102,10 @@ function decorations(
     const removed = view.body.slice(h.from, h.to);
     if (h.to > h.from)
       ranges.push(
-        Decoration.mark({ class: "cm-review-removed" }).range(h.from, h.to),
+        Decoration.mark({ class: "cm-candidate-review-removed" }).range(
+          h.from,
+          h.to,
+        ),
       );
     if (h.text)
       ranges.push(
@@ -124,16 +130,16 @@ function decorations(
 /** The review view as CodeMirror decorations: removed text struck in red, added text green,
  * a gutter bar on changed lines and Accept/Reject at the end of each change. The document must
  * equal `view.body`; offsets come from the server. */
-export function reviewExtension(
-  view: ReviewView,
+export function candidateReviewExtension(
+  view: CandidateReviewView,
   doc: EditorView["state"]["doc"],
-  decide: ReviewDecide,
+  decide: CandidateReviewDecide,
 ): Extension {
   const { marks, lines } = decorations(view, doc, decide);
   return [
     EditorView.decorations.of(marks),
     gutter({
-      class: "cm-review-gutter",
+      class: "cm-candidate-review-gutter",
       lineMarker: (_view, line) => (lines.has(line.from) ? bar : null),
       lineMarkerChange: () => false,
     }),

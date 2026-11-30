@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
+import { ActivitiesStore } from "../src/application/activities/store";
 import { generationView } from "./generation-fixtures";
-import type { SnapshotJob } from "../src/application/events";
+import type { SnapshotJob } from "../src/application/jobs";
 const view = generationView();
 const active: SnapshotJob = { ...view.job, progress: view.progress };
 const done: SnapshotJob = { ...active, sequence: 4, state: "succeeded" };
 function snapshot(
-  store: AIActivitiesStore,
+  store: ActivitiesStore,
   jobs: SnapshotJob[],
   first = true,
   complete = true,
@@ -21,7 +21,7 @@ function snapshot(
   });
 }
 it("restores historical results silently and dismisses attention without deleting metadata", () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   snapshot(store, [done]);
   expect(store.state.jobs.get("j")?.unread).toBe(true);
   expect(store.state.announcements).toEqual([]);
@@ -31,7 +31,7 @@ it("restores historical results silently and dismisses attention without deletin
   expect(store.state.jobs.size).toBe(1);
 });
 it("keeps partial baseline staged and announces a new completion after disconnect once", () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   snapshot(store, [active]);
   store.event({ kind: "disconnected" });
   snapshot(store, [done], true, false);
@@ -49,7 +49,7 @@ it("keeps partial baseline staged and announces a new completion after disconnec
 });
 
 it("counts each completion once even when consecutive outcomes have identical text", () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   snapshot(store, [active]);
   store.observe(done);
   expect(store.state.notice).toBe(1);
@@ -60,7 +60,7 @@ it("counts each completion once even when consecutive outcomes have identical te
 });
 
 it("retains scoped terminal deduplication after authoritative result removal", () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   snapshot(store, [active]);
   store.observe(done);
   expect(store.state.notice).toBe(1);
@@ -72,10 +72,9 @@ it("retains scoped terminal deduplication after authoritative result removal", (
 });
 
 it("accounts staged metadata before retention and preserves the previous baseline on exhaustion", async () => {
-  const { SessionBudget } =
-    await import("../src/application/navigation/budget");
+  const { SessionBudget } = await import("../src/application/session-budget");
   const budget = new SessionBudget(4096);
-  const store = new AIActivitiesStore(budget);
+  const store = new ActivitiesStore(budget);
   snapshot(store, [active]);
   const retained = budget.used;
   expect(retained).toBeGreaterThan(0);

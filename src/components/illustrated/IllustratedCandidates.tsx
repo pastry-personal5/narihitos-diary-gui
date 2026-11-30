@@ -111,8 +111,8 @@ export function IllustratedCandidates({
     >
       <h3>Photo candidates · {set.date}</h3>
       <p>
-        Entry text written {set.created_at}. Pick one image in every slot, then
-        Publish.
+        Illustrated text written {set.created_at}. Pick one image in every slot,
+        then Publish.
       </p>
       <div className="candidate-written-text">
         {set.markdown
@@ -123,8 +123,8 @@ export function IllustratedCandidates({
       </div>
       {set.stale && (
         <p role="status">
-          Entry changed since this text was written. Publishing is still
-          available.
+          Authentic diary changed since this text was written. Publishing is
+          still available.
         </p>
       )}
       {state.error && <p role="alert">{state.error}</p>}

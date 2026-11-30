@@ -1,9 +1,7 @@
 import { expect, it } from "vitest";
 import { jobPageDto } from "../src/adapters/activity-validation";
-import {
-  JOB_KINDS,
-  streamEvent as parseEvent,
-} from "../src/application/events";
+import { JOB_KINDS } from "../src/application/jobs";
+import { streamEvent as parseEvent } from "../src/adapters/event-validation";
 import { importJobDto } from "../src/adapters/navigation-validation";
 
 const job = { id: "job-1", sequence: 1, state: "running", kind: "chat" };
@@ -28,7 +26,7 @@ it.each([
   expect(() => jobPageDto(value)).toThrow();
 });
 
-import { streamEvent } from "../src/application/events";
+import { streamEvent } from "../src/adapters/event-validation";
 const progress = {
   kind: "chat",
   job_id: "job-1",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { candidateDto, generationDto } from "../src/adapters/validation";
 import { generationView, candidateView } from "./generation-fixtures";
-import { streamEvent } from "../src/application/events";
+import { streamEvent } from "../src/adapters/event-validation";
 describe("generation response validation", () => {
   it("rebuilds bounded DTOs and strips private additive fields", () => {
     const raw = {

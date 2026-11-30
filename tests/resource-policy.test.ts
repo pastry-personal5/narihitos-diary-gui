@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthenticError, type Bridge } from "../src/application/bridge";
 import { ResourceCoordinator } from "../src/application/navigation/resources";
-import { SessionBudget } from "../src/application/navigation/budget";
+import { SessionBudget } from "../src/application/session-budget";
 import { FakeBuffer, FakeBuffers } from "./fake-buffers";
 import { navigationFake } from "./navigation-fake";
 import { generationSource } from "./generation-fixtures";

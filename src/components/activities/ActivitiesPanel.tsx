@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { composing } from "../../application/actions/shortcut";
-import { AIActivityDetails, type ActivityDetail } from "./AIActivityDetails";
+import { ActivityList, type ActivityDetail } from "./ActivityList";
 import { ModalDialog } from "../ModalDialog";
 
-export function AIActivitiesDialog({
+export function ActivitiesPanel({
   onClose,
   ...details
-}: ComponentProps<typeof AIActivityDetails> & { onClose: () => void }) {
+}: ComponentProps<typeof ActivityList> & { onClose: () => void }) {
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const detailButton = useRef<HTMLButtonElement | null>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -38,7 +38,7 @@ export function AIActivitiesDialog({
         role="dialog"
         aria-label="Activities"
         tabIndex={-1}
-        className="modeless-dialog ai-activities-dialog"
+        className="modeless-dialog activities-dialog"
         onKeyDown={(event) => {
           if (composing(event.nativeEvent) || event.key !== "Escape") return;
           event.preventDefault();
@@ -46,11 +46,9 @@ export function AIActivitiesDialog({
           onClose();
         }}
       >
-        <header className="ai-activities-header">
+        <header className="activities-header">
           <div>
-            <p className="ai-activities-eyebrow">
-              Background jobs &amp; results
-            </p>
+            <p className="activities-eyebrow">Background jobs &amp; results</p>
             <h2>Activities</h2>
           </div>
           <button
@@ -62,8 +60,8 @@ export function AIActivitiesDialog({
             <span aria-hidden="true">×</span>
           </button>
         </header>
-        <div className="ai-activities-body">
-          <AIActivityDetails
+        <div className="activities-body">
+          <ActivityList
             {...details}
             onDetail={(next, invoker) => {
               detailButton.current = invoker;
@@ -78,7 +76,7 @@ export function AIActivitiesDialog({
           onDismiss={closeDetail}
           className="activity-help-dialog"
         >
-          <header className="ai-activities-header">
+          <header className="activities-header">
             <h2>{detail.title}</h2>
             <button
               data-initial-focus

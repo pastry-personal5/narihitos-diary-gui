@@ -14,6 +14,10 @@ export function ExportDialog({ controller }: { controller: ExportController }) {
       : s.target === "notion"
         ? "Notion section"
         : "iCloud file";
+  const diary =
+    s.contentKind === "illustrated"
+      ? "published Illustrated diary"
+      : "saved Authentic diary";
   return (
     <>
       <p role="status" className="visually-hidden">
@@ -38,13 +42,13 @@ export function ExportDialog({ controller }: { controller: ExportController }) {
             {s.preview.abandon ? "Abandon unknown export" : "Confirm export"}
           </h2>
           <p id="export-description">
-            Entry date: {s.date}.{" "}
+            Diary date: {s.date}.{" "}
             {exportReasonText(s.preview.reason, s.target, s.contentKind)}{" "}
             {s.preview.abandon
               ? `Abandoning stops tracking this export. The ${item} is not touched.`
               : s.preview.write === "create"
-                ? "Confirming creates it again with your saved entry."
-                : "Confirming replaces it with your saved entry."}
+                ? `Confirming creates it again with your ${diary}.`
+                : `Confirming replaces it with your ${diary}.`}
           </p>
           {s.contentKind === "illustrated" && (
             <p>
@@ -78,10 +82,10 @@ export function ExportDialog({ controller }: { controller: ExportController }) {
         >
           <h2>Export outcome unknown</h2>
           <p id="export-uncertain">
-            Entry date: {s.date}.{" "}
+            Diary date: {s.date}.{" "}
             {exportMessage("outcome_uncertain", s.target, s.contentKind)} Check
-            the {item}, then resolve it: if it matches your saved entry the
-            export is marked done, otherwise you can abandon it.
+            the {item}, then resolve it: if it matches your {diary} the export
+            is marked done, otherwise you can abandon it.
           </p>
           <div className="dialog-actions">
             <button data-initial-focus onClick={() => controller.close()}>

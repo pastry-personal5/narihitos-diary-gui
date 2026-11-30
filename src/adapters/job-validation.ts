@@ -1,69 +1,60 @@
-import type { IllustratedProgress } from "../illustrated/contracts";
-import type { GenerationProgress } from "../generation/contracts";
-export interface ChatProgress {
-  kind: "chat";
-  job_id: string;
-  request_id: string;
-  instance_id: string;
-  session_id: string;
-  chat_id: string;
-  origin_date: string | null;
-  profile_id: string;
-  locale: string;
-  phase: string | null;
-  elapsed_ms: number;
-  silence_ms?: number;
-  last_agent_activity_at: number | null;
-  cancellation_requested: boolean;
-  error_code: string | null;
+import { responseChecks } from "./response-checks";
+import {
+  JOB_KINDS,
+  JOB_LANES,
+  type AiProgress,
+  type ExportProgress,
+  type IllustratedProgress,
+  type JobKind,
+  type JobOrigin,
+} from "../application/jobs";
+
+const { bad, record } = responseChecks("Invalid AI progress");
+/** Shared kind and origin check for every job parser; throws on unknown or malformed values. */
+export function jobIdentity(job: Record<string, unknown>): {
+  kind: JobKind;
+  lane?: "agent" | "image";
+  origin?: JobOrigin;
+  queue_position?: number;
+} {
+  if (!JOB_KINDS.includes(job.kind as JobKind)) throw new Error("Invalid job");
+  const kind = job.kind as JobKind;
+  if (
+    job.lane !== undefined &&
+    !JOB_LANES.includes(job.lane as "agent" | "image")
+  )
+    throw new Error("Invalid job lane");
+  const lane = job.lane as "agent" | "image" | undefined;
+  const position = job.queue_position;
+  if (
+    position !== undefined &&
+    (lane === undefined ||
+      job.state !== "queued" ||
+      !Number.isSafeInteger(position) ||
+      (position as number) < 1 ||
+      (position as number) > (lane === "image" ? 64 : 8))
+  )
+    throw new Error("Invalid queue position");
+  return {
+    kind,
+    lane,
+    ...jobOrigin(job),
+    ...(position === undefined ? {} : { queue_position: position as number }),
+  };
 }
-/** Chat-shaped; its own kind keeps AI Chat from adopting it. */
-export type ReviewProgress = Omit<ChatProgress, "kind"> & {
-  kind: "paragraph_review";
-};
-export interface ExportProgress {
-  kind: "export";
-  job_id: string;
-  instance_id: string;
-  session_id: string;
-  target: "icloud" | "notion";
-  content_kind: "authentic" | "illustrated";
-  date: string;
-  /** Paused reason or failure tag. */
-  reason: string | null;
-  stage: string | null;
-  photos_uploaded: number;
-  /** Waiting for the user to confirm. */
-  paused: boolean;
-  /** The job failed with an unknown remote result. */
-  uncertain: boolean;
-}
-export interface RenderProgress {
-  kind: "illustrated_render";
-  job_id: string;
-  instance_id: string;
-  session_id: string;
-  date: string;
-  set_id: string;
-  /** 0-based. */
-  slot: number;
-}
-export type AiProgress =
-  | ChatProgress
-  | ReviewProgress
-  | GenerationProgress
-  | IllustratedProgress
-  | ExportProgress
-  | RenderProgress;
-/** AI Chat and generation progress, which carry a profile, phase and elapsed time. */
-export function agentProgress(job: {
-  kind: string;
-  progress?: AiProgress;
-}): ChatProgress | GenerationProgress | undefined {
-  const p = job.progress;
-  return (p?.kind === "chat" || p?.kind === "generation") && p.kind === job.kind
-    ? p
-    : undefined;
+function jobOrigin(job: Record<string, unknown>): { origin?: JobOrigin } {
+  if (job.origin === undefined) return {};
+  const o = job.origin;
+  if (typeof o !== "object" || o === null || Array.isArray(o))
+    throw new Error("Invalid job");
+  const keys = Object.keys(o);
+  const value = (o as Record<string, unknown>)[keys[0]];
+  if (keys.length !== 1) throw new Error("Invalid job");
+  if (keys[0] === "date") return { origin: { date: day(value) } };
+  if (keys[0] === "chat_id") return { origin: { chat_id: id(value) } };
+  if (keys[0] === "operation_id")
+    return { origin: { operation_id: id(value) } };
+  throw new Error("Invalid job");
 }
 /** Photos per Illustrated version (server `MAX_PHOTOS`). */
 const MAX_PHOTOS = 99;
@@ -77,14 +68,6 @@ const phases = [
   "stopping",
   "finished",
 ];
-function bad(): never {
-  throw new Error("Invalid AI progress");
-}
-function object(v: unknown): Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : bad();
-}
 export function id(v: unknown): string {
   return typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(v) ? v : bad();
 }
@@ -111,7 +94,7 @@ function locale(v: unknown): string {
 }
 /** Project allowlisted metadata only; never retain arbitrary response fields. */
 export function aiProgress(value: unknown, jobId: string): AiProgress {
-  const p = object(value);
+  const p = record(value);
   if (p.kind === "illustrated") {
     if (
       p.job_id !== jobId ||
@@ -268,7 +251,7 @@ export function aiProgress(value: unknown, jobId: string): AiProgress {
     return bad();
   let baseline = null;
   if (p.baseline_revision !== null) {
-    const r = object(p.baseline_revision),
+    const r = record(p.baseline_revision),
       sequence = integer(r.sequence);
     if (
       sequence < 1 ||
@@ -293,7 +276,6 @@ export function aiProgress(value: unknown, jobId: string): AiProgress {
     candidate_ids: ids,
   };
 }
-
 const codes = [
   "input_changed",
   "review_active",

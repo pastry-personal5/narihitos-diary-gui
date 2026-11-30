@@ -1,4 +1,4 @@
-import type { JobPage } from "../application/bridge";
+import type { JobPage } from "../application/jobs";
 import { importJobDto } from "./navigation-validation";
 
 /** Keep discovery bounded before any records enter application state. */

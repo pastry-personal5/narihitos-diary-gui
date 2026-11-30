@@ -7,7 +7,7 @@ import {
   guard,
   initialQueue,
   step,
-} from "../src/application/authentic/saveQueue";
+} from "../src/application/authentic/save-queue";
 
 const rev = (n: number) => ({
   sequence: n,

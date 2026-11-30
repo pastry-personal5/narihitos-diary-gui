@@ -1,4 +1,4 @@
-import type { SessionBudget } from "../navigation/budget";
+import type { SessionBudget } from "../session-budget";
 import type { Bridge } from "../bridge";
 import type { Source } from "../navigation/contracts";
 import type { NavigationModel } from "../navigation/model";

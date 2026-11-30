@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { ChatDocumentSnapshot } from "../../application/bridge";
+import type { ChatDocumentSnapshot } from "../../application/ai-chat/contracts";
 import {
   STAGE_TEXT,
   type AIChatController,

@@ -1,11 +1,7 @@
-import {
-  AuthenticError,
-  type Bridge,
-  type ClientEvent,
-  type ProfileInfo,
-} from "../bridge";
+import { AuthenticError, type Bridge, type ClientEvent } from "../bridge";
+import { type ProfileInfo } from "../ai-agents/contracts";
 import type { StreamEvent } from "../events";
-import { SessionBudget, payloadBytes } from "../navigation/budget";
+import { SessionBudget, payloadBytes } from "../session-budget";
 import type {
   CandidateView,
   GenerationInput,
@@ -55,8 +51,8 @@ export const GENERATION_MESSAGE: Record<string, string> = {
   session_limit:
     "There is not enough session space. Close unused tabs or discard completed results.",
   profile_not_ready: "Check a generation-capable profile before generating.",
-  input_changed: "Entry changed while queued — start again.",
-  review_active: "A Draft review started while this request was queued.",
+  input_changed: "Authentic diary changed while queued — start again.",
+  review_active: "A Candidate review started while this request was queued.",
   profile_unavailable:
     "The queued profile is unavailable. Check Settings and start again.",
   busy: "This request is busy. Retry after it finishes.",
@@ -69,7 +65,7 @@ export const GENERATION_MESSAGE: Record<string, string> = {
   timeout: "The profile took too long and was stopped.",
   source_save: "A selected source could not be saved. Your edits are kept.",
   authentic_save:
-    "The Entry could not finish saving. Resolve its save status before generating.",
+    "The Authentic diary could not finish saving. Resolve its save status before generating.",
   result_unavailable: "These results are no longer available in this session.",
   cancelled: "Generation cancelled.",
   unavailable: "Generation is unavailable.",

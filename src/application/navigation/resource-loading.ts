@@ -2,7 +2,7 @@ import { AuthenticError, type Bridge } from "../bridge";
 import { AuthenticSession } from "../authentic/session";
 import type { Source } from "./contracts";
 import type { ImportContextView } from "./imports";
-import { type SessionBudget, payloadBytes } from "./budget";
+import { type SessionBudget, payloadBytes } from "../session-budget";
 import type { EditorResource } from "./resource";
 
 const code = (e: unknown) =>

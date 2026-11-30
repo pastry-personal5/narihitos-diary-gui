@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ActivitiesWindow } from "../src/components/ai-activities/ActivitiesWindow";
-import { useActivitiesWindow } from "../src/components/ai-activities/useActivitiesWindow";
+import { ActivitiesWindow } from "../src/components/activities/ActivitiesWindow";
+import { useActivitiesWindow } from "../src/components/activities/useActivitiesWindow";
 
 afterEach(() => {
   cleanup();

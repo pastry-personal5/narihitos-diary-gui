@@ -7,7 +7,7 @@ export function TrashActivity({
 }) {
   const activity = coordinator.activity;
   return (
-    <div aria-label="Move to Trash activity" className="trash-activity">
+    <div aria-label="Move to Trash" className="trash-activity">
       <div className="trash-activity-heading">
         <strong>Move to Trash</strong>
         <button

@@ -1,9 +1,9 @@
 import type { Bridge } from "../bridge";
-import type { Action } from "../authentic/saveQueue";
+import type { Action } from "../authentic/save-queue";
 import type { StreamEvent } from "../events";
 import type { Source } from "./contracts";
 import type { ImportContextView } from "./imports";
-import { SessionBudget, payloadBytes } from "./budget";
+import { SessionBudget, payloadBytes } from "../session-budget";
 import type { ResourceBuffers } from "../editor/buffers";
 import type {
   EditorResource,

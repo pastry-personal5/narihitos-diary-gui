@@ -1,3 +1,4 @@
+import type { AppAdapters } from "../application/app-adapters";
 import { IllustratedDeleteDialog } from "./illustrated/IllustratedDeleteDialog";
 import { TabbedEditor } from "./tabbed-editor/TabbedEditor";
 import { StandardLayout } from "./standard-layout/StandardLayout";
@@ -6,16 +7,16 @@ import { ToolbarButton } from "./standard-layout/ToolbarButton";
 import { ParagraphReviewButton } from "./paragraph-review/ParagraphReviewButton";
 import type { ParagraphReviewSnippet } from "../application/paragraph-review/contracts";
 import { snippetCreationTime } from "../application/paragraph-review/context";
-import { useReview } from "./paragraph-review/useReview";
+import { useCandidateReview } from "./candidate-review/useCandidateReview";
 import settingsIcon from "../assets/settings.png";
-import { AIActivityFeedback } from "./ai-activities/AIActivityFeedback";
-import { AIActivitiesDialog } from "./ai-activities/AIActivitiesDialog";
-import { ActivitiesWindow } from "./ai-activities/ActivitiesWindow";
+import { ActivityFeedback } from "./activities/ActivityFeedback";
+import { ActivitiesPanel } from "./activities/ActivitiesPanel";
+import { ActivitiesWindow } from "./activities/ActivitiesWindow";
 import {
   windowAction,
   useActivitiesWindow,
-} from "./ai-activities/useActivitiesWindow";
-import { AIActivityStatus } from "./ai-activities/AIActivityStatus";
+} from "./activities/useActivitiesWindow";
+import { StatusLineActivity } from "./activities/StatusLineActivity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_STATUS_LINE } from "../application/bridge";
 import { useControllerSnapshot } from "./useControllerSnapshot";
@@ -37,11 +38,17 @@ import { SymbolProvider } from "./Symbol";
 import { ACTIONS } from "../application/actions/actions";
 import { useAppActions } from "./standard-layout/useAppActions";
 import { useAppControllers } from "./useAppControllers";
-import { openOrigin } from "../application/ai-activities/open";
+import { openOrigin } from "../application/activities/open";
 import { useCloseRequest } from "./standard-layout/useCloseRequest";
 import { useConnection } from "./standard-layout/useConnection";
 
-export function App({ bridge }: { bridge: Bridge }) {
+export function App({
+  bridge,
+  adapters,
+}: {
+  bridge: Bridge;
+  adapters: AppAdapters;
+}) {
   const [activitiesHost, setActivitiesOpen] = useActivitiesWindow(
     bridge.activitiesWindow,
   );
@@ -51,7 +58,7 @@ export function App({ bridge }: { bridge: Bridge }) {
   const [messageHeight, setMessageHeight] = useState(160);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const controllers = useAppControllers(bridge);
+  const controllers = useAppControllers(bridge, adapters);
   const {
     model,
     messages,
@@ -121,7 +128,7 @@ export function App({ bridge }: { bridge: Bridge }) {
     setSettingsOpen,
     setActivitiesOpen,
   });
-  const reviewState = useReview(review);
+  const reviewState = useCandidateReview(review);
   const paragraphState = useControllerSnapshot(
     paragraphReview,
     paragraphReview.state,
@@ -286,7 +293,7 @@ export function App({ bridge }: { bridge: Bridge }) {
             onClick={() => setRecoveryOpen(true)}
           />
           <ToolbarButton
-            action="aiActivities"
+            action="activities"
             label="Activities"
             title={hint("ai.activity.open", "View Activities and results")}
             onClick={() => setActivitiesOpen(true)}
@@ -443,7 +450,7 @@ export function App({ bridge }: { bridge: Bridge }) {
             }}
           />
         )}
-        <AIActivityFeedback
+        <ActivityFeedback
           activity={activity.store}
           progressPreferences={settings.user?.agent_progress}
           progressReady={!!settings.user}
@@ -458,7 +465,7 @@ export function App({ bridge }: { bridge: Bridge }) {
             host={activitiesHost}
             onClose={() => setActivitiesOpen(false)}
           >
-            <AIActivitiesDialog
+            <ActivitiesPanel
               onClose={() => setActivitiesOpen(false)}
               store={activity.store}
               retry={() => latestConnect.current()}
@@ -616,7 +623,7 @@ export function App({ bridge }: { bridge: Bridge }) {
               <span className="status-line-chat">Chat ready</span>
             )}
 
-          <AIActivityStatus
+          <StatusLineActivity
             store={activity.store}
             preparing={
               generationState.submitting

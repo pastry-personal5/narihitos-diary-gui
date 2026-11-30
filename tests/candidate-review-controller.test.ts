@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { AuthenticError } from "../src/application/bridge";
-import { ReviewController } from "../src/application/review/controller";
-import { digest, rev, reviewFake, view } from "./review-fake";
+import { CandidateReviewController } from "../src/application/candidate-review/controller";
+import { digest, rev, reviewFake, view } from "./candidate-review-fake";
 
 let n = 0;
 const ids = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
 function setup() {
   const f = reviewFake();
-  const c = new ReviewController(f.bridge, f.editor, ids);
+  const c = new CandidateReviewController(f.bridge, f.editor, ids);
   return { ...f, c };
 }
 
@@ -22,7 +22,9 @@ describe("paragraph review controller", () => {
       view(),
       expect.any(Function),
     );
-    expect(c.state.announcement).toBe("Review started. 2 changes to review.");
+    expect(c.state.announcement).toBe(
+      "Candidate review started. 2 changes to review.",
+    );
   });
 
   it("does not start with a pending save problem", async () => {
@@ -97,7 +99,9 @@ describe("paragraph review controller", () => {
     await c.decide("h1", "accept");
     expect(c.state.view).toBeNull();
     expect(c.state.invalidated).toBe(true);
-    expect(c.state.announcement).toBe("Entry changed — regenerate to review.");
+    expect(c.state.announcement).toBe(
+      "Authentic diary changed — regenerate to review.",
+    );
     expect(calls.endReview).toHaveBeenCalled();
     expect(editor.reload).toHaveBeenCalledWith("2026-11-07");
   });

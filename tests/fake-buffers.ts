@@ -3,7 +3,7 @@ import type {
   ResourceBuffers,
   ResourceEditorHandlers,
 } from "../src/application/editor/buffers";
-import type { ReviewView } from "../src/application/review/contracts";
+import type { CandidateReviewView } from "../src/application/candidate-review/contracts";
 
 /** No DOM, CodeMirror or browser globals: policy tests drive the same application port. */
 export class FakeBuffer implements ResourceBufferPort {
@@ -22,7 +22,7 @@ export class FakeBuffer implements ResourceBufferPort {
   setEditable(editable: boolean) {
     this.editable = editable;
   }
-  setReview(view: ReviewView | null) {
+  setCandidateReview(view: CandidateReviewView | null) {
     this.reviewing = !!view;
     if (view) this.setText(view.body);
   }

@@ -1,11 +1,11 @@
 import type { GenerationController } from "../generation/controller";
 import type { AIChatController } from "../ai-chat/controller";
 import type { ParagraphReviewController } from "../paragraph-review/controller";
-import { agentProgress, type ChatProgress } from "./progress";
-import type { GenerationProgress } from "../generation/contracts";
-import type { SnapshotJob } from "../events";
+import { agentProgress, type ChatProgress } from "../jobs";
+import type { GenerationProgress } from "../jobs";
+import type { SnapshotJob } from "../jobs";
 import type { GlobalMessagesStore } from "../global-messages/store";
-import type { AIActivitiesStore } from "./store";
+import type { ActivitiesStore } from "./store";
 
 const PHASE: Record<string, string> = {
   preparing_context: "request: preparing context",
@@ -41,7 +41,7 @@ export class AgentProgressMessages {
   private unsubscribePreparation: (() => void)[] = [];
 
   constructor(
-    private activity: AIActivitiesStore,
+    private activity: ActivitiesStore,
     private messages: GlobalMessagesStore,
     private preferences: Record<string, boolean> = {},
     private review?: Pick<ParagraphReviewController, "state" | "subscribe">,
@@ -188,7 +188,7 @@ export class AgentProgressMessages {
       );
     if (review)
       this.messages.add(
-        `${review.profile} · Review${review.jobId ? ` · job ${review.jobId}` : ""}${review.requestId ? ` · turn ${review.requestId}` : ""} · ${unavailable ? staleStage : (PHASE[review.stage ?? ""] ?? "request/response status pending")}.`,
+        `${review.profile} · Paragraph Review${review.jobId ? ` · job ${review.jobId}` : ""}${review.requestId ? ` · turn ${review.requestId}` : ""} · ${unavailable ? staleStage : (PHASE[review.stage ?? ""] ?? "request/response status pending")}.`,
       );
     for (const job of active) {
       const p = job.progress!;

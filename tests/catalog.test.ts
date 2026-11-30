@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { AuthenticCatalog } from "../src/application/navigation/catalog";
-import { SessionBudget } from "../src/application/navigation/budget";
-import type { AuthenticPage, Bridge } from "../src/application/bridge";
+import { SessionBudget } from "../src/application/session-budget";
+import type { AuthenticPage } from "../src/application/authentic/contracts";
+import type { Bridge } from "../src/application/bridge";
 function pending<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => {

@@ -1,10 +1,7 @@
 import type { ProfileStatusModel } from "../../application/ai-agents/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AuthenticError,
-  type Bridge,
-  type ProfileInfo,
-} from "../../application/bridge";
+import { AuthenticError, type Bridge } from "../../application/bridge";
+import { type ProfileInfo } from "../../application/ai-agents/contracts";
 
 import { PROFILE_ERROR } from "../../application/ai-agents/presentation";
 export const CHECK_BASE_MS = 15_000;

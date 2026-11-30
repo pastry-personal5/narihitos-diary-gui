@@ -99,7 +99,13 @@ CodeMirror, Tauri implementation or DOM types/globals. Inject outer adapters at
 composition. Feature views can compose controls from other features, but do not
 import their presentation hooks as policy or derive public props from another
 feature's hook return type. Use explicit application contracts or shared
-subscription plumbing. `tests/frontend-boundaries.test.js` resolves import paths
+subscription plumbing. Components, editor code and adapters follow the layers in
+`scripts/frontend-boundaries.mjs`; only `src/main.tsx` and `src/composition.ts`
+may connect them all. No files or feature folders may form import loops, even
+through type-only imports. Each application feature may import only the features
+listed for it in `APPLICATION_FEATURES`; keep that list exact. Shared types and
+helpers, such as `jobs.ts` and `session-budget.ts`, sit directly in
+`src/application`. `tests/frontend-boundaries.test.js` resolves import paths
 and enforces these rules as part of Vitest; existing Cargo direction and Tauri
 permission checks remain required.
 

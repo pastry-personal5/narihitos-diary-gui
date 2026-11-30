@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 import { navigationFake } from "./navigation-fake";
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,12 +17,11 @@ import {
   useProfiles,
 } from "../src/components/ai-agents/useProfiles";
 import { App } from "../src/components/App";
+import { AuthenticError, type Bridge } from "../src/application/bridge";
 import {
-  AuthenticError,
-  type Bridge,
   type ProfileInfo,
   type ProfileState,
-} from "../src/application/bridge";
+} from "../src/application/ai-agents/contracts";
 import { profileListDto } from "../src/adapters/validation";
 import { settingsFake } from "./settings-fake";
 
@@ -98,6 +98,7 @@ describe("Profile status in Settings", () => {
     ];
     render(
       <App
+        adapters={appAdapters}
         bridge={bridge({
           listProfiles: async () => all.map((s) => profile(`p-${s}`, s)),
         })}
@@ -125,7 +126,12 @@ describe("Profile status in Settings", () => {
       chat: { available: false, reason: "adapter_unimplemented" },
       generate: { available: false, reason: "assets_missing" },
     };
-    render(<App bridge={bridge({ listProfiles: async () => [claude] })} />);
+    render(
+      <App
+        adapters={appAdapters}
+        bridge={bridge({ listProfiles: async () => [claude] })}
+      />,
+    );
     expect((await open()).textContent).toContain("no adapter yet");
   });
 
@@ -135,7 +141,12 @@ describe("Profile status in Settings", () => {
       chat: { available: false, reason: "assets_missing" },
       generate: { available: false, reason: "assets_missing" },
     };
-    render(<App bridge={bridge({ listProfiles: async () => [p] })} />);
+    render(
+      <App
+        adapters={appAdapters}
+        bridge={bridge({ listProfiles: async () => [p] })}
+      />,
+    );
     await open();
     fireEvent.click(
       screen.getByRole("button", { name: "Status", exact: true }),
@@ -155,7 +166,12 @@ describe("Profile status in Settings", () => {
       ...profile("mac", "unavailable", "apple-foundation-models"),
       reason: "apple_intelligence_disabled",
     };
-    render(<App bridge={bridge({ listProfiles: async () => [apple] })} />);
+    render(
+      <App
+        adapters={appAdapters}
+        bridge={bridge({ listProfiles: async () => [apple] })}
+      />,
+    );
     expect((await open()).textContent).toContain(
       "Apple Intelligence is turned off in System Settings",
     );
@@ -168,6 +184,7 @@ describe("Profile status in Settings", () => {
     );
     render(
       <App
+        adapters={appAdapters}
         bridge={bridge({
           listProfiles: async () => [
             profile("main", "unchecked"),
@@ -199,6 +216,7 @@ describe("Profile status in Settings", () => {
   it("keeps independent profile choices when Settings closes and reopens", async () => {
     render(
       <App
+        adapters={appAdapters}
         bridge={bridge({
           listProfiles: async () => [
             profile("first", "ready"),
@@ -249,6 +267,7 @@ describe("Profile status in Settings", () => {
   it("reports a failed check without losing the list", async () => {
     render(
       <App
+        adapters={appAdapters}
         bridge={bridge({
           listProfiles: async () => [profile("main", "unchecked")],
           checkProfile: async () => {
@@ -265,6 +284,7 @@ describe("Profile status in Settings", () => {
   it("keeps Settings usable when the list cannot be read", async () => {
     render(
       <App
+        adapters={appAdapters}
         bridge={bridge({
           listProfiles: async () => {
             throw new AuthenticError("unavailable", true);
@@ -287,7 +307,7 @@ describe("Profile status in Settings", () => {
   });
 
   it("omits the list when the bridge has no profile commands", async () => {
-    render(<App bridge={bridge({})} />);
+    render(<App adapters={appAdapters} bridge={bridge({})} />);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Server", exact: true }),

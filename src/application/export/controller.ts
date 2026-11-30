@@ -58,17 +58,21 @@ export function exportMessage(
     export_network: "Notion could not be reached. Check the connection.",
     export_structural:
       "The Notion pages contain duplicate or out-of-order sections. Repair them in Notion, then try again.",
-    nothing_to_export: "There is no saved entry to export for this date.",
+    nothing_to_export:
+      contentKind === "illustrated"
+        ? "There is no published Illustrated diary to upload for this date."
+        : "There is no saved Authentic diary to export for this date.",
     stale_revision:
       contentKind === "illustrated"
         ? "The Illustrated diary changed during preparation. Upload it again."
-        : "The entry changed. Save it and export again.",
+        : "The Authentic diary changed. Save it and export again.",
     resource_reserved:
       "Another export is using this destination. Try again soon.",
     outcome_uncertain: `An earlier export to ${place} has an unknown outcome. Resolve it first.`,
     preview_expired: "The confirmation expired. Export again.",
     preview_stale: `The ${item} changed again. Export again to see the new preview.`,
-    save_failed: "The entry could not be saved, so it was not exported.",
+    save_failed:
+      "The Authentic diary could not be saved, so it was not exported.",
     unavailable: "Export is unavailable right now.",
   };
   // A destination failure recorded on the operation uses the same wording as the route error.
@@ -83,9 +87,6 @@ export function exportMessage(
   };
   return text[error] ?? text[alias[error] ?? ""] ?? text.unavailable;
 }
-export const EXPORT_MESSAGE = {
-  outcome_uncertain: exportMessage("outcome_uncertain", "icloud"),
-};
 export function exportReasonText(
   reason: string,
   target: ExportTarget = "icloud",
@@ -194,7 +195,7 @@ export class ExportController {
     if (!this.bridge.startExport)
       return "Export is not supported by this server.";
     if (!date) return "Select a date first.";
-    if (!authenticOpen) return "Open the Authentic entry for this date first.";
+    if (!authenticOpen) return "Open the Authentic diary for this date first.";
     if (this.snapshot.phase !== "idle") return "An export is in progress.";
     return null;
   }

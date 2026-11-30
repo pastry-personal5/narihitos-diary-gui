@@ -1,17 +1,20 @@
 import { vi } from "vitest";
-import type { Bridge, Revision } from "../src/application/bridge";
-import type { ReviewEditor } from "../src/application/review/controller";
+import type { Bridge } from "../src/application/bridge";
+import type { Revision } from "../src/application/authentic/contracts";
+import type { CandidateReviewEditor } from "../src/application/candidate-review/controller";
 import type {
-  ReviewDecision,
-  ReviewView,
-} from "../src/application/review/contracts";
+  CandidateReviewDecision,
+  CandidateReviewView,
+} from "../src/application/candidate-review/contracts";
 
 export const rev = (n: number): Revision => ({
   sequence: n,
   sha256: String(n).padStart(64, "0"),
 });
 export const digest = (c: string) => c.repeat(64);
-export function view(over: Partial<ReviewView> = {}): ReviewView {
+export function view(
+  over: Partial<CandidateReviewView> = {},
+): CandidateReviewView {
   return {
     review_id: "11111111-1111-4111-8111-111111111111",
     date: "2026-11-07",
@@ -43,7 +46,7 @@ export function view(over: Partial<ReviewView> = {}): ReviewView {
 export function reviewFake() {
   const bridge = {
     startReview: vi.fn(async () => view()),
-    decideReview: vi.fn(async (): Promise<ReviewDecision> => ({
+    decideReview: vi.fn(async (): Promise<CandidateReviewDecision> => ({
       receipt: null,
       view: view({ revision: rev(2), set_digest: digest("b"), hunks: [] }),
     })),
@@ -59,6 +62,6 @@ export function reviewFake() {
     flush: vi.fn(async () => true),
     show: vi.fn(async () => true),
     reload: vi.fn(),
-  } satisfies ReviewEditor;
+  } satisfies CandidateReviewEditor;
   return { bridge: bridge as unknown as Bridge, calls: bridge, editor };
 }

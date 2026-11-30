@@ -1,3 +1,10 @@
+import type {
+  SourceDating,
+  SourceDisplay,
+  SourceInstant,
+  TimeAuthority,
+} from "../source-time";
+
 /** Public navigation DTOs. Native observations and source roots stay in Rust. */
 export type CalendarAction =
   | "month"
@@ -21,32 +28,6 @@ export interface Calendar {
   days: CalendarDay[];
   previous_month: string | null;
   next_month: string | null;
-}
-export type TimeAuthority = "header" | "filename";
-export interface SourceInstant {
-  unix_ms: number;
-  precision: "second" | "milli";
-}
-export type SourceDating =
-  | {
-      state: "agreed" | "timestamp_conflict";
-      header: SourceInstant;
-      filename: SourceInstant;
-    }
-  | { state: "header_only"; header: SourceInstant }
-  | { state: "filename_only"; filename: SourceInstant }
-  | { state: "undated" };
-export interface LocalTime {
-  date: string;
-  datetime: string;
-  offset_seconds: number;
-}
-export interface SourceDisplay {
-  group_id: string;
-  header: LocalTime | null;
-  filename: LocalTime | null;
-  included: LocalTime | null;
-  authority: TimeAuthority | null;
 }
 export interface SourceCapabilities {
   read: boolean;
@@ -149,12 +130,12 @@ export interface SourceBody {
   capabilities: SourceCapabilities;
 }
 export interface ImportJob {
-  progress?: import("../ai-activities/progress").AiProgress;
+  progress?: import("../jobs").AiProgress;
   id: string;
   sequence: number;
   state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
-  kind: import("../events").JobKind;
-  origin?: import("../events").JobOrigin;
+  kind: import("../jobs").JobKind;
+  origin?: import("../jobs").JobOrigin;
   error_code?: string;
 }
 export interface ImportAck {

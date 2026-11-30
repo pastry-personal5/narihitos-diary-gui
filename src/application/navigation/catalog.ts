@@ -1,5 +1,6 @@
-import type { Bridge, AuthenticPage } from "../bridge";
-import { SessionBudget, payloadBytes } from "./budget";
+import type { Bridge } from "../bridge";
+import type { AuthenticPage } from "../authentic/contracts";
+import { SessionBudget, payloadBytes } from "../session-budget";
 /** Saved dates are paged explicitly; a convenience catalog never silently stops at a page cap. */
 export class AuthenticCatalog {
   items: AuthenticPage["items"] = [];

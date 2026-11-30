@@ -1,5 +1,6 @@
-import { aiProgress } from "../application/ai-activities/progress";
-import { jobIdentity } from "../application/events";
+import { responseChecks } from "./response-checks";
+import { aiProgress } from "./job-validation";
+import { jobIdentity } from "./job-validation";
 import type {
   Calendar,
   ImportPage,
@@ -7,9 +8,6 @@ import type {
   ImportAck,
   Source,
   SourceBody,
-  SourceDating,
-  SourceInstant,
-  LocalTime,
   SourceCapabilities,
   SourceSaved,
   SourceSaveReason,
@@ -18,14 +16,14 @@ import type {
   SourceFailure,
   SourceGroup,
 } from "../application/navigation/contracts";
+import type {
+  SourceDating,
+  SourceInstant,
+  LocalTime,
+} from "../application/source-time";
 
-function bad(): never {
-  throw new Error("Invalid navigation response");
-}
-function obj(v: unknown): Record<string, unknown> {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return bad();
-  return v as Record<string, unknown>;
-}
+const { bad, list, record } = responseChecks("Invalid navigation response");
+
 function str(v: unknown, max = 64, empty = false): string {
   if (
     typeof v !== "string" ||
@@ -47,10 +45,6 @@ function num(v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): number {
   if (!Number.isSafeInteger(v) || (v as number) < min || (v as number) > max)
     return bad();
   return v as number;
-}
-function arr(v: unknown, max: number): unknown[] {
-  if (!Array.isArray(v) || v.length > max) return bad();
-  return v;
 }
 function id(v: unknown): string {
   const s = str(v);
@@ -106,7 +100,7 @@ function adjacentMonth(anchor: string, direction: -1 | 1): string | null {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 export function calendarDto(v: unknown): Calendar {
-  const d = obj(v),
+  const d = record(v),
     anchor = civilDate(d.anchor),
     year = num(d.year, 1, 9999),
     month = num(d.month, 1, 12);
@@ -115,8 +109,8 @@ export function calendarDto(v: unknown): Calendar {
     Number(anchor.slice(5, 7)) !== month
   )
     return bad();
-  const days = arr(d.days, 31).map((v, i) => {
-    const x = obj(v),
+  const days = list(d.days, 31).map((v, i) => {
+    const x = record(v),
       date = civilDate(x.date),
       day = num(x.day, 1, 31),
       weekday = num(x.weekday, 0, 6);
@@ -149,7 +143,7 @@ export function calendarDto(v: unknown): Calendar {
   };
 }
 function instant(v: unknown): SourceInstant {
-  const d = obj(v);
+  const d = record(v);
   if (d.precision !== "second" && d.precision !== "milli") return bad();
   return {
     unix_ms: num(d.unix_ms, -Number.MAX_SAFE_INTEGER),
@@ -157,7 +151,7 @@ function instant(v: unknown): SourceInstant {
   };
 }
 function dating(v: unknown): SourceDating {
-  const d = obj(v);
+  const d = record(v);
   switch (d.state) {
     case "agreed":
     case "timestamp_conflict":
@@ -178,7 +172,7 @@ function dating(v: unknown): SourceDating {
 }
 function local(v: unknown): LocalTime | null {
   if (v === null) return null;
-  const d = obj(v),
+  const d = record(v),
     date = civilDate(d.date),
     datetime = str(d.datetime, 64);
   if (!datetime.startsWith(`${date}T`)) return bad();
@@ -197,7 +191,7 @@ const SAVE_REASONS: string[] = [
   "reimport_required",
 ];
 export function sourceSaved(v: unknown): SourceSaved {
-  const d = obj(v),
+  const d = record(v),
     digest = str(d.digest);
   if (!/^[0-9a-f]{64}$/u.test(digest)) return bad();
   return {
@@ -208,7 +202,7 @@ export function sourceSaved(v: unknown): SourceSaved {
   };
 }
 function caps(v: unknown): SourceCapabilities {
-  const d = obj(v);
+  const d = record(v);
   const save = bool(d.save);
   const trash = bool(d.trash);
   if (
@@ -243,8 +237,8 @@ function nullableReason(v: unknown): string | null {
   return s;
 }
 function source(v: unknown): Source {
-  const d = obj(v),
-    n = d.navigation === null ? null : obj(d.navigation),
+  const d = record(v),
+    n = d.navigation === null ? null : record(d.navigation),
     authority = n?.authority;
   if (authority != null && authority !== "header" && authority !== "filename")
     return bad();
@@ -279,13 +273,13 @@ function source(v: unknown): Source {
   return result;
 }
 export function importPageDto(v: unknown): ImportPage {
-  const d = obj(v),
+  const d = record(v),
     importId = id(d.import_id);
   const groups =
     d.groups === null
       ? null
-      : arr(d.groups, 64).map((v): SourceGroup => {
-          const g = obj(v);
+      : list(d.groups, 64).map((v): SourceGroup => {
+          const g = record(v);
           if (g.type !== "ayumi" && g.type !== "narihito") return bad();
           return { id: id(g.id), alias: str(g.alias), type: g.type };
         });
@@ -310,8 +304,8 @@ export function importPageDto(v: unknown): ImportPage {
     if (s.navigation) group(s.navigation.group_id);
     return s;
   };
-  const items = arr(d.items, 100).map((v): SourceItem => {
-    const row = obj(v);
+  const items = list(d.items, 100).map((v): SourceItem => {
+    const row = record(v);
     switch (row.kind) {
       case "included": {
         const s = readSource(row.source);
@@ -359,7 +353,7 @@ export function importPageDto(v: unknown): ImportPage {
       case "path_collision":
         return {
           kind: row.kind,
-          relative_keys: arr(row.relative_keys, 100000).map((x) =>
+          relative_keys: list(row.relative_keys, 100000).map((x) =>
             str(x, 4096),
           ),
           group_id: group(row.group_id),
@@ -383,7 +377,7 @@ export function importPageDto(v: unknown): ImportPage {
   };
 }
 export function sourceBodyDto(v: unknown): SourceBody {
-  const d = obj(v);
+  const d = record(v);
   if (
     typeof d.body !== "string" ||
     new TextEncoder().encode(d.body).byteLength > 1024 * 1024
@@ -403,7 +397,7 @@ export function sourceBodyDto(v: unknown): SourceBody {
   };
 }
 export function importJobDto(v: unknown): ImportJob {
-  const d = obj(v),
+  const d = record(v),
     state = str(d.state, 16);
   if (
     !["queued", "running", "succeeded", "failed", "cancelled"].includes(state)
@@ -423,13 +417,13 @@ export function importJobDto(v: unknown): ImportJob {
   };
 }
 export function importAckDto(v: unknown): ImportAck {
-  const d = obj(v),
+  const d = record(v),
     job = importJobDto(d.job),
     importId = id(d.import_id);
   if (job.id !== importId) return bad();
   return { import_id: importId, job };
 }
 export function resolutionDto(v: unknown): { resolved: true } {
-  if (obj(v).resolved !== true) return bad();
+  if (record(v).resolved !== true) return bad();
   return { resolved: true };
 }

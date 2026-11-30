@@ -1,11 +1,12 @@
-import { SessionBudget } from "../navigation/budget";
+import { SessionBudget } from "../session-budget";
 import type { Bridge } from "../bridge";
-import type { SnapshotJob, StreamEvent } from "../events";
-import { AIActivitiesStore } from "./store";
+import type { SnapshotJob } from "../jobs";
+import type { StreamEvent } from "../events";
+import { ActivitiesStore } from "./store";
 import { resultKind } from "./rows";
 /** Uses the native paginated baseline/replay owner; never starts inference. */
-export class AIActivitiesRuntime {
-  readonly store: AIActivitiesStore;
+export class ActivitiesRuntime {
+  readonly store: ActivitiesStore;
   private epoch = 0;
   private connected = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -25,7 +26,7 @@ export class AIActivitiesRuntime {
     ) => void = () => {},
     budget = new SessionBudget(),
   ) {
-    this.store = new AIActivitiesStore(budget);
+    this.store = new ActivitiesStore(budget);
   }
   event(event: StreamEvent) {
     const before = this.store.state.scope;

@@ -1,5 +1,5 @@
 import { CodeMirrorBuffers } from "../editor/resource-buffers";
-import { SessionBudget } from "../application/navigation/budget";
+import { SessionBudget } from "../application/session-budget";
 import { useCallback, useEffect, useMemo, useReducer } from "react";
 import type { Bridge } from "../application/bridge";
 import { createAppControllers } from "../application/controllers";
@@ -7,30 +7,33 @@ import type { SymbolHost } from "./Symbol";
 import { useAIChat } from "./ai-chat/useAIChat";
 import { useExport } from "./export/useExport";
 import { useGeneration } from "./tabbed-editor/useGeneration";
-import { ChatParagraphReviewer } from "../adapters/paragraph-review/chat-reviewer";
+import type { AppAdapters } from "../application/app-adapters";
 
 /** Builds the app's controllers once per bridge and owns their lifetime. */
-export function useAppControllers(bridge: Bridge) {
+export function useAppControllers(bridge: Bridge, adapters: AppAdapters) {
   const { graph, buffers } = useMemo(() => {
     const budget = new SessionBudget();
-    const buffers = new CodeMirrorBuffers(budget, bridge);
+    const buffers = new CodeMirrorBuffers(
+      budget,
+      adapters.photoLoader(bridge, budget),
+    );
     return {
       graph: createAppControllers(
         bridge,
         buffers,
         budget,
-        new ChatParagraphReviewer(bridge),
+        adapters.paragraphReviewer(bridge),
       ),
       buffers,
     };
-  }, [bridge]);
+  }, [bridge, adapters]);
   const {
     model,
     messages,
     sourceTrash,
     trash,
     chat,
-    review,
+    candidateReview: review,
     paragraphReview,
     generator,
     activity,
@@ -42,7 +45,7 @@ export function useAppControllers(bridge: Bridge) {
   const generationState = useGeneration(generator);
   const chatContext = useCallback(() => {
     const a = model.resources.active;
-    // Candidates are transient suggestions; chat context stays the saved Entry.
+    // Candidates are transient suggestions; chat context stays the Authentic diary.
     const r =
       a?.kind === "candidate" || a?.kind === "illustrated"
         ? model.resources.authentic
@@ -50,7 +53,7 @@ export function useAppControllers(bridge: Bridge) {
     const date = r?.date ?? model.resources.selectedDate;
     if (!r || !date) return { document: null, chip: "No document" };
     const what =
-      r.kind === "authentic" ? `Entry on ${date}` : `Source ${r.label}`;
+      r.kind === "authentic" ? `Authentic on ${date}` : `Source ${r.label}`;
     return {
       document: {
         kind:

@@ -1,3 +1,4 @@
+import { appAdapters } from "../src/composition";
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -10,10 +11,10 @@ import {
 } from "@testing-library/react";
 import { useAppControllers } from "../src/components/useAppControllers";
 import { ImageEnginesCard } from "../src/components/illustrated/ImageEnginesCard";
-import { AIActivityDetails } from "../src/components/ai-activities/AIActivityDetails";
-import { AIActivityStatus } from "../src/components/ai-activities/AIActivityStatus";
+import { ActivityList } from "../src/components/activities/ActivityList";
+import { StatusLineActivity } from "../src/components/activities/StatusLineActivity";
 import { createAppActions } from "../src/application/actions/app-actions";
-import { AIActivitiesStore } from "../src/application/ai-activities/store";
+import { ActivitiesStore } from "../src/application/activities/store";
 import { navigationFake } from "./navigation-fake";
 import type { Bridge, Connection } from "../src/application/bridge";
 import {
@@ -36,7 +37,7 @@ it("uses Authentic chat context for an Illustrated tab and disables its save/exp
       body: "Authentic context",
     }),
   } as unknown as Bridge;
-  const { result } = renderHook(() => useAppControllers(bridge));
+  const { result } = renderHook(() => useAppControllers(bridge, appAdapters));
   await act(async () => {
     await result.current.model.connect(true, "i", 1, true);
     await result.current.model.chooseDate(date);
@@ -65,7 +66,7 @@ it("uses Authentic chat context for an Illustrated tab and disables its save/exp
   expect(result.current.model.resources.active?.session).toBeUndefined();
 });
 it("shows Illustrated photo progress and stopping in the existing activity details/status without invented agent metadata", async () => {
-  const store = new AIActivitiesStore();
+  const store = new ActivitiesStore();
   const running = {
     id: "job",
     sequence: 1,
@@ -88,13 +89,13 @@ it("shows Illustrated photo progress and stopping in the existing activity detai
   const cancel = vi.fn(async () => {});
   render(
     <>
-      <AIActivityDetails
+      <ActivityList
         store={store}
         view={async () => true}
         cancel={cancel}
         discard={async () => {}}
       />
-      <AIActivityStatus store={store} />
+      <StatusLineActivity store={store} />
     </>,
   );
   expect(

@@ -75,7 +75,7 @@ describe("paragraph review lifecycle", () => {
     await pending;
     expect(s.editor.suggestParagraph).not.toHaveBeenCalled();
     expect(s.notify).toHaveBeenCalledWith(
-      expect.stringContaining("Draft changed"),
+      expect.stringContaining("Authentic diary changed"),
       "warning",
     );
   });
@@ -115,7 +115,7 @@ describe("paragraph targeting policy", () => {
   });
 });
 
-describe("paragraph review messages after M40 (Q8)", () => {
+describe("Paragraph Review messages", () => {
   it("leaves a failed review job to Activities but reports a request without a job", async () => {
     const admitted = setup(async (input) => {
       input.onProgress?.({
@@ -134,7 +134,7 @@ describe("paragraph review messages after M40 (Q8)", () => {
     });
     await empty.controller.start();
     expect(empty.notify).toHaveBeenCalledWith(
-      "Paragraph review could not finish. Your Draft is unchanged; try again.",
+      "Paragraph Review could not finish. Your Authentic diary is unchanged; try again.",
       "error",
     );
     const refused = setup(async () => {
@@ -142,7 +142,7 @@ describe("paragraph review messages after M40 (Q8)", () => {
     });
     await refused.controller.start();
     expect(refused.notify).toHaveBeenCalledWith(
-      "Paragraph review could not finish. Your Draft is unchanged; try again.",
+      "Paragraph Review could not finish. Your Authentic diary is unchanged; try again.",
       "error",
     );
   });

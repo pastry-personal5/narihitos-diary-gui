@@ -7,8 +7,8 @@ import type {
   Source,
   SourceGroup,
   SourceItem,
-  TimeAuthority,
 } from "../../application/navigation/contracts";
+import type { TimeAuthority } from "../../application/source-time";
 import type { NavigationModel } from "../../application/navigation/model";
 import { ModalDialog } from "../ModalDialog";
 import { Bitmap } from "../Bitmap";

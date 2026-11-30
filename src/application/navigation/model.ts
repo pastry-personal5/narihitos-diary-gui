@@ -2,7 +2,7 @@ import type { ResourceBuffers } from "../editor/buffers";
 import type { Bridge } from "../bridge";
 import type { StreamEvent } from "../events";
 import type { Calendar, CalendarAction, Source } from "./contracts";
-import type { SessionBudget } from "./budget";
+import type { SessionBudget } from "../session-budget";
 import { ImportController } from "./imports";
 import {
   ResourceCoordinator,

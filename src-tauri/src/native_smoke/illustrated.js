@@ -264,7 +264,7 @@
     await click("Connect");
     await wait(
       () =>
-        document.querySelector('[aria-label="Server connection status"]')
+        document.querySelector('[aria-label="Connection status"]')
           ?.textContent === "Connected",
       "same-lease reconnect",
     );

@@ -6,11 +6,11 @@ import {
   type ReactNode,
 } from "react";
 import type {
-  AIActivitiesStore,
-  AIActivityRecord,
-} from "../../application/ai-activities/store";
-import type { SnapshotJob } from "../../application/events";
-import { agentProgress } from "../../application/ai-activities/progress";
+  ActivitiesStore,
+  ActivityRecord,
+} from "../../application/activities/store";
+import type { SnapshotJob } from "../../application/jobs";
+import { agentProgress } from "../../application/jobs";
 import {
   KIND_LABEL,
   groups,
@@ -21,7 +21,7 @@ import {
   uncertain,
   type ActivityRow,
   type Lane,
-} from "../../application/ai-activities/rows";
+} from "../../application/activities/rows";
 const PHASE_LABEL: Record<string, string> = {
   preparing_context: "Preparing your text",
   starting_agent: "Starting the AI Agent",
@@ -47,7 +47,7 @@ function ActivityLine({
   lane: Lane;
   finished: boolean;
   parts: string[];
-  onDetail?: ActivityDetailsProps["onDetail"];
+  onDetail?: ActivityListProps["onDetail"];
   children: ReactNode;
 }) {
   const line = useRef<HTMLSpanElement>(null);
@@ -105,9 +105,9 @@ const live = (job: SnapshotJob) => ["queued", "running"].includes(job.state);
 const name = (job: SnapshotJob) =>
   `${KIND_LABEL[job.kind]} ${jobDate(job) ?? ""}`.trim();
 /** Rows for every job kind with explicit actions; feature controllers own their own results. */
-type ActivityDetailsProps = Parameters<typeof AIActivityDetails>[0];
+type ActivityListProps = Parameters<typeof ActivityList>[0];
 
-export function AIActivityDetails({
+export function ActivityList({
   store,
   view,
   cancel,
@@ -118,7 +118,7 @@ export function AIActivityDetails({
   retry,
   onDetail,
 }: {
-  store: AIActivitiesStore;
+  store: ActivitiesStore;
   view: (job: SnapshotJob) => Promise<boolean>;
   cancel: (job: SnapshotJob) => Promise<void>;
   discard: (job: SnapshotJob) => Promise<void>;
@@ -142,7 +142,7 @@ export function AIActivityDetails({
   const records = [...state.jobs.values()];
   const active = records.filter((r) => live(r.job));
   const unread = records.filter((r) => r.unread).length;
-  const row = (r: ActivityRow<AIActivityRecord>) => {
+  const row = (r: ActivityRow<ActivityRecord>) => {
     if (r.kind === "renders")
       return (
         <ActivityLine
@@ -309,7 +309,7 @@ export function AIActivityDetails({
     );
   };
   return (
-    <div className="ai-activity-details">
+    <div className="activity-details">
       <p>
         {active.length} {state.stale ? "previously active" : "active"} ·{" "}
         {unread} unread results
