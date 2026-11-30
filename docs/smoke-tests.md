@@ -50,7 +50,7 @@ after readiness is observed; readiness failures include editor diagnostics.
 
 ```sh
 python3 scripts/tests/test_run_gui.py # Synthetic launcher exit/failure/signal/TERM-resistant descendant regressions
-python3 scripts/smoke/gui-close.py # Ordinary run-gui.sh native window-close proof; built diary-server, free port 1420, macOS GUI/System Events accessibility required
+python3 scripts/smoke/gui-close.py # Ordinary scripts/run-gui.sh native window-close proof; built diary-server, free port 1420, macOS GUI/System Events accessibility required
 python3 scripts/smoke/producer.py # Schema 1 producer-codec save/reopen matrix using the reference submodule
 python3 scripts/smoke/producer.py --schema2 # Captured mobile codec: schema 1 + text-only schema 2 import/save/producer-edit/read-back and conflict checks
 python3 scripts/smoke/imports.py                                                                                   # Civil-date import/resolution/restart smoke on the real server binary

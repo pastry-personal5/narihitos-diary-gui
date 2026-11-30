@@ -68,7 +68,7 @@ def main():
             try:
                 discovery = wait_for(lambda: next((base / 'runtime').glob('*/discovery.json'), None), 10)
                 record = json.loads(discovery.read_text())
-                launcher = subprocess.Popen(['bash', str(ROOT / 'run-gui.sh'), str(discovery)],
+                launcher = subprocess.Popen(['bash', str(ROOT / 'scripts/run-gui.sh'), str(discovery)],
                                             cwd=ROOT, stdout=gui_log, stderr=gui_log,
                                             start_new_session=True)
 

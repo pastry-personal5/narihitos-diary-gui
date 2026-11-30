@@ -97,8 +97,8 @@ Settings saved after that backup are lost. Opening the new app updates the file 
 ## Personal release layout and independent launch
 
 Keep the standalone `diary-server`, `Narihito's Diary.app`,
-`third-party-notices.md` and the accompanying `assets/third-party` license files
-in the installation folder. Use ordinary release artifacts qualified by the
+`docs/third-party-notices.md` and the accompanying `assets/third-party` license
+files in the installation folder. Use ordinary release artifacts qualified by the
 [release ledger](phase-1/milestone-64-release-evidence.md); development and
 fault-injection builds are separate test tooling.
 

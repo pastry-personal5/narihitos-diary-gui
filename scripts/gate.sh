@@ -21,7 +21,7 @@ run() { # name, command...
   run G03 cargo test --manifest-path $M --quiet
 ) &
 run G04 npx prettier --check . --log-level warn &
-run G05 npx eslint . --max-warnings 0 &
+run G05 npx eslint --config .eslint.config.js . --max-warnings 0 &
 run G06 npx vitest run --reporter=dot &
 run G07 npx tsc --noEmit &
 wait

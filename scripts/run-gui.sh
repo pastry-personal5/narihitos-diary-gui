@@ -4,7 +4,8 @@ set -euo pipefail
 
 export RUST_BACKTRACE=1
 
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+SCRIPT_PATH=$(realpath -- "${BASH_SOURCE[0]}")
+cd -- "$(dirname -- "${SCRIPT_PATH}")/.."
 CONFIG=config/global_config.yaml
 
 if [[ $# -gt 0 ]]; then
@@ -19,7 +20,7 @@ fi
 
 if [[ -z "${DISCOVERY}" || ! -f "${DISCOVERY}" ]]; then
   printf 'No discovery file found (looked under %s)\n' "${RUNTIME_ROOT:-the given path}" >&2
-  printf 'Start the server first (./run-server.sh), then run this script again.\n' >&2
+  printf 'Start the server first (./scripts/run-server.sh), then run this script again.\n' >&2
   exit 1
 fi
 

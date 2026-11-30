@@ -16,6 +16,7 @@ base = pathlib.Path(os.environ['GUI_TEST_ROOT'])
 role = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in ('child', 'grandchild') else 'npm'
 if role == 'npm':
     (base / 'arguments.json').write_text(json.dumps(sys.argv[1:]))
+    (base / 'working-directory').write_text(os.getcwd())
 if os.environ.get('GUI_TEST_RESIST') == '1' and role != 'npm':
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
 if role != 'grandchild':
@@ -45,7 +46,7 @@ def until(predicate, timeout=8):
 
 
 class LauncherCleanup(unittest.TestCase):
-    def exercise(self, *, status=0, interrupt=None, resist=False):
+    def exercise(self, *, script='scripts/run-gui.sh', status=0, interrupt=None, resist=False):
         with tempfile.TemporaryDirectory(prefix='diary-launch-test-') as directory:
             base = Path(directory).resolve()
             discovery = base / 'discovery.json'
@@ -61,8 +62,8 @@ class LauncherCleanup(unittest.TestCase):
             pids = []
             try:
                 with (base / 'launcher.log').open('w+') as log:
-                    launcher = subprocess.Popen(['bash', str(ROOT / 'run-gui.sh'), str(discovery)],
-                                                env=env, stdout=log, stderr=log,
+                    launcher = subprocess.Popen([str(ROOT / script), str(discovery)],
+                                                cwd=base, env=env, stdout=log, stderr=log,
                                                 start_new_session=True)
                     until(lambda: all((base / (role + '.pid')).exists()
                                       for role in ('npm', 'child', 'grandchild')))
@@ -73,6 +74,7 @@ class LauncherCleanup(unittest.TestCase):
                     args = json.loads((base / 'arguments.json').read_text())
                     self.assertEqual(args, ['run', 'tauri', '--', 'dev', '--exit-on-panic',
                                             '--', '--', '--connect', str(discovery)])
+                    self.assertEqual((base / 'working-directory').read_text(), str(ROOT))
                     if interrupt:
                         launcher.send_signal(interrupt)
                     else:
@@ -95,7 +97,9 @@ class LauncherCleanup(unittest.TestCase):
                 sentinel.wait(timeout=5)
 
     def test_normal_close_cleans_descendants(self):
-        self.exercise()
+        for script in ('scripts/run-gui.sh', '4'):
+            with self.subTest(script=script):
+                self.exercise(script=script)
 
     def test_failure_preserves_status_and_cleans_descendants(self):
         self.exercise(status=7)

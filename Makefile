@@ -52,7 +52,7 @@ clippy: ## Rust lint (G02)
 	cargo clippy --manifest-path $(M) --all-targets -- -D warnings
 
 lint: ## ESLint (G05)
-	npx eslint . --max-warnings 0
+	npx eslint --config .eslint.config.js . --max-warnings 0
 
 test-rust: ## Rust tests (G03)
 	cargo test --manifest-path $(M)

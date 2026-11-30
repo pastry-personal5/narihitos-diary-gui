@@ -20,9 +20,13 @@ cargo run --manifest-path src-tauri/Cargo.toml -p diary-server -- --config /abso
 npm run tauri dev -- -- --connect /absolute/private/runtime/WORKSPACE_KEY/discovery.json
 ```
 
-The client opens every component of the `--connect` path without following symlinks. A symlinked component (for example `~/work` pointing at a volume) fails with `discovery_unavailable`; pass the `realpath`. `run-gui.sh` and `make gui` do this. `run-gui.sh` isolates its development process group and cleans up npm, Tauri, Cargo and Vite after the client exits; TERM is followed by KILL after a two-second grace period if needed. Closing the main window preserves save/session acknowledgement before exiting the app. The independently launched server is unaffected. Launcher INT/TERM/HUP also clean up its owned group; forced interruption can lose client-only edits.
+The client opens every component of the `--connect` path without following symlinks. A symlinked component (for example `~/work` pointing at a volume) fails with `discovery_unavailable`; pass the `realpath`. `scripts/run-gui.sh` and `make gui` do this. `scripts/run-gui.sh` isolates its development process group and cleans up npm, Tauri, Cargo and Vite after the client exits; TERM is followed by KILL after a two-second grace period if needed. Closing the main window preserves save/session acknowledgement before exiting the app. The independently launched server is unaffected. Launcher INT/TERM/HUP also clean up its owned group; forced interruption can lose client-only edits.
 
 The server prints only the discovery path. Do not print or copy discovery contents: they contain a credential. The [configuration contract](architecture/configuration-and-exports.md#configuration-schema-and-validation) defines private permissions and roots. On start the server initializes an empty `paths.entries_root` (private `.diary` with the lock, `state.sqlite3` and `workspace.json`) and reopens an initialized one. A folder that has files but no `.diary`, or unexpected files in `.diary`, is refused or reported `inspection_required` without modification; a lost or damaged database starts in read-only `recovery` mode (`storage_ready` false). Never point `entries_root` at a folder you have not inspected, and never delete `.diary` files to "fix" recovery. Sources, durable saves, agents and exports remain unavailable; the editor is disposable scratch text.
+
+From the repository root, start the server with `./1` or
+`./scripts/run-server.sh`, then start the GUI with `./4` or
+`./scripts/run-gui.sh`.
 
 Build/run commands:
 
@@ -39,7 +43,7 @@ For the isolated ordinary server smoke, run `python3 scripts/smoke/server.py` af
 
 For the Authentic persistence smoke, run `python3 scripts/smoke/authentic.py`; it builds a separate `fault-injection` binary under `src-tauri/target/fault` (the `DIARY_FAULT` environment variable is read only in that build), creates, saves, restarts and reloads files, and `SIGKILL`s a save between publication and receipt to check recovery.
 
-`python3 scripts/collect-notices.py` refreshes exact resolved dependency notice assets using the local Cargo/npm installation. The [third-party notice record](../third-party-notices.md) identifies current review gaps. Keep upstream legal text byte-for-byte and retain source provenance; do not infer license clearance from package metadata alone.
+`python3 scripts/collect-notices.py` refreshes exact resolved dependency notice assets using the local Cargo/npm installation. The [third-party notice record](third-party-notices.md) identifies current review gaps. Keep upstream legal text byte-for-byte and retain source provenance; do not infer license clearance from package metadata alone.
 
 ## Debugging with the redacted trace
 
@@ -73,7 +77,7 @@ cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
 npx prettier --check .
-npx eslint . --max-warnings 0
+npx eslint --config .eslint.config.js . --max-warnings 0
 npx vitest run
 ```
 
@@ -146,7 +150,11 @@ permission checks remain required.
 
 Use [Conventional Commits](https://www.conventionalcommits.org):
 `<type>[(scope)]: <imperative summary>`. Keep the lowercase title at most 50
-characters with no period. Use a short body only to explain why.
+characters with no period. Every commit must include a short body explaining why
+the change was made. Separate the title and body with a blank line.
+
+Do not include milestone numbers or IDs in commit titles (including scopes) or
+in commit bodies. Use the affected component or behavior for the scope.
 
 Keep each commit focused. Example:
 
@@ -174,7 +182,7 @@ npm run tauri build                                                             
 cargo test --manifest-path src-tauri/Cargo.toml                                                                  # run Rust tests
 npx vitest run                                                                                                   # run UI tests
 cargo fmt --manifest-path src-tauri/Cargo.toml --all && npx prettier --write .                                   # format
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && npx eslint . --max-warnings 0  # lint
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && npx eslint --config .eslint.config.js . --max-warnings 0  # lint
 scripts/gate.sh                                                                                                  # full gate + tsc typecheck: parallel lanes, quiet, PASS/FAIL per command
 ```
 
@@ -185,7 +193,7 @@ Smoke tests and the log trace tool: [docs/smoke-tests.md](smoke-tests.md).
 - Main Toolbar Strip actions must use `ToolbarButton` with a distinct custom PNG per action, an accessible name and a tooltip. Preserve shortcut hints, pending labels and disabled reasons. Regenerate app-owned toolbar, pane control and calendar navigation masks with `python3 scripts/draw-toolbar-icons.py` (standard library only); do not substitute native symbols or reuse another action’s icon.
 
 - Format with `cargo fmt` and `prettier`; do not hand-format.
-- Keep `cargo clippy -D warnings` and `eslint --max-warnings 0` clean.
+- Keep `cargo clippy -D warnings` and `make lint` clean.
 - Expose backend features to the UI only through explicit Tauri commands, and grant the minimum Tauri 2 capabilities/permissions each needs.
 - Write UI in TypeScript with React function components; keep CodeMirror 6 editor setup in dedicated modules.
 - Before adding or changing agent behavior, inspect `assets/prompts/` and reuse or update the relevant files under `assets/prompts/<agent-type>/` (`codex`, `claude`, `qwen`, `apple-foundation-models`). Store all app-authored system/session instructions, task prompts and retry/repair prompts there; never hard-code prompt text or fallback prompts in source code. Source code may load assets, validate schemas and substitute request data. Missing or invalid assets disable the affected action with a visible error. See the [format and existing inventory](../assets/prompts/README.md).
@@ -224,7 +232,7 @@ After the ordinary release builds in the [M64 work plan](phase-1/milestone-64-pe
 run the artifact lane with absolute paths (respect `CARGO_TARGET_DIR`):
 
 ```sh
-node scripts/check-fixture-exclusion.mjs --server /absolute/release/diary-server --client /absolute/release/diary-client --app "/absolute/release/bundle/macos/Narihito's Diary.app" --notices /absolute/third-party-notices.md
+node scripts/check-fixture-exclusion.mjs --server /absolute/release/diary-server --client /absolute/release/diary-client --app "/absolute/release/bundle/macos/Narihito's Diary.app" --notices /absolute/checkout/docs/third-party-notices.md
 python3 scripts/smoke/release.py --server /absolute/release/diary-server
 python3 scripts/smoke/agent.py --server /absolute/release/diary-server --fake-cli /absolute/debug/examples/fake_cli
 ```

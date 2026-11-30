@@ -2,6 +2,28 @@
 
 Status: Active
 
+## Repository file relocation follow-up
+
+- [x] Verify both launchers work from `scripts/` and through the root `1` and
+      `4` shortcuts.
+- [x] Verify documentation links and packaged notice inclusion after moving the
+      notice record into `docs/`.
+- [x] Verify `make lint` and the full gate use `.eslint.config.js` successfully.
+
+Synthetic launcher checks passed for all four entry points from outside the
+repository. Documentation tests passed. A temporary debug bundle contained
+byte-identical copies of the notice and license inventory. `make lint` passed,
+and all seven gate checks passed on rerun after a Rust image lifecycle timeout.
+
+## Commit message convention follow-up
+
+- [x] Verify that the contribution guide prohibits milestone numbers in commit
+      titles, including scopes, and in commit bodies.
+- [x] Verify that the guide requires a body explaining why for every commit.
+- [x] Pass `scripts/gate.sh`.
+
+All seven gate checks passed with loopback access on 2026-12-01.
+
 ## Codex upgrade compatibility follow-up (2026-11-25)
 
 Owner request replaces the exact-version allowlist with a minimum supported

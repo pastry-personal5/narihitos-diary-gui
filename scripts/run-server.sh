@@ -2,6 +2,7 @@
 # Start the local diary server with config/global_config.yaml (separate from the GUI by design).
 set -euo pipefail
 
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+SCRIPT_PATH=$(realpath -- "${BASH_SOURCE[0]}")
+cd -- "$(dirname -- "${SCRIPT_PATH}")/.."
 export DIARY_LOG=debug
 exec make server

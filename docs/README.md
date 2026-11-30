@@ -55,7 +55,7 @@ Current documents, grouped by purpose. Read only the one you need. The [phase pl
 - Paragraph Review: [overview](phase-1/milestone-64-paragraph-review-overview.md) and [work plan](phase-1/milestone-64-paragraph-review-architecture.md).
 - [Settings and status line](phase-1/milestone-64-status-line-overview.md).
 - [Version 1.0.0 release note](release-notes-v1.0.0.md).
-- [Third-party notices](../third-party-notices.md).
+- [Third-party notices](third-party-notices.md).
 
 ## Research
 

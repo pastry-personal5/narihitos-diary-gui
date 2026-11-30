@@ -38,7 +38,7 @@ Opening this version updates existing settings to schema version 2 and keeps a p
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and the [third-party notices](third-party-notices.md).
+Apache-2.0. See [LICENSE](LICENSE) and the [third-party notices](docs/third-party-notices.md).
 
 ## Contributing
 
