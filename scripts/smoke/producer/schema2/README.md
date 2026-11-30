@@ -10,4 +10,4 @@ Read-only source snapshot from `narihitos-diary-mobile` on 2026-11-09. Initially
 | `DiarySnippetLayout.swift`        | `fb5f4a3d2ce9aecac7414e827d6ef5cff40ea945a33b3066aca26cc06d0c23d4` |
 | `DiarySnippetMarkdownCodec.swift` | `4f51b2756af13849ab0de68cef6f8bd7d16fac8437d2e2c6ab4db9f63233b169` |
 
-Run `python3 scripts/smoke/producer.py --schema2` to compile these standalone files with the existing harness and exercise schema 1 plus schema 2 round trips against the real server. The default command uses the reference submodule and runs the schema 1 matrix. No diary content or audio is included. Format-level proof does not establish phone, catalog, native File Provider or packaged release behavior.
+Run `python3 scripts/smoke/producer.py` from the repository root to compile these files and exercise schema 1 round trips against the real server. Add `--schema2` to include manual-snippet fixtures. The harness generates its own test input and verifies file-format compatibility.

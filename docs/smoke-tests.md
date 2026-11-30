@@ -51,10 +51,9 @@ after readiness is observed; readiness failures include editor diagnostics.
 ```sh
 python3 scripts/tests/test_run_gui.py # Synthetic launcher exit/failure/signal/TERM-resistant descendant regressions
 python3 scripts/smoke/gui-close.py # Ordinary scripts/run-gui.sh native window-close proof; built diary-server, free port 1420, macOS GUI/System Events accessibility required
-python3 scripts/smoke/producer.py # Schema 1 producer-codec save/reopen matrix using the reference submodule
+python3 scripts/smoke/producer.py # Captured mobile codec: schema 1 save/reopen matrix
 python3 scripts/smoke/producer.py --schema2 # Captured mobile codec: schema 1 + text-only schema 2 import/save/producer-edit/read-back and conflict checks
 python3 scripts/smoke/imports.py                                                                                   # Civil-date import/resolution/restart smoke on the real server binary
-python3 scripts/smoke/trash.py --enabled-server                                                                  # Synthetic native Trash faults + pinned producer catalog + real-server integration
 python3 scripts/smoke/agent.py                                                                                     # Built-binary prompts, Apple availability, and profile, chat, Paragraph Review and generation with fake CLIs
 DIARY_GENERATION_LIVE=codex DIARY_GENERATION_LIVE_HOME=/absolute/profile python3 scripts/smoke/generation-live.py # real candidate + cancel; claude/apple also supported; Qwen exempt
 python3 scripts/smoke/authentic.py                                                                                 # Authentic create/save/restart/kill-recovery smoke on the real server binary
@@ -62,6 +61,19 @@ python3 scripts/smoke/candidate-review.py                                       
 python3 scripts/smoke/export.py # Export coordination: create/no-op/confirmation/duplicate/kill-recovery on the fault-injection server with the directory-backed fake destination
 cargo run --manifest-path src-tauri/Cargo.toml -p diary-server -- trace --config PATH --select recent:20        # redacted debugging trace of the logs
 ```
+
+## Producer checkout for Trash
+
+Use a separate `narihitos-diary-mobile` Git checkout at revision
+`f6cf0dc6c382aecef66b50d41dc7f05faaf0f411` to reproduce the native Trash smoke.
+The harness compiles the producer catalog, records the checkout revision and
+exercises synthetic Trash faults. Add `--enabled-server` for the HTTP scenarios.
+
+```sh
+python3 scripts/smoke/trash.py --producer-checkout /path/to/narihitos-diary-mobile --enabled-server
+```
+
+## Server image shutdown
 
 GPU-free server image shutdown proof:
 

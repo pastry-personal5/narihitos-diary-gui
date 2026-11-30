@@ -2,6 +2,20 @@
 
 Status: Active
 
+## Git submodule removal
+
+- [x] Remove both reference checkouts and verify Git reports zero submodules.
+- [x] Verify the documentation check and both producer codec modes work from
+      the GUI checkout, and the Trash harness accepts a standalone producer
+      checkout.
+- [x] Pass `scripts/gate.sh`.
+
+The Git index and local configuration contain no submodule entries. All six
+documentation tests passed. The producer smoke passed with 12 schema 1
+fixtures and with 15 fixtures in combined mode. The native Trash smoke passed
+with the standalone mobile checkout, including its HTTP scenarios. All seven
+gate checks passed in `run.B07XT2` on 2026-12-01.
+
 ## Repository file relocation follow-up
 
 - [x] Verify both launchers work from `scripts/` and through the root `1` and

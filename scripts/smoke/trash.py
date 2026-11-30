@@ -4,6 +4,7 @@ Runs outside the gate on macOS. Only freshly generated fixture members may move.
 Cleans only native-returned receipts whose full original identity/digest still match.
 Never enumerates Trash or reads a personal configuration. SKIP is not acceptance evidence.
 """
+import argparse
 import hashlib
 import json
 import os
@@ -15,7 +16,14 @@ import tempfile
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-MOBILE = ROOT / 'contrib/narihitos-diary-mobile/NarihitosDiary'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--producer-checkout', type=Path, help='path to the standalone narihitos-diary-mobile Git checkout')
+parser.add_argument('--enabled-server', action='store_true', help='also exercise the real server')
+args = parser.parse_args()
+if sys.platform != 'darwin' or not shutil.which('swiftc') or args.producer_checkout is None:
+    print('SKIP source Trash: macOS, swiftc and --producer-checkout are required')
+    sys.exit(0)
+MOBILE = args.producer_checkout.resolve() / 'NarihitosDiary'
 FILES = ['Domain/DiarySnippet.swift', 'Application/AssetCatalog.swift',
          'Application/DiaryTitlePolicy.swift', 'Adapters/DiarySnippetLayout.swift',
          'Adapters/DiarySnippetMarkdownCodec.swift', 'Adapters/DiaryFileIdentity.swift',
@@ -28,9 +36,9 @@ FILES = ['Domain/DiarySnippet.swift', 'Application/AssetCatalog.swift',
          'Adapters/DiaryCatalogReadPreparation.swift', 'Adapters/CatalogResourcePresence.swift',
          'Adapters/PurgeFileTree.swift', 'Application/PurgePort.swift']
 WORKER = 'source::trash::service::native_harness::native_process_worker'
-if sys.platform != 'darwin' or not shutil.which('swiftc') or not all((MOBILE / f).exists() for f in FILES):
-    print('SKIP source Trash: macOS, swiftc and pinned producer required (not evidence)')
-    sys.exit(0)
+ACTION_SOURCE = MOBILE / 'Adapters/CommittedDiaryResource.swift'
+if not (MOBILE.parent / '.git').exists() or not ACTION_SOURCE.is_file() or not all((MOBILE / f).is_file() for f in FILES):
+    parser.error('--producer-checkout must point to a Git checkout containing the producer catalog sources')
 
 
 def run(command, **kwargs):
@@ -70,8 +78,7 @@ with tempfile.TemporaryDirectory(prefix='diary-trash-build-') as build_temp:
     producer = build / 'producer'
     # The worker's unused editing entry point names this plain capability type.
     # Extract the exact pinned declaration; no catalog/read/recovery logic is replaced.
-    action_source = MOBILE / 'Adapters/CommittedDiaryResource.swift'
-    declaration = action_source.read_text().split('struct CatalogActionResource: Sendable {', 1)[1].split('\n}', 1)[0]
+    declaration = ACTION_SOURCE.read_text().split('struct CatalogActionResource: Sendable {', 1)[1].split('\n}', 1)[0]
     support = build / 'CatalogActionResource.swift'
     support.write_text('import Foundation\nstruct CatalogActionResource: Sendable {' + declaration + '\n}\n')
     run(['swiftc', '-swift-version', '5', '-parse-as-library', '-module-cache-path', str(build / 'modules'),
@@ -203,7 +210,7 @@ with tempfile.TemporaryDirectory(prefix='diary-trash-build-') as build_temp:
                 print(f'PASS {name}', flush=True)
             finally:
                 invoke('cleanup')
-    if '--enabled-server' in sys.argv:
+    if args.enabled_server:
         sys.path.insert(0, str(ROOT / 'scripts/smoke/trash'))
         from server import verify_server
         evidence.append(verify_server(ROOT, producer, worker, audio, member))

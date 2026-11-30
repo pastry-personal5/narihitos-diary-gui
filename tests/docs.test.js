@@ -1,17 +1,11 @@
-import { existsSync, globSync, readFileSync, realpathSync } from "node:fs";
+import { globSync, readFileSync, realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { anchors, checkDocs } from "../scripts/docs-check.mjs";
 
 const root = realpathSync.native(".");
-const submodules = [
-  ...readFileSync(".gitmodules", "utf8").matchAll(/^\s*path = (.+)$/gm),
-].map((match) => match[1]);
 // Compare the real path, because macOS also finds names with the wrong letter case.
 function exists(path) {
-  // Links into a Git submodule can only be checked when it is checked out.
-  const submodule = submodules.find((dir) => path.startsWith(`${dir}/`));
-  if (submodule && !existsSync(`${submodule}/.git`)) return true;
   try {
     return (
       relative(root, realpathSync.native(resolve(path))) === resolvePath(path)
@@ -50,7 +44,6 @@ describe("current documentation", () => {
   it("matches the exact letter case of a file name", () => {
     expect(exists("docs/README.md")).toBe(true);
     expect(exists("docs/readme.md")).toBe(false);
-    expect(submodules).not.toEqual([]);
   });
 });
 

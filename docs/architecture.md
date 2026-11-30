@@ -83,7 +83,7 @@ These are the current modules. Tests enforce the Rust crate dependencies and the
 | `src/editor`                            | Dedicated CodeMirror state/view/extensions and transaction translation                                                                                        |
 | `src/components`                        | React layout and accessible controls from the canonical [containment model](ux-information-architecture.md)                                                   |
 
-Use a Cargo workspace rooted at `src-tauri/Cargo.toml` whose default members include the client, server and all Rust crates. This preserves the existing gate command paths while covering the server. Feature code never imports a reference submodule or a transport adapter from the domain/application crates. `tests/architecture.test.js` checks Rust crate dependencies, workspace members and command permissions. `tests/frontend-boundaries.test.js` checks client imports.
+Use a Cargo workspace rooted at `src-tauri/Cargo.toml` whose default members include the client, server and all Rust crates. This preserves the existing gate command paths while covering the server. Domain and application crates are independent of transport adapters and reference implementations. `tests/architecture.test.js` checks Rust crate dependencies, workspace members and command permissions. `tests/frontend-boundaries.test.js` checks client imports.
 
 ## Principal data flow
 

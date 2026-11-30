@@ -1,9 +1,8 @@
 """Producer round trip: GUI-saved files must decode as supported by the pinned mobile codec.
 
-Builds the real diary-server and a Swift program
-from the pinned codec files (swiftc, no dependency). Proves file format only: not the phone app's
-catalog or recovery, not iCloud. Skips (exit 0 with SKIP) when the submodule or swiftc is missing;
-a skip is not evidence. Run outside scripts/gate.sh.
+Builds the real diary-server and a Swift program from the checked-in producer codec
+fixture. Covers file-format compatibility. Skips with exit 0 when swiftc is
+unavailable. Run outside scripts/gate.sh.
 """
 from isolation import server_configuration
 import argparse
@@ -24,14 +23,12 @@ import uuid
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--schema2', action='store_true', help='use the captured manual-snippet producer codec and include schema 2 fixtures')
+parser.add_argument('--schema2', action='store_true', help='also include schema 2 manual-snippet fixtures')
 args = parser.parse_args()
-mobile = root / 'contrib/narihitos-diary-mobile/NarihitosDiary'
-codec = [mobile / 'Domain/DiarySnippet.swift', mobile / 'Adapters/DiarySnippetLayout.swift', mobile / 'Adapters/DiarySnippetMarkdownCodec.swift']
-if args.schema2:
-    codec = [root / 'scripts/smoke/producer/schema2' / p.name for p in codec]
-if not shutil.which('swiftc') or not all(p.exists() for p in codec):
-    print('SKIP producer round trip: swiftc or the pinned mobile submodule is missing (not evidence)')
+fixture = root / 'scripts/smoke/producer/schema2'
+codec = [fixture / name for name in ('DiarySnippet.swift', 'DiarySnippetLayout.swift', 'DiarySnippetMarkdownCodec.swift')]
+if not shutil.which('swiftc'):
+    print('SKIP producer round trip: swiftc is unavailable')
     sys.exit(0)
 DATE = '2024-02-29'
 CREATED = '2024-02-29T12:00:00Z'
