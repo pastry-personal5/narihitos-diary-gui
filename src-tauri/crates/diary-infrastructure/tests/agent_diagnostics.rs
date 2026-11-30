@@ -1,5 +1,7 @@
 //! Every refusal, failure, stop and check emits exactly one typed record with the expected tags,
 //! for each CLI kind; no record carries content, paths or executable names.
+
+use agent_connectors::Provider;
 mod support;
 use diary_application::{
     agent::*,
@@ -10,7 +12,7 @@ use diary_application::{
 };
 use diary_domain::authentic::DiaryDate;
 use diary_infrastructure::agent::{
-    codex::CodexAdapter,
+    engine::Adapter,
     host::Host,
     process::Limits,
     profiles::{Entry, ProfileTable},
@@ -419,7 +421,7 @@ fn codex_with(
     limits: Limits,
     assets: Option<EmbeddedPromptCatalog>,
     runtime_is_a_file: bool,
-) -> (tempfile::TempDir, CodexAdapter, Arc<Logs>) {
+) -> (tempfile::TempDir, Adapter, Arc<Logs>) {
     let root = tempfile::tempdir().unwrap();
     let home = root.path().join("home");
     std::fs::create_dir(&home).unwrap();
@@ -438,8 +440,8 @@ fn codex_with(
     // Probes keep ordinary limits so a tiny run limit cannot break the version check.
     let host = support::host_with_probe(root.path(), logs.clone(), limits, self::limits());
     let adapter = match assets {
-        Some(a) => CodexAdapter::with_prompt_catalog(table, host, a),
-        None => CodexAdapter::new(table, host),
+        Some(a) => Adapter::cli_with_catalog(table, host, Provider::Codex, a),
+        None => Adapter::cli(table, host, Provider::Codex),
     };
     (root, adapter, logs)
 }
@@ -453,7 +455,7 @@ fn codex_chat() -> AgentRequest {
         Mode::Chat(ChatPacket::new(None, vec![], SECRET.into()).unwrap()),
     )
 }
-fn run_codex(a: &CodexAdapter, req: AgentRequest) -> Result<AgentOutput, AgentError> {
+fn run_codex(a: &Adapter, req: AgentRequest) -> Result<AgentOutput, AgentError> {
     a.run(req, &mut Sink, &CancelToken::default())
 }
 fn only(logs: &Logs) -> (EventCode, Level, AgentDetail) {

@@ -1,18 +1,15 @@
 //! Codex adapter for stable `codex-cli >= 0.167.0`: status check, fixed-argv one-shot run, NDJSON event
 //! parsing and error mapping. Every flag lives in `argv`; no diary or chat text ever reaches argv,
-//! logs or `AgentError`. Output is accepted only through the shared output validators and `Run`.
-use super::{
-    engine::{
-        Adapter, AgentProtocolContext, Collected, Invocation, Protocol, Stream, auth_failed,
-        probe_fault,
-    },
-    host::{Host, RunDir, read_bounded},
+//! logs or `FailureCode`. Output is accepted only through the shared output validators and `Run`.
+use crate::{
+    Check, Event, FailureCode, Model, Output, Reason,
+    output::{classify, read_bounded},
     process::{Exit, Outcome},
-    profiles::ProfileTable,
+    protocol::{Context, Invocation, Protocol, Stream, auth_failed, probe_fault},
+    runtime::RunDir,
 };
-use diary_application::agent::*;
 use serde_json::Value;
-use std::{ffi::OsString, os::unix::fs::OpenOptionsExt, path::Path, sync::Arc};
+use std::{ffi::OsString, os::unix::fs::OpenOptionsExt, path::Path};
 
 /// Oldest supported stable CLI; newer releases use the same validated protocol.
 pub const MINIMUM_VERSION: (u64, u64, u64) = (0, 167, 0);
@@ -33,8 +30,6 @@ fn stable_version(text: &str) -> Option<(u64, u64, u64)> {
     parts.next().is_none().then_some(version)
 }
 
-pub use super::host::{GENERATION_SCHEMA, classify, sweep_stale_runs};
-
 #[derive(Default)]
 struct CodexStream {
     turn_completed: bool,
@@ -44,7 +39,7 @@ struct CodexStream {
     unknown: u32,
 }
 impl CodexStream {
-    fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink) {
+    fn record(&mut self, rec: &[u8], chat: bool, emit: &mut dyn FnMut(Event)) {
         if rec.iter().all(u8::is_ascii_whitespace) {
             return;
         }
@@ -52,19 +47,14 @@ impl CodexStream {
             self.bad = true;
             return;
         };
-        let mut emit = |e: AgentEvent| {
-            if let Some(e) = run.accept(e) {
-                sink.event(e);
-            }
-        };
         match v["type"].as_str() {
             Some("thread.started") => {}
-            Some("turn.started") => emit(AgentEvent::Phase(Phase::WaitingForOutput)),
+            Some("turn.started") => emit(Event::WaitingForOutput),
             Some("item.completed") => match v["item"]["type"].as_str() {
                 Some("agent_message") => {
-                    emit(AgentEvent::Phase(Phase::ReceivingOutput));
+                    emit(Event::ReceivingOutput);
                     if chat && let Some(t) = v["item"]["text"].as_str() {
-                        emit(AgentEvent::Delta(t.to_owned()));
+                        emit(Event::Delta(t.to_owned()));
                     }
                 }
                 Some("error") => {} // non-fatal notices (model metadata, transport fallback)
@@ -87,24 +77,21 @@ impl CodexStream {
     }
 }
 
+#[cfg(test)]
 /// What a recorded stream says, for fixture replay: the same parser the adapter uses.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Summary {
     pub turn_completed: bool,
     /// Classified `turn.failed`; `None` when the turn did not fail.
-    pub failure: Option<AgentErrorCode>,
+    pub failure: Option<FailureCode>,
     pub malformed: bool,
     pub unknown_events: u32,
 }
-pub fn summarize(ndjson: &[u8]) -> Summary {
-    let run = Run::new();
-    struct Null;
-    impl EventSink for Null {
-        fn event(&mut self, _: AgentEvent) {}
-    }
+#[cfg(test)]
+fn summarize(ndjson: &[u8]) -> Summary {
     let mut stream = CodexStream::default();
     for rec in ndjson.split(|&b| b == b'\n') {
-        stream.record(rec, true, &run, &mut Null);
+        stream.record(rec, true, &mut |_| {});
     }
     Summary {
         turn_completed: stream.turn_completed,
@@ -115,55 +102,42 @@ pub fn summarize(ndjson: &[u8]) -> Summary {
 }
 
 impl Stream for CodexStream {
-    fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink) {
-        CodexStream::record(self, rec, chat, run, sink)
+    fn record(&mut self, rec: &[u8], chat: bool, emit: &mut dyn FnMut(Event)) {
+        CodexStream::record(self, rec, chat, emit)
     }
     fn conclude(
         &mut self,
         o: &Outcome,
         _: &Invocation,
-        _: &AgentExecutionSettings,
-    ) -> Result<(), AgentError> {
+        _: &Model<'_>,
+        _: usize,
+    ) -> Result<(), FailureCode> {
         if o.exit != Exit::Success || self.failed.is_some() {
             let msg = self
                 .failed
                 .clone()
                 .or(self.last_error.clone())
                 .unwrap_or_else(|| String::from_utf8_lossy(&o.stderr_tail).into_owned());
-            return Err(classify(&msg).into());
+            return Err(classify(&msg));
         }
         if self.bad || !self.turn_completed {
-            return Err(AgentErrorCode::InvalidOutput.into());
+            return Err(FailureCode::InvalidOutput);
         }
         Ok(())
     }
-    fn collect(&mut self, inv: &Invocation) -> Result<Collected, AgentError> {
+    fn collect(&mut self, inv: &Invocation, limit: usize) -> Result<Output, FailureCode> {
         let last = inv
             .result_file
             .as_deref()
             .expect("codex sets a result file");
-        Ok(Collected {
-            bytes: read_bounded(last)?,
+        Ok(Output {
+            bytes: read_bounded(last, limit)?,
             structured: None,
         })
     }
 }
 
-pub struct Codex;
-pub type CodexAdapter = Adapter<Codex>;
-impl CodexAdapter {
-    pub fn new(table: Arc<ProfileTable>, host: Arc<Host>) -> Self {
-        Adapter::with_protocol(table, host, Codex)
-    }
-    pub fn with_prompt_catalog(
-        table: Arc<ProfileTable>,
-        host: Arc<Host>,
-        assets: super::prompts::EmbeddedPromptCatalog,
-    ) -> Self {
-        Adapter::with_catalog(table, host, Codex, assets)
-    }
-}
-
+pub(crate) struct Codex;
 impl Codex {
     /// Stable exec protocol argv, available since the minimum supported version. Values come from assets and private paths only.
     fn argv(
@@ -207,21 +181,13 @@ impl Codex {
 }
 
 impl Protocol for Codex {
-    fn kind(&self) -> AgentKind {
-        AgentKind::Codex
-    }
-    fn env(&self, host: &Host, exe: &Path, home: &Path, tmp: &Path) -> Vec<(OsString, OsString)> {
-        host.env(
-            exe,
-            tmp,
-            vec![("CODEX_HOME".into(), home.as_os_str().to_owned())],
-        )
+    fn env(&self, ctx: &Context<'_>) -> Vec<(OsString, OsString)> {
+        let home = &ctx.home;
+        ctx.env(vec![("CODEX_HOME".into(), home.as_os_str().to_owned())])
     }
     /// Attempt newer stable releases without an upper bound; runs still validate the protocol.
-    fn version(&self, ctx: &AgentProtocolContext, cancel: &CancelToken) -> Result<(), Reason> {
-        let (o, text) = ctx
-            .probe(&["--version"], cancel)
-            .ok_or(Reason::SpawnFailed)?;
+    fn version(&self, ctx: &Context) -> Result<(), Reason> {
+        let (o, text) = ctx.probe(&["--version"]).ok_or(Reason::SpawnFailed)?;
         if o.exit != Exit::Success || o.stop.is_some() || o.escaped > 0 {
             return Err(probe_fault(&o));
         }
@@ -234,54 +200,54 @@ impl Protocol for Codex {
             Err(Reason::VersionUnreadable)
         }
     }
-    fn auth(&self, ctx: &AgentProtocolContext) -> ProfileCheck {
-        match ctx.probe(&["login", "status"], &CancelToken::default()) {
+    fn auth(&self, ctx: &Context) -> Result<Check, Reason> {
+        match ctx.probe(&["login", "status"]) {
             Some((o, _)) if o.stop.is_none() && o.escaped == 0 && o.exit == Exit::Success => {
-                ProfileStatus::Ready.into()
+                Ok(Check::Ready)
             }
             Some((o, text))
                 if o.stop.is_none()
+                    && o.escaped == 0
                     && o.exit == Exit::Status(1)
                     && text.contains("Not logged in") =>
             {
-                ProfileStatus::Unauthenticated.into()
+                Ok(Check::Unauthenticated)
             }
             other => auth_failed(other.as_ref().map(|(o, _)| o)),
         }
     }
-    fn check_prompt(&self, prompt: &AgentExecutionSettings) -> Result<(), Reason> {
+    fn validate_model(&self, prompt: &Model<'_>) -> Result<(), Reason> {
         // The effort is spliced into a `-c key="value"` argument, so quoting characters are refused.
-        if prompt.model.contains(['"', '\\']) || prompt.reasoning_effort.contains(['"', '\\']) {
-            return Err(Reason::PromptPinRejected);
+        if prompt.name.contains(['"', '\\']) || prompt.reasoning_effort.contains(['"', '\\']) {
+            return Err(Reason::InvalidModel);
         }
         Ok(())
     }
     fn invocation(
         &self,
         dir: &RunDir,
-        prompt: &AgentExecutionSettings,
-        chat: bool,
-        schema: &str,
-    ) -> Result<Invocation, AgentError> {
+        prompt: &Model<'_>,
+        schema: Option<&str>,
+    ) -> Result<Invocation, FailureCode> {
         let last = dir.path().join("last-message.txt");
-        let schema = if chat {
-            None
-        } else {
+        let schema = if let Some(schema) = schema {
             let p = dir.path().join("schema.json");
             let mut f = std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
                 .mode(0o600)
                 .open(&p)
-                .map_err(|_| AgentError::from(AgentErrorCode::Failed))?;
+                .map_err(|_| FailureCode::Failed)?;
             std::io::Write::write_all(&mut f, schema.as_bytes())
-                .map_err(|_| AgentError::from(AgentErrorCode::Failed))?;
+                .map_err(|_| FailureCode::Failed)?;
             Some(p)
+        } else {
+            None
         };
         Ok(Invocation {
             argv: Self::argv(
-                &prompt.model,
-                &prompt.reasoning_effort,
+                prompt.name,
+                prompt.reasoning_effort,
                 dir.path(),
                 schema.as_deref(),
                 &last,
@@ -291,5 +257,59 @@ impl Protocol for Codex {
     }
     fn stream(&self) -> Box<dyn Stream> {
         Box::new(CodexStream::default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture(name: &str) -> Vec<u8> {
+        std::fs::read(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/agent/codex-0.167.0/"
+            )
+            .to_owned()
+                + name,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn recorded_0_167_0_stream_parses() {
+        let ok = summarize(&fixture("success-generation.ndjson"));
+        assert!(ok.turn_completed && ok.failure.is_none() && !ok.malformed);
+        assert_eq!(
+            ok.unknown_events, 0,
+            "an unknown event kind means the CLI drifted"
+        );
+        let auth = summarize(&fixture("error-unauthorized.ndjson"));
+        assert_eq!(
+            (auth.turn_completed, auth.failure),
+            (false, Some(FailureCode::Unavailable))
+        );
+        let model = summarize(&fixture("error-model-rejected.ndjson"));
+        assert_eq!(model.failure, Some(FailureCode::Failed));
+        assert!(!model.malformed);
+    }
+
+    #[test]
+    fn future_event_kinds_and_fields_do_not_hide_protocol_errors() {
+        let future = br#"{"type":"thread.started","new_field":true}
+    {"type":"future.event","payload":{}}
+    {"type":"item.completed","item":{"type":"future_item"}}
+    {"type":"turn.completed","new_usage_field":1}
+    "#;
+        let ok = summarize(future);
+        assert!(ok.turn_completed && !ok.malformed && ok.failure.is_none());
+        assert_eq!(ok.unknown_events, 2);
+        let mut failed = future.to_vec();
+        failed
+            .extend_from_slice(b"{\"type\":\"turn.failed\",\"error\":{\"message\":\"failed\"}}\n");
+        assert_eq!(summarize(&failed).failure, Some(FailureCode::Failed));
+        failed.extend_from_slice(b"invalid json\n");
+        assert!(summarize(&failed).malformed);
+        assert!(!summarize(b"{\"type\":\"future.event\"}\n").turn_completed);
     }
 }

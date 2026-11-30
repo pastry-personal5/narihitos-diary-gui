@@ -1,7 +1,10 @@
 //! Shared test kit: the one place a `Host` is built for adapter tests.
 #![allow(dead_code)]
 use diary_application::diagnostics::Diagnostics;
-use diary_infrastructure::agent::{host::Host, process::Limits};
+use diary_infrastructure::agent::{
+    host::Host,
+    process::{Limits, probe_limits, production_limits},
+};
 use std::{path::Path, sync::Arc, time::Duration};
 
 /// A host rooted in a temp dir: `<root>/runtime` for run dirs, `<root>` as the launch cwd.
@@ -27,8 +30,8 @@ pub fn live_host(runtime_root: &Path) -> Arc<Host> {
         std::env::var_os("PATH").unwrap_or_default(),
         std::env::current_dir().unwrap(),
         Arc::new(diary_application::diagnostics::NullDiagnostics),
-        Limits::production(),
-        Limits::probe(),
+        production_limits(),
+        probe_limits(),
     ))
 }
 

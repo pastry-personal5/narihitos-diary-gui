@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = [".", "crates/*"]
-default-members = [".", "crates/diary-domain", "crates/diary-application", "crates/diary-infrastructure", "crates/diary-logging", "crates/diary-api", "crates/diary-server"]
+default-members = [".", "crates/diary-domain", "crates/diary-application", "crates/diary-infrastructure", "crates/diary-logging", "crates/diary-api", "crates/diary-server", "crates/agent-connectors"]
 
 [workspace.package]
 version = "1.0.0"

@@ -1,4 +1,6 @@
 //! Codex adapter against the `fake_cli` example standing in for `codex` (scenario in `$CODEX_HOME`).
+
+use agent_connectors::Provider;
 use diary_application::{
     agent::*,
     diagnostics::{Diagnostics, EventCode, Record},
@@ -6,7 +8,8 @@ use diary_application::{
 use diary_domain::authentic::DiaryDate;
 mod support;
 use diary_infrastructure::agent::{
-    codex::{CodexAdapter, GENERATION_SCHEMA},
+    engine::Adapter,
+    host::GENERATION_SCHEMA,
     host::Host,
     process::Limits,
     profiles::{Entry, ProfileTable},
@@ -44,7 +47,7 @@ impl Diagnostics for Logs {
 
 struct Rig {
     root: tempfile::TempDir,
-    adapter: CodexAdapter,
+    adapter: Adapter,
     host: Arc<Host>,
     logs: Arc<Logs>,
 }
@@ -81,7 +84,7 @@ fn rig_with(exe: Option<PathBuf>, make_home: bool) -> Rig {
     }]));
     let logs = Arc::new(Logs::default());
     let host = support::host(root.path(), logs.clone(), limits());
-    let adapter = CodexAdapter::new(table, host.clone());
+    let adapter = Adapter::cli(table, host.clone(), Provider::Codex);
     Rig {
         host,
         root,
@@ -234,25 +237,6 @@ fn old_prerelease_and_malformed_versions_cannot_run() {
         );
         assert!(!r.home().join("argv").exists(), "no inference for {v}");
     }
-}
-
-#[test]
-fn future_event_kinds_and_fields_do_not_hide_protocol_errors() {
-    use diary_infrastructure::agent::codex::summarize;
-    let future = br#"{"type":"thread.started","new_field":true}
-{"type":"future.event","payload":{}}
-{"type":"item.completed","item":{"type":"future_item"}}
-{"type":"turn.completed","new_usage_field":1}
-"#;
-    let ok = summarize(future);
-    assert!(ok.turn_completed && !ok.malformed && ok.failure.is_none());
-    assert_eq!(ok.unknown_events, 2);
-    let mut failed = future.to_vec();
-    failed.extend_from_slice(b"{\"type\":\"turn.failed\",\"error\":{\"message\":\"failed\"}}\n");
-    assert_eq!(summarize(&failed).failure, Some(AgentErrorCode::Failed));
-    failed.extend_from_slice(b"invalid json\n");
-    assert!(summarize(&failed).malformed);
-    assert!(!summarize(b"{\"type\":\"future.event\"}\n").turn_completed);
 }
 
 #[test]
@@ -462,37 +446,15 @@ fn schema_matches_the_validator_fields() {
 }
 
 fn fixture(name: &str) -> Vec<u8> {
-    std::fs::read(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/agent/codex-0.167.0/"
-        )
-        .to_owned()
-            + name,
-    )
-    .unwrap()
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../agent-connectors/tests/fixtures/agent/codex-0.167.0");
+    std::fs::read(fixtures.join(name)).unwrap()
 }
 
 #[test]
-fn recorded_0_167_0_stream_parses() {
-    use diary_infrastructure::agent::{codex::summarize, output::validate_generation};
-    let ok = summarize(&fixture("success-generation.ndjson"));
-    assert!(ok.turn_completed && ok.failure.is_none() && !ok.malformed);
-    assert_eq!(
-        ok.unknown_events, 0,
-        "an unknown event kind means the CLI drifted"
-    );
-    // The recorded last message passes the same validator real runs use.
+fn recorded_codex_candidate_passes_domain_validation() {
+    use diary_infrastructure::agent::output::validate_generation;
     assert!(validate_generation(&fixture("last-message-generation.json"), 1).is_ok());
-
-    let auth = summarize(&fixture("error-unauthorized.ndjson"));
-    assert_eq!(
-        (auth.turn_completed, auth.failure),
-        (false, Some(AgentErrorCode::Unavailable))
-    );
-    let model = summarize(&fixture("error-model-rejected.ndjson"));
-    assert_eq!(model.failure, Some(AgentErrorCode::Failed));
-    assert!(!model.malformed);
 }
 
 #[test]
@@ -576,4 +538,48 @@ fn prepared_execution_reuses_supervision_validation_and_cancel_without_session_b
     );
     assert!(sink.0.is_empty());
     assert!(!r.host.is_busy());
+}
+
+#[test]
+fn lease_end_stops_login_probe_and_a_later_check_is_ready() {
+    let r = rig();
+    r.set("login", "block");
+    let result = std::thread::scope(|scope| {
+        let check = scope.spawn(|| r.adapter.check(&handle()));
+        let started = std::time::Instant::now();
+        while !r.home().join("probe-started").exists() {
+            assert!(!check.is_finished() && started.elapsed() < Duration::from_secs(3));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        r.host.cancel_all();
+        check.join().unwrap()
+    });
+    assert_eq!(result.reason, Some(Reason::ProbeFailed));
+    r.set("login", "");
+    assert_eq!(r.adapter.check(&handle()).status, ProfileStatus::Ready);
+}
+
+#[test]
+fn shutdown_from_starting_event_prevents_preflight_and_spawn() {
+    struct Shutdown<'a>(&'a Host);
+
+    impl EventSink for Shutdown<'_> {
+        fn event(&mut self, event: AgentEvent) {
+            if event == AgentEvent::Phase(Phase::StartingAgent) {
+                self.0.shutdown();
+            }
+        }
+    }
+
+    let r = rig();
+    r.set("version", "block");
+    let result = r.adapter.run(
+        chat_request(),
+        &mut Shutdown(&r.host),
+        &CancelToken::default(),
+    );
+    assert_eq!(code(result), AgentErrorCode::Cancelled);
+    assert!(!r.home().join("probe-started").exists());
+    assert!(!r.home().join("argv").exists());
+    assert_eq!(code(run(&r, chat_request())), AgentErrorCode::Cancelled);
 }

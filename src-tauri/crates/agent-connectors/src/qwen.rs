@@ -1,17 +1,17 @@
 //! Qwen Code adapter for the `0.26.x` family: status check (`--version` only; no auth probe exists,
 //! so `ready` means installed and supported), fixed-argv one-shot run on stdin, stream-json parsing
-//! and error mapping. No diary or chat text reaches argv, logs or `AgentError`. Output is accepted
+//! and error mapping. No diary or chat text reaches argv, logs or `FailureCode`. Output is accepted
 //! only through the shared output validators. The CLI silently falls back to the profile's configured model
 //! when `--model` is unknown, so the `system.init` record must report the asset's model.
-use super::{
-    engine::{Adapter, AgentProtocolContext, Collected, Invocation, Protocol, Stream, probe_fault},
-    host::{GENERATION_SCHEMA, Host, RunDir, classify},
+use crate::{
+    Event, FailureCode, Model, Output, Reason,
+    output::classify,
     process::{Exit, Outcome},
-    profiles::ProfileTable,
+    protocol::{Context, Invocation, Protocol, Stream, probe_fault},
+    runtime::RunDir,
 };
-use diary_application::agent::*;
 use serde_json::Value;
-use std::{ffi::OsString, path::Path, sync::Arc};
+use std::ffi::OsString;
 
 /// Run-level budgets passed to the CLI so it ends first; the supervisor's deadline stays the backstop.
 const MAX_SESSION_TURNS: &str = "4";
@@ -28,7 +28,7 @@ pub fn supported_version(v: &str) -> bool {
 }
 
 /// Endpoint and credential failures are not rate or context limits: they mean the profile cannot run.
-fn qwen_classify(message: &str) -> AgentErrorCode {
+fn qwen_classify(message: &str) -> FailureCode {
     let m = message.to_ascii_lowercase();
     if [
         "no auth type",
@@ -40,7 +40,7 @@ fn qwen_classify(message: &str) -> AgentErrorCode {
     .iter()
     .any(|n| m.contains(n))
     {
-        AgentErrorCode::Unavailable
+        FailureCode::Unavailable
     } else {
         classify(message)
     }
@@ -64,7 +64,7 @@ struct Final {
     error: String,
 }
 impl QwenStream {
-    fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink) {
+    fn record(&mut self, rec: &[u8], chat: bool, emit: &mut dyn FnMut(Event)) {
         if rec.iter().all(u8::is_ascii_whitespace) {
             return;
         }
@@ -72,18 +72,13 @@ impl QwenStream {
             self.bad = true;
             return;
         };
-        let mut emit = |e: AgentEvent| {
-            if let Some(e) = run.accept(e) {
-                sink.event(e);
-            }
-        };
         match v["type"].as_str() {
             // Only the `init` record names the model and version; other system records must not stand in for it.
             Some("system") if v["subtype"] == "init" => {
                 if self.init.is_none() {
                     let s = |k: &str| v[k].as_str().unwrap_or_default().to_owned();
                     self.init = Some((s("model"), s("qwen_code_version")));
-                    emit(AgentEvent::Phase(Phase::WaitingForOutput));
+                    emit(Event::WaitingForOutput);
                 }
             }
             Some("stream_event") => {
@@ -95,15 +90,15 @@ impl QwenStream {
                 {
                     if !self.delta_started {
                         self.delta_started = true;
-                        emit(AgentEvent::Phase(Phase::ReceivingOutput));
+                        emit(Event::ReceivingOutput);
                     }
-                    emit(AgentEvent::Delta(t.to_owned()));
+                    emit(Event::Delta(t.to_owned()));
                 }
             }
             Some("assistant") => {
                 if !self.delta_started {
                     self.delta_started = true;
-                    emit(AgentEvent::Phase(Phase::ReceivingOutput));
+                    emit(Event::ReceivingOutput);
                 }
             }
             Some("user") => {}
@@ -123,7 +118,7 @@ impl QwenStream {
         }
     }
     /// Class of a failed terminal event, from its error message or result text.
-    fn failure(&self) -> Option<AgentErrorCode> {
+    fn failure(&self) -> Option<FailureCode> {
         let r = self.result.as_ref().filter(|r| r.is_error)?;
         Some(qwen_classify(if r.error.is_empty() {
             &r.text
@@ -139,6 +134,7 @@ impl QwenStream {
     }
 }
 
+#[cfg(test)]
 /// What a recorded stream says, for fixture replay: the same parser the adapter uses.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Summary {
@@ -146,20 +142,16 @@ pub struct Summary {
     pub completed: bool,
     pub structured_output: bool,
     /// Classified error result; `None` when the result is not an error.
-    pub failure: Option<AgentErrorCode>,
+    pub failure: Option<FailureCode>,
     pub malformed: bool,
     pub unknown_events: u32,
     pub init: Option<(String, String)>,
 }
-pub fn summarize(ndjson: &[u8]) -> Summary {
-    let run = Run::new();
-    struct Null;
-    impl EventSink for Null {
-        fn event(&mut self, _: AgentEvent) {}
-    }
+#[cfg(test)]
+fn summarize(ndjson: &[u8]) -> Summary {
     let mut stream = QwenStream::default();
     for rec in ndjson.split(|&b| b == b'\n') {
-        stream.record(rec, true, &run, &mut Null);
+        stream.record(rec, true, &mut |_| {});
     }
     Summary {
         result_seen: stream.result.is_some(),
@@ -173,43 +165,41 @@ pub fn summarize(ndjson: &[u8]) -> Summary {
 }
 
 impl Stream for QwenStream {
-    fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink) {
-        QwenStream::record(self, rec, chat, run, sink)
+    fn record(&mut self, rec: &[u8], chat: bool, emit: &mut dyn FnMut(Event)) {
+        QwenStream::record(self, rec, chat, emit)
     }
     fn conclude(
         &mut self,
         o: &Outcome,
         _: &Invocation,
-        prompt: &AgentExecutionSettings,
-    ) -> Result<(), AgentError> {
-        if self.init_mismatch(&prompt.model) {
+        prompt: &Model<'_>,
+        limit: usize,
+    ) -> Result<(), FailureCode> {
+        if self.init_mismatch(prompt.name) {
             self.mismatched = true;
-            return Err(AgentErrorCode::Unavailable.into());
+            return Err(FailureCode::Unavailable);
         }
         if let Some(code) = self.failure() {
-            return Err(code.into());
+            return Err(code);
         }
         if o.exit != Exit::Success {
             // Exit 55 (a run budget) carries no result record; stderr only classifies it.
             let msg = String::from_utf8_lossy(&o.stderr_tail).into_owned();
-            return Err(qwen_classify(&msg).into());
+            return Err(qwen_classify(&msg));
         }
         let ok = self.result.as_ref().is_some_and(|r| r.completed);
         if !ok
             || self.init.is_none()
             || self.bad
-            || self
-                .result
-                .as_ref()
-                .is_some_and(|r| r.text.len() > MAX_RESULT_BYTES)
+            || self.result.as_ref().is_some_and(|r| r.text.len() > limit)
         {
-            return Err(AgentErrorCode::InvalidOutput.into());
+            return Err(FailureCode::InvalidOutput);
         }
         Ok(())
     }
-    fn collect(&mut self, _: &Invocation) -> Result<Collected, AgentError> {
+    fn collect(&mut self, _: &Invocation, _: usize) -> Result<Output, FailureCode> {
         let fin = self.result.take().expect("concluded with a result");
-        Ok(Collected {
+        Ok(Output {
             bytes: fin.text.into_bytes(),
             structured: Some(fin.structured),
         })
@@ -219,18 +209,11 @@ impl Stream for QwenStream {
     }
 }
 
-pub struct Qwen;
-pub type QwenAdapter = Adapter<Qwen>;
-impl QwenAdapter {
-    pub fn new(table: Arc<ProfileTable>, host: Arc<Host>) -> Self {
-        Adapter::with_protocol(table, host, Qwen)
-    }
-}
-
+pub(crate) struct Qwen;
 impl Qwen {
     /// Fixed argv. Values come from assets and the schema constant only. Chat streams text deltas.
     /// No `--bare` (drops the endpoint), `--approval-mode plan` (aborts the run) or key flag.
-    fn argv(model: &str, chat: bool) -> Vec<OsString> {
+    fn argv(model: &str, schema: Option<&str>) -> Vec<OsString> {
         let s = OsString::from;
         let mut a: Vec<OsString> = [
             "--safe-mode",
@@ -247,10 +230,10 @@ impl Qwen {
         .into_iter()
         .map(s)
         .collect();
-        if chat {
-            a.push(s("--include-partial-messages"));
+        if let Some(schema) = schema {
+            a.extend([s("--json-schema"), s(schema)]);
         } else {
-            a.extend([s("--json-schema"), s(GENERATION_SCHEMA)]);
+            a.push(s("--include-partial-messages"));
         }
         a.extend([s("--model"), s(model)]);
         a
@@ -258,25 +241,17 @@ impl Qwen {
 }
 
 impl Protocol for Qwen {
-    fn kind(&self) -> AgentKind {
-        AgentKind::Qwen
-    }
     /// `QWEN_HOME` is always set (it also stops the CLI reading `.env` files for an override);
     /// telemetry is forced off because the environment beats settings. No key is ever passed.
-    fn env(&self, host: &Host, exe: &Path, home: &Path, tmp: &Path) -> Vec<(OsString, OsString)> {
-        host.env(
-            exe,
-            tmp,
-            vec![
-                ("QWEN_HOME".into(), home.as_os_str().to_owned()),
-                ("QWEN_TELEMETRY_ENABLED".into(), "0".into()),
-            ],
-        )
+    fn env(&self, ctx: &Context<'_>) -> Vec<(OsString, OsString)> {
+        let home = &ctx.home;
+        ctx.env(vec![
+            ("QWEN_HOME".into(), home.as_os_str().to_owned()),
+            ("QWEN_TELEMETRY_ENABLED".into(), "0".into()),
+        ])
     }
-    fn version(&self, ctx: &AgentProtocolContext, cancel: &CancelToken) -> Result<(), Reason> {
-        let (o, text) = ctx
-            .probe(&["--version"], cancel)
-            .ok_or(Reason::SpawnFailed)?;
+    fn version(&self, ctx: &Context) -> Result<(), Reason> {
+        let (o, text) = ctx.probe(&["--version"]).ok_or(Reason::SpawnFailed)?;
         if o.exit != Exit::Success || o.stop.is_some() || o.escaped > 0 {
             return Err(probe_fault(&o));
         }
@@ -296,14 +271,10 @@ impl Protocol for Qwen {
     fn invocation(
         &self,
         _: &RunDir,
-        prompt: &AgentExecutionSettings,
-        chat: bool,
-        schema: &str,
-    ) -> Result<Invocation, AgentError> {
-        let mut argv = Self::argv(&prompt.model, chat);
-        if let Some(i) = argv.iter().position(|v| v == "--json-schema") {
-            argv[i + 1] = schema.into();
-        }
+        prompt: &Model<'_>,
+        schema: Option<&str>,
+    ) -> Result<Invocation, FailureCode> {
+        let argv = Self::argv(prompt.name, schema);
         Ok(Invocation {
             argv,
             result_file: None,
@@ -333,13 +304,13 @@ mod tests {
     #[test]
     fn cli_wall_budget_ends_before_the_supervisor_deadline() {
         let secs: u64 = MAX_WALL_TIME.trim_end_matches('s').parse().unwrap();
-        assert!(secs < diary_application::agent::WALL_SECS);
+        assert!(secs < 600);
     }
 
     #[test]
     fn argv_has_no_user_text_no_key_and_disables_tools() {
         for chat in [false, true] {
-            let a: Vec<String> = Qwen::argv("m", chat)
+            let a: Vec<String> = Qwen::argv("m", (!chat).then_some(r#"{"type":"object"}"#))
                 .iter()
                 .map(|s| s.to_string_lossy().into_owned())
                 .collect();
@@ -373,12 +344,65 @@ mod tests {
             "fetch failed",
             "401 Unauthorized",
         ] {
-            assert_eq!(qwen_classify(m), AgentErrorCode::Unavailable, "{m}");
+            assert_eq!(qwen_classify(m), FailureCode::Unavailable, "{m}");
         }
         assert_eq!(
             qwen_classify("429 too many requests"),
-            AgentErrorCode::RateLimited
+            FailureCode::RateLimited
         );
-        assert_eq!(qwen_classify("odd"), AgentErrorCode::Failed);
+        assert_eq!(qwen_classify("odd"), FailureCode::Failed);
+    }
+    fn fixture(name: &str) -> Vec<u8> {
+        std::fs::read(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/agent/qwen-0.26.4/"
+            )
+            .to_owned()
+                + name,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn recorded_qwen_stream_parses() {
+        let ok = summarize(&fixture("success-generation.ndjson"));
+        assert!(ok.completed && ok.structured_output && ok.failure.is_none() && !ok.malformed);
+        assert_eq!(ok.init, Some(("qwen3.6:35b-a3b".into(), "0.26.4".into())));
+        assert_eq!(
+            ok.unknown_events, 0,
+            "an unknown event kind means the CLI drifted"
+        );
+        let chat = summarize(&fixture("success-chat-partial.ndjson"));
+        assert!(chat.completed && !chat.structured_output && chat.failure.is_none());
+        assert_eq!(chat.unknown_events, 0);
+        let auth = summarize(&fixture("error-no-auth.ndjson"));
+        assert_eq!(
+            (auth.completed, auth.failure, auth.init),
+            (false, Some(FailureCode::Unavailable), None)
+        );
+        let aborted = summarize(&fixture("error-exit-55-no-result.ndjson"));
+        assert!(!aborted.result_seen && !aborted.malformed);
+    }
+
+    #[test]
+    fn qwen_fixtures_are_redacted() {
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/agent/qwen-0.26.4"
+        );
+        for f in std::fs::read_dir(dir).unwrap().flatten() {
+            let t = std::fs::read_to_string(f.path()).unwrap();
+            for needle in [
+                "/Users/",
+                "127.0.0.1",
+                "8186",
+                "scratchpad",
+                "session_id",
+                "api_key",
+            ] {
+                assert!(!t.contains(needle), "{needle} in {:?}", f.file_name());
+            }
+        }
     }
 }

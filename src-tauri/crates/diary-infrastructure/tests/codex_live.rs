@@ -7,11 +7,13 @@
 //! (`live_chat`) and a cancelled run (`live_cancel`); select with a test-name filter. The profile home
 //! is only passed as `CODEX_HOME`; no login file is read or copied. A rejected model pin is
 //! reported (never replaced) and the test fails so the owner can decide.
+
+use agent_connectors::Provider;
 use diary_application::agent::*;
 use diary_domain::authentic::DiaryDate;
 mod support;
 use diary_infrastructure::agent::{
-    codex::CodexAdapter,
+    engine::Adapter,
     profiles::{Entry, ProfileTable},
 };
 use std::{path::PathBuf, sync::Arc, time::Instant};
@@ -23,7 +25,7 @@ impl EventSink for Sink {
     }
 }
 
-fn adapter() -> Option<(CodexAdapter, tempfile::TempDir)> {
+fn adapter() -> Option<(Adapter, tempfile::TempDir)> {
     if std::env::var_os("DIARY_CODEX_LIVE").is_none_or(|v| v != "1") {
         eprintln!("DIARY_CODEX_LIVE=1 not set; skipping");
         return None;
@@ -37,7 +39,7 @@ fn adapter() -> Option<(CodexAdapter, tempfile::TempDir)> {
         home: Some(home),
         executable: None,
     }]));
-    let adapter = CodexAdapter::new(table, support::live_host(root.path()));
+    let adapter = Adapter::cli(table, support::live_host(root.path()), Provider::Codex);
     Some((adapter, root))
 }
 fn handle() -> ProfileHandle {

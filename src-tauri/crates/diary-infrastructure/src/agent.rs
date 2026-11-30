@@ -1,12 +1,8 @@
-//! Agent adapters' infrastructure: config-to-port mapping, embedded prompt assets, packet encoding,
-//! strict generation-output validation, the generic CLI supervisor, the Codex adapter and read-only
-//! profile status. No native (Apple) bridge yet.
+//! Agent profiles, prompt rendering, output validation and provider composition.
 use crate::config::Profile;
 use diary_application::agent::{AgentKind, ProfileHandle};
 
 pub mod apple;
-pub mod claude;
-pub mod codex;
 pub mod engine;
 pub mod host;
 pub mod output;
@@ -14,7 +10,6 @@ pub mod packet;
 pub mod process;
 pub mod profiles;
 pub mod prompts;
-pub mod qwen;
 pub mod registry;
 
 pub fn handle(profile: &Profile) -> ProfileHandle {

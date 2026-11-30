@@ -17,10 +17,12 @@ const metadata = JSON.parse(
   ),
 );
 const allowed = {
+  "agent-connectors": [],
   "diary-domain": [],
   "diary-application": ["diary-domain"],
   "diary-logging": ["diary-application"],
   "diary-infrastructure": [
+    "agent-connectors",
     "diary-application",
     "diary-domain",
     "diary-logging",
@@ -36,7 +38,7 @@ const allowed = {
 };
 
 describe("scaffold assembly", () => {
-  it("selects all seven packages in the unchanged Cargo gate", () => {
+  it("selects all workspace packages in the unchanged Cargo gate", () => {
     expect(metadata.packages.map((p) => p.name).sort()).toEqual(
       Object.keys(allowed).sort(),
     );
@@ -56,7 +58,7 @@ describe("scaffold assembly", () => {
   it("keeps every dependency kind pointing inward", () => {
     for (const pkg of metadata.packages) {
       for (const dep of pkg.dependencies) {
-        if (dep.name.startsWith("diary-"))
+        if (dep.name.startsWith("diary-") || Object.hasOwn(allowed, dep.name))
           expect(allowed[pkg.name]).toContain(dep.name);
         else if (["diary-domain", "diary-application"].includes(pkg.name))
           expect(
@@ -68,7 +70,7 @@ describe("scaffold assembly", () => {
     }
   });
 
-  it("inherits the release version throughout Cargo", () => {
+  it("keeps the standalone connector and workspace on the release version", () => {
     const app = JSON.parse(readFileSync("package.json", "utf8"));
     for (const pkg of metadata.packages) expect(pkg.version).toBe(app.version);
     expect(

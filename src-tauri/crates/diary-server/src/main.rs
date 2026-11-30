@@ -358,8 +358,8 @@ async fn run() -> Result<(), &'static str> {
         launch_path.clone(),
         launch_cwd.clone(),
         diagnostics.clone(),
-        diary_infrastructure::agent::process::Limits::production(),
-        diary_infrastructure::agent::process::Limits::probe(),
+        diary_infrastructure::agent::process::production_limits(),
+        diary_infrastructure::agent::process::probe_limits(),
     ));
     let adapter = Arc::new(diary_infrastructure::agent::registry::Agents::standard(
         profile_table.clone(),

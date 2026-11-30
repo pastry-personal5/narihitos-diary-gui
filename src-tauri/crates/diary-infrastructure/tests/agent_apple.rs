@@ -446,7 +446,7 @@ fn apple_helper_source_never_uses_cloud_or_tools_and_mirrors_the_schema() {
     assert!(!src.contains("URLSession"));
     // The guided struct has exactly the schema-1 top-level fields.
     let schema: serde_json::Value =
-        serde_json::from_str(diary_infrastructure::agent::codex::GENERATION_SCHEMA).unwrap();
+        serde_json::from_str(diary_infrastructure::agent::host::GENERATION_SCHEMA).unwrap();
     let mut want: Vec<String> = schema["required"]
         .as_array()
         .unwrap()

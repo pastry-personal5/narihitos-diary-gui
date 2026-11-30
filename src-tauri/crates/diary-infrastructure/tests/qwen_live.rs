@@ -7,12 +7,14 @@
 //! (`live_chat`) and a cancelled run (`live_cancel`); select with a test-name filter. The profile home
 //! is only passed as `QWEN_HOME`; no settings or login file is read or copied. The adapter fails a run whose
 //! `system.init` reports another model, so a silently replaced pin is reported, never accepted.
+
+use agent_connectors::Provider;
 use diary_application::agent::*;
 use diary_domain::authentic::DiaryDate;
 mod support;
 use diary_infrastructure::agent::{
+    engine::Adapter,
     profiles::{Entry, ProfileTable},
-    qwen::QwenAdapter,
 };
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
@@ -23,7 +25,7 @@ impl EventSink for Sink {
     }
 }
 
-fn adapter() -> Option<(QwenAdapter, tempfile::TempDir)> {
+fn adapter() -> Option<(Adapter, tempfile::TempDir)> {
     if std::env::var_os("DIARY_QWEN_LIVE").is_none_or(|v| v != "1") {
         eprintln!("DIARY_QWEN_LIVE=1 not set; skipping");
         return None;
@@ -38,7 +40,7 @@ fn adapter() -> Option<(QwenAdapter, tempfile::TempDir)> {
         executable: None,
     }]));
     let host = support::live_host(root.path());
-    let adapter = QwenAdapter::new(table, host);
+    let adapter = Adapter::cli(table, host, Provider::Qwen);
     Some((adapter, root))
 }
 fn handle() -> ProfileHandle {

@@ -1,18 +1,15 @@
 //! Claude Code adapter for the `2.1.x` family: status check (`--version`, `auth status`; no model
 //! turn), fixed-argv one-shot run on stdin, stream-json parsing and error mapping. No diary or chat
-//! text reaches argv, logs or `AgentError`. Output is accepted only through the shared output validators.
-use super::{
-    engine::{
-        Adapter, AgentProtocolContext, Collected, Invocation, Protocol, Stream, auth_failed,
-        probe_fault,
-    },
-    host::{GENERATION_SCHEMA, Host, RunDir, classify},
+//! text reaches argv, logs or `FailureCode`. Output is accepted only through the shared output validators.
+use crate::{
+    Check, Event, FailureCode, Model, Output, Reason,
+    output::classify,
     process::{Exit, Outcome},
-    profiles::ProfileTable,
+    protocol::{Context, Invocation, Protocol, Stream, auth_failed, probe_fault},
+    runtime::RunDir,
 };
-use diary_application::agent::*;
 use serde_json::Value;
-use std::{ffi::OsString, path::Path, sync::Arc};
+use std::{ffi::OsString, path::Path};
 
 /// Whether `--version` output is `2.1.<n> (Claude Code)`.
 pub fn supported_version(first_line: &str) -> bool {
@@ -44,7 +41,7 @@ struct Final {
     completed: bool,
 }
 impl ClaudeStream {
-    fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink) {
+    fn record(&mut self, rec: &[u8], chat: bool, emit: &mut dyn FnMut(Event)) {
         if rec.iter().all(u8::is_ascii_whitespace) {
             return;
         }
@@ -52,16 +49,11 @@ impl ClaudeStream {
             self.bad = true;
             return;
         };
-        let mut emit = |e: AgentEvent| {
-            if let Some(e) = run.accept(e) {
-                sink.event(e);
-            }
-        };
         match v["type"].as_str() {
             Some("system") => {
                 if !self.started {
                     self.started = true;
-                    emit(AgentEvent::Phase(Phase::WaitingForOutput));
+                    emit(Event::WaitingForOutput);
                 }
             }
             Some("stream_event") => {
@@ -73,15 +65,15 @@ impl ClaudeStream {
                 {
                     if !self.delta_started {
                         self.delta_started = true;
-                        emit(AgentEvent::Phase(Phase::ReceivingOutput));
+                        emit(Event::ReceivingOutput);
                     }
-                    emit(AgentEvent::Delta(t.to_owned()));
+                    emit(Event::Delta(t.to_owned()));
                 }
             }
             Some("assistant") => {
                 if !self.delta_started {
                     self.delta_started = true;
-                    emit(AgentEvent::Phase(Phase::ReceivingOutput));
+                    emit(Event::ReceivingOutput);
                 }
             }
             Some("user" | "rate_limit_event") => {}
@@ -98,13 +90,14 @@ impl ClaudeStream {
         }
     }
     /// Class of a failed terminal event; the status code joins the message so `classify` sees it.
-    fn failure(&self) -> Option<AgentErrorCode> {
+    fn failure(&self) -> Option<FailureCode> {
         let r = self.result.as_ref().filter(|r| r.is_error)?;
         let status = r.status.map(|s| format!(" {s}")).unwrap_or_default();
         Some(classify(&format!("{}{status}", r.text)))
     }
 }
 
+#[cfg(test)]
 /// What a recorded stream says, for fixture replay: the same parser the adapter uses.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Summary {
@@ -112,19 +105,15 @@ pub struct Summary {
     pub completed: bool,
     pub structured_output: bool,
     /// Classified error result; `None` when the result is not an error.
-    pub failure: Option<AgentErrorCode>,
+    pub failure: Option<FailureCode>,
     pub malformed: bool,
     pub unknown_events: u32,
 }
-pub fn summarize(ndjson: &[u8]) -> Summary {
-    let run = Run::new();
-    struct Null;
-    impl EventSink for Null {
-        fn event(&mut self, _: AgentEvent) {}
-    }
+#[cfg(test)]
+fn summarize(ndjson: &[u8]) -> Summary {
     let mut stream = ClaudeStream::default();
     for rec in ndjson.split(|&b| b == b'\n') {
-        stream.record(rec, true, &run, &mut Null);
+        stream.record(rec, true, &mut |_| {});
     }
     Summary {
         result_seen: stream.result.is_some(),
@@ -137,58 +126,42 @@ pub fn summarize(ndjson: &[u8]) -> Summary {
 }
 
 impl Stream for ClaudeStream {
-    fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink) {
-        ClaudeStream::record(self, rec, chat, run, sink)
+    fn record(&mut self, rec: &[u8], chat: bool, emit: &mut dyn FnMut(Event)) {
+        ClaudeStream::record(self, rec, chat, emit)
     }
     fn conclude(
         &mut self,
         o: &Outcome,
         _: &Invocation,
-        _: &AgentExecutionSettings,
-    ) -> Result<(), AgentError> {
+        _: &Model<'_>,
+        limit: usize,
+    ) -> Result<(), FailureCode> {
         if let Some(code) = self.failure() {
-            return Err(code.into());
+            return Err(code);
         }
         if o.exit != Exit::Success {
             let msg = String::from_utf8_lossy(&o.stderr_tail).into_owned();
-            return Err(classify(&msg).into());
+            return Err(classify(&msg));
         }
         let ok = self.result.as_ref().is_some_and(|r| r.completed);
-        if !ok
-            || self.bad
-            || self
-                .result
-                .as_ref()
-                .is_some_and(|r| r.text.len() > MAX_RESULT_BYTES)
-        {
-            return Err(AgentErrorCode::InvalidOutput.into());
+        if !ok || self.bad || self.result.as_ref().is_some_and(|r| r.text.len() > limit) {
+            return Err(FailureCode::InvalidOutput);
         }
         Ok(())
     }
-    fn collect(&mut self, _: &Invocation) -> Result<Collected, AgentError> {
+    fn collect(&mut self, _: &Invocation, _: usize) -> Result<Output, FailureCode> {
         let fin = self.result.take().expect("concluded with a result");
-        Ok(Collected {
+        Ok(Output {
             bytes: fin.text.into_bytes(),
             structured: Some(fin.structured),
         })
     }
 }
 
-pub struct Claude {
-    user: Option<OsString>,
-}
-pub type ClaudeAdapter = Adapter<Claude>;
-impl ClaudeAdapter {
-    pub fn new(table: Arc<ProfileTable>, host: Arc<Host>) -> Self {
-        // The macOS keychain lookup of the login needs USER; LOGNAME is deliberately not passed.
-        let user = std::env::var_os("USER");
-        Adapter::with_protocol(table, host, Claude { user })
-    }
-}
-
+pub(crate) struct Claude;
 impl Claude {
     /// Fixed argv. Values come from assets and the schema constant only. Chat streams text deltas.
-    fn argv(model: &str, effort: &str, chat: bool) -> Vec<OsString> {
+    fn argv(model: &str, effort: &str, schema: Option<&str>) -> Vec<OsString> {
         let s = OsString::from;
         let mut a: Vec<OsString> = [
             "-p",
@@ -208,10 +181,10 @@ impl Claude {
         .into_iter()
         .map(s)
         .collect();
-        if chat {
-            a.push(s("--include-partial-messages"));
+        if let Some(schema) = schema {
+            a.extend([s("--json-schema"), s(schema)]);
         } else {
-            a.extend([s("--json-schema"), s(GENERATION_SCHEMA)]);
+            a.push(s("--include-partial-messages"));
         }
         a.extend([s("--model"), s(model), s("--effort"), s(effort)]);
         a
@@ -219,13 +192,11 @@ impl Claude {
 }
 
 impl Protocol for Claude {
-    fn kind(&self) -> AgentKind {
-        AgentKind::Claude
-    }
     /// The owner's default login is keyed to an unset `CLAUDE_CONFIG_DIR`, so the variable is
     /// omitted when `profile_home` is `$HOME/.claude` and set for any other directory.
-    fn env(&self, host: &Host, exe: &Path, home: &Path, tmp: &Path) -> Vec<(OsString, OsString)> {
-        let default = host.home.as_ref().is_some_and(|h| {
+    fn env(&self, ctx: &Context<'_>) -> Vec<(OsString, OsString)> {
+        let home = &ctx.home;
+        let default = ctx.host.home.as_ref().is_some_and(|h| {
             Path::new(h)
                 .join(".claude")
                 .canonicalize()
@@ -235,13 +206,11 @@ impl Protocol for Claude {
         if !default {
             extra.push(("CLAUDE_CONFIG_DIR".into(), home.as_os_str().to_owned()));
         }
-        extra.extend(self.user.clone().map(|u| ("USER".into(), u)));
-        host.env(exe, tmp, extra)
+        extra.extend(ctx.host.user.clone().map(|u| ("USER".into(), u)));
+        ctx.env(extra)
     }
-    fn version(&self, ctx: &AgentProtocolContext, cancel: &CancelToken) -> Result<(), Reason> {
-        let (o, text) = ctx
-            .probe(&["--version"], cancel)
-            .ok_or(Reason::SpawnFailed)?;
+    fn version(&self, ctx: &Context) -> Result<(), Reason> {
+        let (o, text) = ctx.probe(&["--version"]).ok_or(Reason::SpawnFailed)?;
         if o.exit != Exit::Success || o.stop.is_some() || o.escaped > 0 {
             return Err(probe_fault(&o));
         }
@@ -254,8 +223,8 @@ impl Protocol for Claude {
             Err(Reason::VersionUnreadable)
         }
     }
-    fn auth(&self, ctx: &AgentProtocolContext) -> ProfileCheck {
-        let Some((o, text)) = ctx.probe(&["auth", "status"], &CancelToken::default()) else {
+    fn auth(&self, ctx: &Context) -> Result<Check, Reason> {
+        let Some((o, text)) = ctx.probe(&["auth", "status"]) else {
             return auth_failed(None);
         };
         if o.stop.is_some() || o.escaped > 0 {
@@ -267,22 +236,18 @@ impl Protocol for Claude {
             .zip(text.rfind('}'))
             .and_then(|(a, b)| serde_json::from_str::<Value>(text.get(a..=b)?).ok());
         match (json.as_ref().and_then(|v| v["loggedIn"].as_bool()), o.exit) {
-            (Some(true), Exit::Success) => ProfileStatus::Ready.into(),
-            (Some(false), Exit::Status(1)) => ProfileStatus::Unauthenticated.into(),
+            (Some(true), Exit::Success) => Ok(Check::Ready),
+            (Some(false), Exit::Status(1)) => Ok(Check::Unauthenticated),
             _ => auth_failed(Some(&o)),
         }
     }
     fn invocation(
         &self,
         _: &RunDir,
-        prompt: &AgentExecutionSettings,
-        chat: bool,
-        schema: &str,
-    ) -> Result<Invocation, AgentError> {
-        let mut argv = Self::argv(&prompt.model, &prompt.reasoning_effort, chat);
-        if let Some(i) = argv.iter().position(|v| v == "--json-schema") {
-            argv[i + 1] = schema.into();
-        }
+        prompt: &Model<'_>,
+        schema: Option<&str>,
+    ) -> Result<Invocation, FailureCode> {
+        let argv = Self::argv(prompt.name, prompt.reasoning_effort, schema);
         Ok(Invocation {
             argv,
             result_file: None,
@@ -319,10 +284,11 @@ mod tests {
     #[test]
     fn argv_has_no_user_text_and_disables_tools() {
         for chat in [false, true] {
-            let a: Vec<String> = Claude::argv("m", "low", chat)
-                .iter()
-                .map(|s| s.to_string_lossy().into_owned())
-                .collect();
+            let a: Vec<String> =
+                Claude::argv("m", "low", (!chat).then_some(r#"{"type":"object"}"#))
+                    .iter()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .collect();
             let pos = |f: &str| a.iter().position(|x| x == f).unwrap();
             assert_eq!(a[pos("--tools") + 1], "");
             assert_eq!(a[pos("--setting-sources") + 1], "");
@@ -338,5 +304,37 @@ mod tests {
             assert_eq!(a.iter().any(|x| x == "--json-schema"), !chat);
             assert_eq!(a.iter().any(|x| x == "--include-partial-messages"), chat);
         }
+    }
+    fn fixture(name: &str) -> Vec<u8> {
+        std::fs::read(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/agent/claude-2.1.319/"
+            )
+            .to_owned()
+                + name,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn recorded_claude_stream_parses() {
+        let ok = summarize(&fixture("success-generation.ndjson"));
+        assert!(ok.completed && ok.structured_output && ok.failure.is_none() && !ok.malformed);
+        assert_eq!(
+            ok.unknown_events, 0,
+            "an unknown event kind means the CLI drifted"
+        );
+        let chat = summarize(&fixture("success-chat-partial.ndjson"));
+        assert!(chat.completed && !chat.structured_output && chat.failure.is_none());
+        assert_eq!(chat.unknown_events, 0);
+        let auth = summarize(&fixture("error-unauthorized.ndjson"));
+        assert_eq!(
+            (auth.completed, auth.failure),
+            (false, Some(FailureCode::Unavailable))
+        );
+        let model = summarize(&fixture("error-model-rejected.ndjson"));
+        assert_eq!(model.failure, Some(FailureCode::Failed));
+        assert!(!model.malformed);
     }
 }

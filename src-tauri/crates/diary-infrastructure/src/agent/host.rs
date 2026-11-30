@@ -1,20 +1,11 @@
-//! Protocol-independent part of a CLI adapter, shared by Codex and Claude: private run directory,
-//! allowlisted environment, stop flags, busy counter, executable resolution, probe runner, shared
-//! error classes and the run log record. Protocol modules hold an `Arc<Host>` and add only argv,
-//! event parsing and status mapping.
-use super::{
-    process::{Limits, Outcome, Spec, Supervisor},
-    profiles::Entry,
-};
-use crate::config::select_executable;
+//! Shared Diary lifecycle, diagnostics and native helper setup.
+use super::process::{Limits, Outcome, Spec, Supervisor};
 use diary_application::{
     agent::*,
     diagnostics::{Diagnostics, ErrorTag, Record},
 };
 use std::{
     ffi::OsString,
-    io::Read,
-    os::unix::fs::DirBuilderExt,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -25,36 +16,14 @@ use std::{
 /// Strict structured-output schema for schema-1 generation: closed objects, every property required.
 pub const GENERATION_SCHEMA: &str = r#"{"type":"object","additionalProperties":false,"required":["draft_markdown","claim_support","warnings"],"properties":{"draft_markdown":{"type":"string"},"claim_support":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["claim","snippet_ids"],"properties":{"claim":{"type":"string"},"snippet_ids":{"type":"array","items":{"type":"string"}}}}},"warnings":{"type":"array","items":{"type":"string"}}}}"#;
 
-/// Fresh owner-private directory under `<runtime_root>/agent-runs`, removed on drop.
-pub struct RunDir(PathBuf);
-impl RunDir {
-    pub fn create(runtime_root: &Path) -> std::io::Result<Self> {
-        let parent = runtime_root.join("agent-runs");
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&parent)?;
-        let name = crate::lifecycle::random_uuid()
-            .map_err(|_| std::io::Error::other("entropy unavailable"))?;
-        let dir = parent.join(name);
-        std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
-        Ok(Self(dir.canonicalize()?))
-    }
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
-}
-impl Drop for RunDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-/// Startup cleanup: nothing is running yet, so every leftover run directory is stale.
-pub fn sweep_stale_runs(runtime_root: &Path) {
-    let _ = std::fs::remove_dir_all(runtime_root.join("agent-runs"));
-}
+pub use agent_connectors::runtime::{RunDir, sweep_stale_runs};
 
-pub struct StopFlag<'a>(&'a Host, pub Arc<AtomicBool>);
+pub struct StopFlag<'a>(&'a Host, Arc<AtomicBool>);
+impl StopFlag<'_> {
+    pub fn cancelled(&self) -> bool {
+        self.0.is_shutdown() || self.1.load(Ordering::SeqCst)
+    }
+}
 impl Drop for StopFlag<'_> {
     fn drop(&mut self) {
         self.0
@@ -83,45 +52,12 @@ pub fn code_tag(c: AgentErrorCode) -> ErrorTag {
     }
 }
 
-/// Fixed class patterns recorded with the fixtures. Observed and synthetic groups are named in each
-/// protocol's fixture README.
-pub fn classify(message: &str) -> AgentErrorCode {
-    let m = message.to_ascii_lowercase();
-    let has = |needles: &[&str]| needles.iter().any(|n| m.contains(n));
-    // Status codes match whole tokens only, so "req_14290" is not a 429.
-    let code = |c: &str| {
-        m.split(|ch: char| !ch.is_ascii_alphanumeric())
-            .any(|t| t == c)
-    };
-    if has(&["usage limit", "rate limit", "too many requests"]) || code("429") {
-        AgentErrorCode::RateLimited
-    } else if has(&["context window", "context length", "maximum context"]) {
-        AgentErrorCode::Context
-    } else if code("401") || has(&["unauthorized", "not logged in", "log in", "sign in"]) {
-        AgentErrorCode::Unavailable
-    } else {
-        AgentErrorCode::Failed
-    }
-}
-
-pub fn read_bounded(path: &Path) -> Result<Vec<u8>, AgentError> {
-    let f = std::fs::File::open(path).map_err(|_| AgentError::from(AgentErrorCode::Failed))?;
-    let mut buf = Vec::new();
-    f.take(MAX_RESULT_BYTES as u64 + 1)
-        .read_to_end(&mut buf)
-        .map_err(|_| AgentError::from(AgentErrorCode::Failed))?;
-    if buf.len() > MAX_RESULT_BYTES {
-        return Err(AgentErrorCode::InvalidOutput.into());
-    }
-    Ok(buf)
-}
-
 pub struct Host {
     pub runtime_root: PathBuf,
     pub launch_path: OsString,
-    pub launch_cwd: PathBuf,
     pub home: Option<OsString>,
     lang: Option<OsString>,
+    pub connector: agent_connectors::Connector,
     pub limits: Limits,
     pub probe_limits: Limits,
     diagnostics: Arc<dyn Diagnostics>,
@@ -140,10 +76,22 @@ impl Host {
         limits: Limits,
         probe_limits: Limits,
     ) -> Self {
+        let connector = agent_connectors::Connector::new(
+            agent_connectors::Launch {
+                runtime_root: runtime_root.clone(),
+                path: launch_path.clone(),
+                cwd: launch_cwd,
+            },
+            agent_connectors::Limits {
+                run: limits,
+                probe: probe_limits,
+                result_bytes: MAX_RESULT_BYTES,
+            },
+        );
         Self {
+            connector,
             runtime_root,
             launch_path,
-            launch_cwd,
             home: std::env::var_os("HOME"),
             lang: std::env::var_os("LANG"),
             limits,
@@ -170,8 +118,9 @@ impl Host {
         }
     }
     pub fn stop_flag(&self) -> StopFlag<'_> {
+        let mut flags = self.flags.lock().expect("flags poisoned");
         let f = Arc::new(AtomicBool::new(self.is_shutdown()));
-        self.flags.lock().expect("flags poisoned").push(f.clone());
+        flags.push(f.clone());
         StopFlag(self, f)
     }
     pub fn is_busy(&self) -> bool {
@@ -182,35 +131,14 @@ impl Host {
         Active(&self.active)
     }
 
-    /// Allowlisted child environment; `extra` carries the protocol's home variable and flags.
-    pub fn env(
-        &self,
-        exe: &Path,
-        tmp: &Path,
-        extra: Vec<(OsString, OsString)>,
-    ) -> Vec<(OsString, OsString)> {
-        // The launch PATH (absolute entries) lets a symlinked shim such as `#!/usr/bin/env node` find
-        // its interpreter; `exe` is already canonical, so its own directory alone is not enough.
-        let mut dirs: Vec<PathBuf> = exe.parent().map(Path::to_path_buf).into_iter().collect();
-        dirs.extend(std::env::split_paths(&self.launch_path).filter(|d| d.is_absolute()));
-        dirs.extend(["/usr/bin", "/bin", "/usr/sbin", "/sbin"].map(PathBuf::from));
-        let path = std::env::join_paths(dirs).unwrap_or_default();
-        let mut env = vec![
-            ("PATH".into(), path),
-            ("TMPDIR".into(), tmp.as_os_str().to_owned()),
-        ];
-        env.extend(extra);
-        env.extend(self.home.clone().map(|h| ("HOME".into(), h)));
-        env.extend(self.lang.clone().map(|l| ("LANG".into(), l)));
-        env
-    }
-
-    pub fn resolve(&self, e: &Entry, default_name: &str) -> Option<PathBuf> {
-        select_executable(
-            e.executable.as_deref(),
-            default_name,
+    pub fn env(&self, exe: &Path, tmp: &Path) -> Vec<(OsString, OsString)> {
+        agent_connectors::runtime::child_environment(
+            exe,
+            tmp,
             &self.launch_path,
-            &self.launch_cwd,
+            self.home.as_deref(),
+            self.lang.as_deref(),
+            Vec::new(),
         )
     }
 
@@ -221,9 +149,8 @@ impl Host {
         env: Vec<(OsString, OsString)>,
         dir: &RunDir,
         args: &[&str],
-        cancel: &CancelToken,
+        cancelled: &dyn Fn() -> bool,
     ) -> Option<(Outcome, String)> {
-        let stop = self.stop_flag();
         let spec = Spec {
             executable: exe.to_path_buf(),
             argv: args.iter().map(OsString::from).collect(),
@@ -231,10 +158,9 @@ impl Host {
             stdin: Vec::new(),
             cwd: dir.path().to_path_buf(),
             limits: self.probe_limits,
-            shutdown: Some(stop.1.clone()),
         };
         let mut text = String::new();
-        let o = Supervisor::run(spec, cancel, &mut |r| {
+        let o = Supervisor::run(spec, cancelled, &mut |r| {
             text.push_str(&String::from_utf8_lossy(r));
             text.push('\n');
         })

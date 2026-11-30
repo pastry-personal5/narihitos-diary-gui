@@ -4,10 +4,10 @@
 //! launch. Availability is a helper command (no session, no inference) and is rechecked before each
 //! run. Native errors arrive as closed codes; no native text reaches argv, logs or `AgentError`.
 use super::{
-    engine::{Adapter, AgentProtocolContext, Collected, Invocation, Protocol, Stream, probe_fault},
+    engine::{Adapter, probe_fault},
     host::{Host, RunDir},
     process::{Exit, Outcome},
-    profiles::{Entry, ProfileTable},
+    profiles::ProfileTable,
 };
 use diary_application::{
     agent::*,
@@ -16,7 +16,6 @@ use diary_application::{
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
-    ffi::OsString,
     io::Write,
     os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
@@ -36,11 +35,11 @@ pub struct Apple {
     extracted: Mutex<Option<(PathBuf, [u8; 32])>>,
     os_major: u32,
 }
-pub type AppleAdapter = Adapter<Apple>;
+pub type AppleAdapter = Adapter;
 
 impl AppleAdapter {
     pub fn new(table: Arc<ProfileTable>, host: Arc<Host>) -> Self {
-        Adapter::with_protocol(table, host, Apple::new(EMBEDDED.to_vec(), os_major()))
+        Adapter::apple(table, host, Apple::new(EMBEDDED.to_vec(), os_major()))
     }
     /// For tests: a stand-in helper program and OS version.
     pub fn with_helper(
@@ -49,7 +48,7 @@ impl AppleAdapter {
         helper: Vec<u8>,
         os_major: u32,
     ) -> Self {
-        Adapter::with_protocol(table, host, Apple::new(helper, os_major))
+        Adapter::apple(table, host, Apple::new(helper, os_major))
     }
 }
 
@@ -239,7 +238,7 @@ pub fn map_native(code: &str) -> (AgentErrorCode, Option<Reason>) {
 }
 
 #[derive(Default)]
-struct AppleStream {
+pub(super) struct AppleStream {
     started: bool,
     receiving: bool,
     result: Option<String>,
@@ -247,8 +246,8 @@ struct AppleStream {
     bad: bool,
     hint: Option<Reason>,
 }
-impl Stream for AppleStream {
-    fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink) {
+impl AppleStream {
+    pub(super) fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink) {
         if rec.iter().all(u8::is_ascii_whitespace) {
             return;
         }
@@ -303,12 +302,7 @@ impl Stream for AppleStream {
             _ => self.bad = true,
         }
     }
-    fn conclude(
-        &mut self,
-        o: &Outcome,
-        _: &Invocation,
-        _: &AgentExecutionSettings,
-    ) -> Result<(), AgentError> {
+    pub(super) fn conclude(&mut self, o: &Outcome) -> Result<(), AgentError> {
         // The terminal line decides; the exit code is advisory.
         if let Some(code) = &self.error {
             let (c, r) = map_native(code);
@@ -325,33 +319,27 @@ impl Stream for AppleStream {
             None => Err(AgentErrorCode::InvalidOutput.into()),
         }
     }
-    fn collect(&mut self, _: &Invocation) -> Result<Collected, AgentError> {
+    pub(super) fn collect(&mut self) -> agent_connectors::Output {
         let text = self.result.take().expect("concluded with a result");
-        Ok(Collected {
+        agent_connectors::Output {
             bytes: text.into_bytes(),
             // Generation uses guided output; the validator still checks every field.
             structured: Some(true),
-        })
+        }
     }
-    fn hint(&self) -> Option<Reason> {
+    pub(super) fn hint(&self) -> Option<Reason> {
         self.hint
     }
 }
 
-impl Protocol for Apple {
-    fn kind(&self) -> AgentKind {
-        AgentKind::AppleFoundationModels
-    }
-    fn executable(&self, host: &Host, _: &Entry) -> Result<PathBuf, Reason> {
+impl Apple {
+    pub(super) fn executable(&self, host: &Host) -> Result<PathBuf, Reason> {
         if self.os_major < MIN_OS_MAJOR {
             return Err(Reason::OsUnsupported);
         }
         self.helper_path(host)
     }
-    fn env(&self, host: &Host, exe: &Path, _: &Path, tmp: &Path) -> Vec<(OsString, OsString)> {
-        host.env(exe, tmp, Vec::new())
-    }
-    fn stdin(&self, prepared: &PreparedAgentRun) -> Result<Vec<u8>, Reason> {
+    pub(super) fn stdin(&self, prepared: &PreparedAgentRun) -> Result<Vec<u8>, Reason> {
         let session = prepared.session().ok_or(Reason::AssetsInvalid)?;
         serde_json::to_vec(&serde_json::json!({
             "instructions": session,
@@ -361,9 +349,21 @@ impl Protocol for Apple {
         })).map_err(|_| Reason::AssetsInvalid)
     }
     /// Availability, never inference: the helper's `availability` command.
-    fn version(&self, ctx: &AgentProtocolContext, cancel: &CancelToken) -> Result<(), Reason> {
-        let (o, text) = ctx
-            .probe(&["availability"], cancel)
+    pub(super) fn availability(
+        &self,
+        host: &Host,
+        exe: &Path,
+        dir: &RunDir,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(), Reason> {
+        let (o, text) = host
+            .probe(
+                exe,
+                host.env(exe, dir.path()),
+                dir,
+                &["availability"],
+                cancelled,
+            )
             .ok_or(Reason::SpawnFailed)?;
         if o.exit != Exit::Success || o.stop.is_some() || o.escaped > 0 {
             return Err(probe_fault(&o));
@@ -372,22 +372,6 @@ impl Protocol for Apple {
             a if a.available => Ok(()),
             a => Err(a.reason.unwrap_or(Reason::ModelUnavailableUnknown)),
         }
-    }
-    fn invocation(
-        &self,
-        _: &RunDir,
-        _: &AgentExecutionSettings,
-        _: bool,
-        _: &str,
-    ) -> Result<Invocation, AgentError> {
-        // Fixed argv: no model, effort, path or user text.
-        Ok(Invocation {
-            argv: vec![OsString::from("run")],
-            result_file: None,
-        })
-    }
-    fn stream(&self) -> Box<dyn Stream> {
-        Box::new(AppleStream::default())
     }
 }
 

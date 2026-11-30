@@ -7,6 +7,35 @@ Required artifact results remain separate from automated application coverage an
 exempt human observations. Dated execution records below distinguish passing coverage from open release
 scenarios; the existence of a test is not a passing result.
 
+## CLI connector refresh (2026-12-01)
+
+M45 changed the server-side CLI execution and shared subprocess supervision.
+The ordinary release server was rebuilt from `bc312b0` with the M45 changes
+using `make release-server` on macOS 27.2.1 arm64, Xcode SDK 27.2 and Rust 1.98.0.
+The server SHA-256 is `fdd4ba23de0aa63e75d62f4adefaba2328d08eb85529311e413554661e789b3a`.
+The existing standalone and bundled client both matched SHA-256
+`5b9752c9f5b8454ff06066f3ddb13af64fd78fac0a7353a9f120435a6e70701a`.
+The connector's direct workspace consumer is server-side infrastructure. The
+existing client and app were reused for the artifact scan.
+
+- R02/A01 passed. The explicit artifact scan verified 423 artifact/resource records, version 1.0.0, arm64, notices, embedded prompts and Swift helper, and fixture exclusion.
+- R03/A02's copied-server HTTP lane passed with the new server, covering authentication, lease exclusion and release, restart and sentinel survival. The native client lifecycle remains tracked separately.
+- R07/R08's explicit-server agent smoke passed profile probes, three synthetic chat and generation paths, a Paragraph Review turn carrying the rendered Codex task, per-job cancellation, and a fresh lease after cancelling an in-flight child. Apple Foundation Models reported `ready` on the ordinary profile route. Live inference coverage remains subject to the existing evidence policy and Qwen exemption.
+
+The artifact scan, hashes and smoke logs were recorded from the temporary
+`diary-m45-release.ze8nYu` copy. See the [M45 verification record](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md#verification-record).
+
+### M45 code review refresh
+
+The review fixes changed the shared supervisor's output and cancellation bounds
+and hardened Codex result collection and login probes. The rebuilt ordinary
+arm64 server SHA-256 is `6210d46d394a4493543c57b784fb58ddf455147e85910d1dda23df281f1e6e68`.
+The client and app from the initial M45 scan were reused. The explicit artifact
+scan passed all 423 records (R02/A01). The copied-server HTTP lifecycle (R03/A02)
+and synthetic agent smoke (R07/R08) passed, including the fresh lease after
+cancellation. The Apple profile reported `ready`. The artifact scan and smoke
+logs are in the temporary `diary-m45-review.rNX4xj` directory.
+
 ## Illustrated Notion upload follow-up (2026-11-13)
 
 M36 completed separate configured roots, bounded durable JPEG snapshots, ordered stable Notion day pages and hosted-byte drift verification. Its [acceptance record](../archive/milestones/p1-m36/milestone-36-illustrated-notion-upload-architecture.md#implementation-acceptance) records the timestamp counterexample, owner-approved correction, fake/server/native/live proof, final `run.piIEFc` seven-lane gate, 515 frontend tests and 30 Python harness tests. Ordinary release artifacts were rebuilt with the embedded Apple helper and copied outside the checkout; all 423 resource/artifact records passed arm64/version/notices/fixture exclusion, copied-server lifecycle and explicit-artifact fake-agent checks. Final server SHA-256 is `6bee55b89fd27c7d9f925d9082721e7fd37baf71dd10c82d58dd4f98ea5175d1`; standalone/bundled client SHA-256 is `5b9752c9f5b8454ff06066f3ddb13af64fd78fac0a7353a9f120435a6e70701a`. The report and logs are retained in the private temporary `diary illustrated release 5dhbk0r2` copy. This refresh does not close unrelated M64 acceptance or claim new live Apple/GPU/IME evidence.

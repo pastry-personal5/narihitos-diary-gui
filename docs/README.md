@@ -73,6 +73,7 @@ Findings and proposals, not decisions.
 
 ## Records
 
+- P1-M45 CLI agent connector extraction: [overview](archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md) and [work plan](archive/milestones/p1-m45/milestone-45-agent-connectors-architecture.md).
 - P1-M2: [owner decisions](phase-1/milestone-02-owner-decisions.md) and [architecture review](phase-1/milestone-02-architecture-review.md).
 - [Phase 1 implementation handoff](phase-1/implementation-handoff.md): how the P1-M2 decisions map to milestones.
 - [Story doodle prompt](images/start-small-keep-your-story.prompt.md): how the README image was made.

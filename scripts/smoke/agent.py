@@ -161,7 +161,8 @@ esac
         assert call('/profiles/nope/check', 'POST', session)[0] == 404
         code, settings = call('/settings', session=session)
         assert settings['agents_available'] is True, settings  # a runner is wired and a profile is configured
-        # Chat routes: refusals and open/close only; no turn is sent, so no model runs.
+        print(f'Apple availability: {checked_apple["status"]}, reason: {checked_apple["reason"]}')
+        # Chat admission, conversation lifecycle and synthetic CLI turns.
         code, refused = call('/chats', 'POST', session, body={'profile': 'gone', 'locale': 'en-US'})
         assert code == 409 and refused['error']['code'] == 'profile_not_ready', (code, refused)
         assert call('/chats', 'POST', session, body={'profile': 'nope', 'locale': 'en-US'})[0] == 404
@@ -186,7 +187,42 @@ esac
                     return job
                 call('/sessions/' + session + '/heartbeat', 'POST', session)
                 time.sleep(0.02)
-            raise AssertionError('generation/import timeout')
+            raise AssertionError('job timeout')
+        def start_chat(alias, request_id, message, purpose=None):
+            request = {'profile': alias, 'locale': 'en-US'}
+            if purpose:
+                request['purpose'] = purpose
+            code, opened = call('/chats', 'POST', session, body=request)
+            assert code == 201, (code, opened)
+            path = '/chats/' + opened['chat_id']
+            code, started = call(path + '/turns', 'POST', session, body={
+                'request_id': request_id, 'message': message})
+            assert code == 202, (code, started)
+            return path, started['job']['id']
+
+        def chat_turn(alias, profile_home, request_id, message, purpose=None):
+            path, job_id = start_chat(alias, request_id, message, purpose)
+            job = wait_job(job_id)
+            assert job['state'] == 'succeeded' and job['kind'] == (purpose or 'chat'), job
+            code, view = call(path, session=session)
+            assert code == 200 and view['turn']['state'] == 'done', view
+            prompt = (profile_home / 'stdin').read_text()
+            packet = json.loads(prompt.rsplit('Request data:\n', 1)[1])
+            assert packet['user_message'] == message
+            argv = (profile_home / 'argv').read_text().splitlines()
+            assert '--json-schema' not in argv and '--output-schema' not in argv
+            assert call(path, 'DELETE', session)[0] == 200
+
+        for alias, profile_home in [('main', home), ('other', claude_home), ('third', qwen_home)]:
+            chat_turn(alias, profile_home, 'chat-' + alias, 'Synthetic chat turn.')
+        # Render the existing Codex client task as the Paragraph Review adapter does.
+        template = (root / 'assets/prompts/codex/review-paragraph.md').read_text().split('---\n', 2)[2].strip()
+        review = template.replace('{{locale}}', 'en-US').replace(
+            '{{data}}', json.dumps({'paragraph': 'Synthetic paragraph.', 'context': []}))
+        chat_turn('main', home, 'paragraph-review', review, 'paragraph_review')
+        for profile_home in (home, claude_home, qwen_home):
+            (profile_home / 'runs').unlink()
+
         assert wait_job(import_id)['state'] == 'succeeded'
         code, page = call('/sources?import_id=' + import_id, session=session)
         assert code == 200, (code, page)
@@ -296,6 +332,32 @@ esac
         if helper_built and checked_apple['reason'] != 'os_unsupported':
             native = list((runtime).glob('native/apple-fm-*'))
             assert len(native) == 1 and oct(native[0].stat().st_mode & 0o777) == '0o700', native
+
+        # Close a lease with a real synthetic child in flight and admit work on a new lease.
+        (home / 'scenario').write_text('silent-exec')
+        old_chat, job_id = start_chat('main', 'lease-end', 'Synthetic cancelled chat.')
+        for _ in range(300):
+            code, progress = call('/jobs/' + job_id, session=session)
+            assert code == 200, (code, progress)
+            if progress['phase'] == 'waiting_for_output':
+                break
+            time.sleep(0.01)
+        else:
+            raise AssertionError('fake chat child did not start')
+        assert list(runtime.glob('agent-runs/*')), 'the running child has no scratch directory'
+        assert call('/sessions/' + session, 'DELETE', session)[0] == 204
+        assert call(old_chat, session=session)[0] == 401
+        code, reopened = call('/sessions', 'POST')
+        assert code == 200 and reopened['session_id'] != session, (code, reopened)
+        session = reopened['session_id']
+        for _ in range(300):
+            if not list(runtime.glob('agent-runs/*')):
+                break
+            time.sleep(0.01)
+        else:
+            raise AssertionError('lease end left a supervised run active')
+        (home / 'scenario').unlink()
+        chat_turn('main', home, 'new-lease-chat', 'Synthetic chat on a new lease.')
     finally:
         process.send_signal(signal.SIGINT)
         process.wait(timeout=10)

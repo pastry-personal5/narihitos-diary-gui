@@ -77,6 +77,39 @@ npx eslint . --max-warnings 0
 npx vitest run
 ```
 
+## Standalone agent connector
+
+Only `diary-infrastructure` depends directly on
+[`agent-connectors`](../src-tauri/crates/agent-connectors/README.md). Its
+macOS Rust manifest pins existing dependencies and follows the app's release
+version. The connector ships its own Apache-2.0 license and offline fixtures.
+
+From the repository root, list and archive the package with:
+
+```sh
+cargo package --manifest-path src-tauri/crates/agent-connectors/Cargo.toml --list
+cargo package --manifest-path src-tauri/crates/agent-connectors/Cargo.toml --no-verify
+```
+
+Use `--allow-dirty` for an uncommitted implementation. Unpack the resulting
+`src-tauri/target/package/agent-connectors-<version>.crate` in a directory
+outside the checkout and any parent Cargo workspace. From the unpacked crate, run:
+
+```sh
+cargo tree --target all -e normal,build,dev
+cargo fmt --all --check
+cargo build --locked
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+The graph should contain no Diary or Tauri packages. The public-API test in
+`tests/consumer.rs` can also run under a separate Cargo package that depends
+on the unpacked connector by path. Add `tempfile` and `serde_json` to that
+test package and set `CONNECTOR_FAKE_CLI` to the connector's built
+`target/debug/examples/connector_fake_cli` using its absolute path. The Diary
+smokes continue to build the `diary-infrastructure` example named `fake_cli`.
+
 ## Code and test conventions
 
 Do not hard-code milestone or phase numbers (such as `P1-M3`) in source code or test code: not in identifiers, strings, comments, test names, or fixture names. Name things by behavior. Milestone and phase references belong in `docs/`.

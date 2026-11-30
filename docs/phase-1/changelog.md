@@ -4,6 +4,14 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-12-01 — Agent — Completed [P1-M45](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md#verification-record) with a standalone package, Diary integration proof and a refreshed ordinary release server.
+
+- 2026-12-01 — Owner — Requested completion of [P1-M45](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md) while M64 is active.
+
+- 2026-12-01 — Owner — Scoped the [P1-M45 plan](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md) to Qwen Code, Codex and Claude Code. Apple Foundation Models extraction goes to a separate library.
+
+- 2026-12-01 — Owner — Requested the [P1-M45 plan](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md) to extract Qwen Code, Codex and Claude Code to an independent Rust package, then added Apple Foundation Models to the same scope.
+
 - 2026-11-30 — Agent — Completed [P1-M44](milestone-44-activities-scrolling-overview.md#evidence-2026-11-30) after the full gate and packaged checks of native and inline Activities at normal and compact sizes. M64 tracks the release refresh.
 
 - 2026-11-30 — Owner — Requested completion of [P1-M44](milestone-44-activities-scrolling-overview.md) using the revised scrolling plan.

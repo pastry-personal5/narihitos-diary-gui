@@ -26,6 +26,8 @@ Owner request (2026-11-30): P1-M41 [consistency cleanup](phase-1/milestone-41-co
 
 P1-M44 [Activities window scrolling](phase-1/milestone-44-activities-scrolling-overview.md) is Done (2026-11-30). Each job list scrolls independently and Finished opens at the latest completion. M64 closure is next.
 
+P1-M45 [CLI agent connector extraction](archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md) is Done (2026-12-01). Qwen Code, Codex and Claude Code share a standalone Rust package. Apple Foundation Models is scoped to a separate library effort. See the [M64 server refresh](phase-1/milestone-64-release-evidence.md#cli-connector-refresh-2026-12-01).
+
 P1-M48 [Owner-requested GUI enhancements](phase-1/milestone-48-gui-enhancements-overview.md) is Active for the Activities window launch position.
 
 Multiple-prompt management and evaluation are [Phase 2 ideas](phase-2-ideas.md) for Diary v2.0.0. Phase 2 scheduling and its detailed plan remain deferred.

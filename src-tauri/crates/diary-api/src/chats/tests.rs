@@ -14,7 +14,8 @@ const SESSION: &str = "07249746-e280-4d51-a86a-cbcb198ee101";
 
 #[tokio::test]
 async fn paragraph_chat_preserves_user_chat_and_closes_independently() {
-    let s = setup(Mode_::Reply);
+    // The client renders the provider's review task before sending it to the chat endpoint.
+    let s = setup(Mode_::EchoMessage);
     let user = open(&s).await;
     send(&s, &user, "user-turn", "hello").await;
     let before = until(&s, &user, "done").await;
@@ -27,8 +28,10 @@ async fn paragraph_chat_preserves_user_chat_and_closes_independently() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
     let paragraph = opened["chat_id"].as_str().unwrap();
-    send(&s, paragraph, "paragraph-turn", "review this").await;
-    until(&s, paragraph, "done").await;
+    let review_task = "Synthetic rendered paragraph task";
+    send(&s, paragraph, "paragraph-turn", review_task).await;
+    let reviewed = until(&s, paragraph, "done").await;
+    assert_eq!(reviewed["transcript"][1]["text"], review_task);
     call(&s, "DELETE", &format!("/api/v1/chats/{paragraph}"), None).await;
     let (status, after) = call(&s, "GET", &format!("/api/v1/chats/{user}"), None).await;
     assert_eq!(status, StatusCode::OK);
@@ -81,6 +84,7 @@ impl ProfileDirectory for Profiles {
 #[derive(Clone, Copy)]
 enum Mode_ {
     Reply,
+    EchoMessage,
     NoDelta,
     Block,
     Fail(AgentErrorCode),
@@ -109,6 +113,12 @@ impl AgentRunner for Runner {
         events.event(AgentEvent::Delta("par".into()));
         match self.0 {
             Mode_::NoDelta => unreachable!("handled before protocol events"),
+            Mode_::EchoMessage => {
+                let Mode::Chat(packet) = request.mode() else {
+                    panic!("chat only")
+                };
+                Ok(AgentOutput::Reply(packet.user_message().into()))
+            }
             Mode_::Reply => {
                 let Mode::Chat(c) = request.mode() else {
                     panic!("chat only")

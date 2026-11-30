@@ -1,15 +1,13 @@
-//! The one lifecycle every CLI agent runs through: gate, lookup, assets, packet, executable and home
-//! resolution, run directory, phases, preflight, supervised spawn, stop/escape mapping, output
-//! validation, `Run` finish, active counter and run log. A `Protocol` supplies only what differs
-//! (env, version/auth probes, argv, stream parsing); it never touches the supervisor, run directory
-//! lifetime, counter or logger. Ordering here is the contract the adapter suites pin.
+//! Diary profile dispatch, prompt preparation, run events, validation and redacted diagnostics.
 use super::{
+    apple::Apple,
     host::{Host, RunDir},
     output::{validate_generation, validate_reply},
-    process::{Exit, Outcome, Spec, Stop, Supervisor},
+    process::{Exit, Outcome, Report, Spec, Stop, Supervisor},
     profiles::{Entry, ProfileTable},
     prompts::EmbeddedPromptCatalog,
 };
+use agent_connectors as cli;
 use diary_application::{
     agent::*,
     diagnostics::{
@@ -18,95 +16,9 @@ use diary_application::{
 };
 use std::{
     collections::HashMap,
-    ffi::OsString,
-    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Instant,
 };
-
-/// Everything a protocol may use while probing: resolved paths and the child environment.
-pub struct AgentProtocolContext<'a> {
-    pub host: &'a Host,
-    pub exe: &'a Path,
-    pub home: &'a Path,
-    pub dir: &'a RunDir,
-    pub env: Vec<(OsString, OsString)>,
-}
-impl AgentProtocolContext<'_> {
-    /// Status probe (never inference): outcome plus stdout and stderr-tail text.
-    pub fn probe(&self, args: &[&str], cancel: &CancelToken) -> Option<(Outcome, String)> {
-        self.host
-            .probe(self.exe, self.env.clone(), self.dir, args, cancel)
-    }
-}
-
-/// What the protocol decided to launch with.
-pub struct Invocation {
-    pub argv: Vec<OsString>,
-    /// A file the child writes its final message to, when the protocol reads results from one.
-    pub result_file: Option<PathBuf>,
-}
-
-/// Final bytes plus, for protocols that report it, whether the output was structured.
-pub struct Collected {
-    pub bytes: Vec<u8>,
-    pub structured: Option<bool>,
-}
-
-pub trait Stream: Send {
-    fn record(&mut self, rec: &[u8], chat: bool, run: &Run, sink: &mut dyn EventSink);
-    /// Checks after stop and escape mapping and before the `ValidatingOutput` phase.
-    fn conclude(
-        &mut self,
-        outcome: &Outcome,
-        inv: &Invocation,
-        prompt: &AgentExecutionSettings,
-    ) -> Result<(), AgentError>;
-    /// Reads the final output after the `ValidatingOutput` phase.
-    fn collect(&mut self, inv: &Invocation) -> Result<Collected, AgentError>;
-    /// A more specific log reason for the last `conclude` failure, when the protocol knows one.
-    fn hint(&self) -> Option<Reason> {
-        None
-    }
-}
-
-pub trait Protocol: Send + Sync + 'static {
-    fn kind(&self) -> AgentKind;
-    fn env(&self, host: &Host, exe: &Path, home: &Path, tmp: &Path) -> Vec<(OsString, OsString)>;
-    /// The program to launch. CLIs resolve their binary on the launch `PATH`; a native helper
-    /// verifies and returns its own extracted file.
-    fn executable(&self, host: &Host, entry: &Entry) -> Result<PathBuf, Reason> {
-        let name = self
-            .kind()
-            .spec()
-            .default_binary
-            .expect("CLI kinds have a default binary");
-        host.resolve(entry, name).ok_or(Reason::ExecutableMissing)
-    }
-    /// Builds the child's stdin from the rendered task prompt. Default: the prompt itself.
-    fn stdin(&self, prepared: &PreparedAgentRun) -> Result<Vec<u8>, Reason> {
-        Ok(prepared.task().as_bytes().to_vec())
-    }
-    /// `Ok` only for a supported version; runs before every run and every check.
-    fn version(&self, ctx: &AgentProtocolContext, cancel: &CancelToken) -> Result<(), Reason>;
-    /// Check-only login probe, after `version`. Default: nothing to probe.
-    fn auth(&self, _ctx: &AgentProtocolContext) -> ProfileCheck {
-        ProfileStatus::Ready.into()
-    }
-    /// Runs after the asset lookup and before the packet is encoded.
-    fn check_prompt(&self, _prompt: &AgentExecutionSettings) -> Result<(), Reason> {
-        Ok(())
-    }
-    /// Builds argv (and any private files in the run directory) after preflight.
-    fn invocation(
-        &self,
-        dir: &RunDir,
-        prompt: &AgentExecutionSettings,
-        chat: bool,
-        schema: &str,
-    ) -> Result<Invocation, AgentError>;
-    fn stream(&self) -> Box<dyn Stream>;
-}
 
 /// The status a reason implies; the one table every adapter shares.
 pub fn status_of(r: Reason) -> ProfileStatus {
@@ -135,15 +47,6 @@ pub fn probe_fault(o: &Outcome) -> Reason {
         Some(Stop::Inactivity | Stop::Wall) => Reason::ProbeTimedOut,
         _ => Reason::ProbeFailed,
     }
-}
-
-/// Why a status probe that did not finish cleanly failed, or that it never started.
-pub fn probe_failure(o: Option<&Outcome>) -> Reason {
-    o.map_or(Reason::SpawnFailed, probe_fault)
-}
-/// Failed login probe as a check result.
-pub fn auth_failed(o: Option<&Outcome>) -> ProfileCheck {
-    check_of(probe_failure(o))
 }
 
 /// Counts events and remembers the last phase for the run record.
@@ -181,72 +84,96 @@ impl Diag {
     }
 }
 
-pub struct Adapter<P: Protocol> {
+enum Backend {
+    Cli(cli::Provider),
+    Apple(Apple),
+}
+
+pub struct Adapter {
     table: Arc<ProfileTable>,
     catalog: EmbeddedPromptCatalog,
     host: Arc<Host>,
-    proto: P,
+    backend: Backend,
     /// Last `(status, reason)` per alias, so a check record can say whether the reason changed.
     last: Mutex<HashMap<String, (ProfileStatus, Option<Reason>)>>,
 }
 
-impl<P: Protocol> Adapter<P> {
-    pub fn with_protocol(table: Arc<ProfileTable>, host: Arc<Host>, proto: P) -> Self {
-        Self::with_catalog(table, host, proto, EmbeddedPromptCatalog::embedded())
+impl Adapter {
+    pub fn cli(table: Arc<ProfileTable>, host: Arc<Host>, provider: cli::Provider) -> Self {
+        Self::cli_with_catalog(table, host, provider, EmbeddedPromptCatalog::embedded())
     }
-    /// For tests that need missing, malformed or odd prompt assets.
-    pub fn with_catalog(
+
+    pub fn cli_with_catalog(
         table: Arc<ProfileTable>,
         host: Arc<Host>,
-        proto: P,
+        provider: cli::Provider,
+        catalog: EmbeddedPromptCatalog,
+    ) -> Self {
+        Self::from_backend(table, host, Backend::Cli(provider), catalog)
+    }
+
+    pub(super) fn apple(table: Arc<ProfileTable>, host: Arc<Host>, apple: Apple) -> Self {
+        Self::from_backend(
+            table,
+            host,
+            Backend::Apple(apple),
+            EmbeddedPromptCatalog::embedded(),
+        )
+    }
+
+    fn from_backend(
+        table: Arc<ProfileTable>,
+        host: Arc<Host>,
+        backend: Backend,
         catalog: EmbeddedPromptCatalog,
     ) -> Self {
         Self {
             table,
-            catalog,
             host,
-            proto,
+            catalog,
+            backend,
             last: Mutex::new(HashMap::new()),
         }
     }
-    fn ctx<'a>(
-        &'a self,
-        exe: &'a Path,
-        home: &'a Path,
-        dir: &'a RunDir,
-    ) -> AgentProtocolContext<'a> {
-        AgentProtocolContext {
-            host: &self.host,
-            exe,
-            home,
-            dir,
-            env: self.proto.env(&self.host, exe, home, dir.path()),
+
+    fn kind(&self) -> AgentKind {
+        match self.backend {
+            Backend::Cli(cli::Provider::Codex) => AgentKind::Codex,
+            Backend::Cli(cli::Provider::Claude) => AgentKind::Claude,
+            Backend::Cli(cli::Provider::Qwen) => AgentKind::Qwen,
+            Backend::Apple(_) => AgentKind::AppleFoundationModels,
         }
     }
 
-    fn check_entry(&self, e: &Entry) -> ProfileCheck {
+    fn check_entry(&self, entry: &Entry) -> ProfileCheck {
         if self.host.is_busy() {
             return check_of(Reason::HostBusy);
         }
-        let exe = match self.proto.executable(&self.host, e) {
-            Ok(exe) => exe,
-            Err(r) => return check_of(r),
-        };
-        let home = e.home.as_ref().map(|h| self.host.launch_cwd.join(h));
-        if self.proto.kind().spec().needs_home && !home.as_deref().is_some_and(Path::is_dir) {
-            return check_of(home_reason(home.as_deref()));
-        }
-        let Ok(dir) = RunDir::create(&self.host.runtime_root) else {
-            return check_of(Reason::RunDirUnavailable);
-        };
-        // Kinds without a profile home run from their private run directory.
-        let home = home
-            .filter(|_| self.proto.kind().spec().needs_home)
-            .unwrap_or_else(|| dir.path().to_path_buf());
-        let ctx = self.ctx(&exe, &home, &dir);
-        match self.proto.version(&ctx, &CancelToken::default()) {
-            Ok(()) => self.proto.auth(&ctx),
-            Err(r) => check_of(r),
+        let stop = self.host.stop_flag();
+        let cancelled = || stop.cancelled();
+        match &self.backend {
+            Backend::Cli(provider) => match self
+                .host
+                .connector
+                .check(cli_profile(*provider, entry), &cancelled)
+            {
+                Ok(cli::Check::Ready) => ProfileStatus::Ready.into(),
+                Ok(cli::Check::Unauthenticated) => ProfileStatus::Unauthenticated.into(),
+                Err(cli::Reason::Stopped) => check_of(Reason::ProbeFailed),
+                Err(reason) => check_of(cli_reason(reason)),
+            },
+            Backend::Apple(apple) => {
+                let result = (|| {
+                    let exe = apple.executable(&self.host)?;
+                    let dir = RunDir::create(&self.host.runtime_root)
+                        .map_err(|_| Reason::RunDirUnavailable)?;
+                    apple.availability(&self.host, &exe, &dir, &cancelled)
+                })();
+                match result {
+                    Ok(()) => ProfileStatus::Ready.into(),
+                    Err(reason) => check_of(reason),
+                }
+            }
         }
     }
 
@@ -256,7 +183,7 @@ impl<P: Protocol> Adapter<P> {
             let now = (c.status, c.reason);
             last.insert(profile.alias.clone(), now) != Some(now)
         };
-        let mut d = AgentDetail::new(self.proto.kind());
+        let mut d = AgentDetail::new(self.kind());
         d.action = Some(ActionTag::Check);
         d.status = Some(StatusTag::from(c.status));
         d.reason = c.reason;
@@ -279,145 +206,135 @@ impl<P: Protocol> Adapter<P> {
         events: &mut dyn EventSink,
         run: &Run,
         diag: &mut Diag,
+        cancelled: &dyn Fn() -> bool,
     ) -> Result<AgentOutput, AgentError> {
         use AgentErrorCode as C;
         let request = prepared.request();
-        let phase = |events: &mut dyn EventSink, p: Phase| {
-            if let Some(e) = run.accept(AgentEvent::Phase(p)) {
-                events.event(e);
-            }
-        };
-        if run.token().is_cancelled() || self.host.is_shutdown() {
-            return Err(diag.fail(
-                if self.host.is_shutdown() {
-                    Reason::HostShuttingDown
-                } else {
-                    Reason::CancelledBeforeStart
-                },
-                C::Cancelled,
-            ));
+        if cancelled() {
+            return Err(self.cancel_before_spawn(run, diag));
         }
-        let stop = self.host.stop_flag();
         let handle = request.profile();
-        if handle.kind != self.proto.kind() {
+        if handle.kind != self.kind() {
             return Err(diag.fail(Reason::KindMismatch, C::Unavailable));
         }
-        // An entry configured for another kind is also refused: `check` already does, and a stale or
-        // forged handle must not run one agent's profile with another agent's argv.
         let entry = match self.table.get(&handle.alias) {
             None => return Err(diag.fail(Reason::ProfileUnknown, C::Unavailable)),
-            Some(e) if e.kind != self.proto.kind() => {
+            Some(e) if e.kind != self.kind() => {
                 return Err(diag.fail(Reason::KindMismatch, C::Unavailable));
             }
             Some(e) => e,
         };
-        let chat = matches!(request.mode(), Mode::Chat(_));
-        let prompt = prepared.settings();
-        self.proto
-            .check_prompt(prompt)
-            .map_err(|r| diag.fail(r, C::AssetsUnavailable))?;
-        let stdin = self
-            .proto
-            .stdin(prepared)
-            .map_err(|r| diag.fail(r, C::AssetsUnavailable))?;
-        diag.input = u32::try_from(stdin.len()).unwrap_or(u32::MAX);
-        let exe = self
-            .proto
-            .executable(&self.host, &entry)
-            .map_err(|r| diag.fail(r, C::Unavailable))?;
-        // The child runs in its own cwd, so a relative `profile_home` must be made absolute here.
-        let home = entry.home.as_deref().map(|h| self.host.launch_cwd.join(h));
-        if self.proto.kind().spec().needs_home && !home.as_deref().is_some_and(Path::is_dir) {
-            return Err(diag.fail(home_reason(home.as_deref()), C::Unavailable));
-        }
-        let dir = RunDir::create(&self.host.runtime_root)
-            .map_err(|_| diag.fail(Reason::RunDirUnavailable, C::Failed))?;
-        let home = home
-            .filter(|_| self.proto.kind().spec().needs_home)
-            .unwrap_or_else(|| dir.path().to_path_buf());
-        phase(events, Phase::StartingAgent);
-        let ctx = self.ctx(&exe, &home, &dir);
-        self.proto.version(&ctx, &run.token()).map_err(|r| {
-            if run.token().is_cancelled() {
-                diag.fail(Reason::CancelledBeforeStart, C::Cancelled)
-            } else {
-                diag.fail(r, C::Unavailable)
-            }
-        })?;
-        let inv = self
-            .proto
-            .invocation(
-                &dir,
-                prompt,
-                chat,
-                if matches!(request.mode(), Mode::Illustrated(_)) {
-                    super::host::ILLUSTRATED_SCHEMA
-                } else {
-                    super::host::GENERATION_SCHEMA
-                },
-            )
-            .map_err(|e| diag.fail(Reason::RunDirUnavailable, e.0))?;
-        let spec = Spec {
-            argv: inv.argv.clone(),
-            env: ctx.env.clone(),
-            executable: exe.clone(),
-            stdin,
-            cwd: dir.path().to_path_buf(),
-            limits: self.host.limits,
-            shutdown: Some(stop.1.clone()),
-        };
-        let mut stream = self.proto.stream();
-        let outcome = Supervisor::run(spec, &run.token(), &mut |rec| {
-            stream.record(rec, chat, run, events)
-        })
-        .map_err(|_| diag.fail(Reason::SpawnFailed, C::Unavailable))?;
-        diag.spawned = true;
-        diag.escaped = u32::try_from(outcome.escaped).unwrap_or(u32::MAX);
-        diag.output = u32::try_from(outcome.output_bytes).unwrap_or(u32::MAX);
-        diag.exit = Some(match outcome.exit {
-            Exit::Success => (ExitTag::Success, None),
-            Exit::Status(c) => (ExitTag::Code, Some(c)),
-            Exit::Signal(s) => (ExitTag::Signal, Some(s)),
-        });
 
-        if let Some(stop) = outcome.stop {
-            diag.stop = Some(match stop {
-                Stop::Cancelled => StopTag::Cancelled,
-                Stop::Inactivity => StopTag::Inactivity,
-                Stop::Wall => StopTag::Wall,
-                Stop::RecordTooLarge => StopTag::RecordTooLarge,
-                Stop::OutputTooLarge => StopTag::OutputTooLarge,
-            });
-            diag.reason = match stop {
-                Stop::Cancelled if self.host.is_shutdown() => Some(Reason::HostShuttingDown),
-                // Stopped with neither the job nor the server shut down: the lease ended.
-                Stop::Cancelled if !run.token().is_cancelled() => Some(Reason::LeaseEnded),
-                Stop::RecordTooLarge => Some(Reason::RecordTooLarge),
-                Stop::OutputTooLarge => Some(Reason::OutputTooLarge),
-                _ => None,
-            };
-            return Err(match stop {
-                Stop::Cancelled => C::Cancelled,
-                Stop::Inactivity | Stop::Wall => C::Timeout,
-                Stop::RecordTooLarge | Stop::OutputTooLarge => C::InvalidOutput,
+        let out = match &self.backend {
+            Backend::Cli(provider) => {
+                let model = cli_model(prepared.settings());
+                provider
+                    .validate_model(&model)
+                    .map_err(|reason| diag.fail(cli_reason(reason), C::AssetsUnavailable))?;
+                let prompt = prepared.task();
+                diag.input = count(prompt.len());
+                let response = match request.mode() {
+                    Mode::Chat(_) => cli::Response::Text,
+                    Mode::Candidate { .. } => {
+                        cli::Response::JsonSchema(super::host::GENERATION_SCHEMA)
+                    }
+                    Mode::Illustrated(_) => {
+                        cli::Response::JsonSchema(super::host::ILLUSTRATED_SCHEMA)
+                    }
+                };
+                let result = self.host.connector.run(
+                    cli::Request {
+                        profile: cli_profile(*provider, &entry),
+                        model,
+                        prompt,
+                        response,
+                    },
+                    cancelled,
+                    &mut |event| {
+                        emit(
+                            run,
+                            events,
+                            match event {
+                                cli::Event::Starting => AgentEvent::Phase(Phase::StartingAgent),
+                                cli::Event::WaitingForOutput => {
+                                    AgentEvent::Phase(Phase::WaitingForOutput)
+                                }
+                                cli::Event::ReceivingOutput => {
+                                    AgentEvent::Phase(Phase::ReceivingOutput)
+                                }
+                                cli::Event::Delta(text) => AgentEvent::Delta(text),
+                                cli::Event::Collecting => {
+                                    AgentEvent::Phase(Phase::ValidatingOutput)
+                                }
+                            },
+                        )
+                    },
+                );
+                match result {
+                    Ok(completed) => {
+                        self.process_report(completed.process, run, diag)?;
+                        completed.output
+                    }
+                    Err(failure) => {
+                        if let Some(report) = failure.process {
+                            self.process_report(report, run, diag)?;
+                        }
+                        if failure.code == cli::FailureCode::Cancelled {
+                            return Err(self.cancel_before_spawn(run, diag));
+                        }
+                        return Err(diag.fail(cli_reason(failure.reason), cli_error(failure.code)));
+                    }
+                }
             }
-            .into());
-        }
-        if outcome.escaped > 0 {
-            return Err(diag.fail(Reason::EscapedDescendants, C::Failed));
-        }
-        stream.conclude(&outcome, &inv, prompt).map_err(|e| {
-            let r = stream.hint().unwrap_or(if outcome.exit == Exit::Success {
-                Reason::ResultMissing
-            } else {
-                Reason::ExitNonzero
-            });
-            diag.fail(r, e.0)
-        })?;
-        phase(events, Phase::ValidatingOutput);
-        let out = stream
-            .collect(&inv)
-            .map_err(|e| diag.fail(Reason::ResultMissing, e.0))?;
+            Backend::Apple(apple) => {
+                let stdin = apple
+                    .stdin(prepared)
+                    .map_err(|r| diag.fail(r, C::AssetsUnavailable))?;
+                diag.input = count(stdin.len());
+                let exe = apple
+                    .executable(&self.host)
+                    .map_err(|r| diag.fail(r, C::Unavailable))?;
+                let dir = RunDir::create(&self.host.runtime_root)
+                    .map_err(|_| diag.fail(Reason::RunDirUnavailable, C::Failed))?;
+                emit(run, events, AgentEvent::Phase(Phase::StartingAgent));
+                let available = apple.availability(&self.host, &exe, &dir, cancelled);
+                if cancelled() {
+                    return Err(self.cancel_before_spawn(run, diag));
+                }
+                available.map_err(|r| diag.fail(r, C::Unavailable))?;
+                let spec = Spec {
+                    argv: vec!["run".into()],
+                    env: self.host.env(&exe, dir.path()),
+                    executable: exe,
+                    stdin,
+                    cwd: dir.path().to_path_buf(),
+                    limits: self.host.limits,
+                };
+                let chat = matches!(request.mode(), Mode::Chat(_));
+                let mut stream = super::apple::AppleStream::default();
+                let outcome = Supervisor::run(spec, cancelled, &mut |rec| {
+                    stream.record(rec, chat, run, events)
+                })
+                .map_err(|error| {
+                    if error.kind() == std::io::ErrorKind::Interrupted && cancelled() {
+                        self.cancel_before_spawn(run, diag)
+                    } else {
+                        diag.fail(Reason::SpawnFailed, C::Unavailable)
+                    }
+                })?;
+                self.process_report(Report::from(&outcome), run, diag)?;
+                stream.conclude(&outcome).map_err(|e| {
+                    let reason = stream.hint().unwrap_or(if outcome.exit == Exit::Success {
+                        Reason::ResultMissing
+                    } else {
+                        Reason::ExitNonzero
+                    });
+                    diag.fail(reason, e.0)
+                })?;
+                emit(run, events, AgentEvent::Phase(Phase::ValidatingOutput));
+                stream.collect()
+            }
+        };
         match request.mode() {
             Mode::Illustrated(p) => {
                 super::output::validate_illustrated_detailed(&out.bytes, p.max_photos)
@@ -443,24 +360,124 @@ impl<P: Protocol> Adapter<P> {
             }
         }
     }
+    fn cancel_before_spawn(&self, run: &Run, diag: &mut Diag) -> AgentError {
+        let reason = if self.host.is_shutdown() {
+            Reason::HostShuttingDown
+        } else if run.token().is_cancelled() {
+            Reason::CancelledBeforeStart
+        } else {
+            Reason::LeaseEnded
+        };
+        diag.fail(reason, AgentErrorCode::Cancelled)
+    }
+
+    fn process_report(&self, report: Report, run: &Run, diag: &mut Diag) -> Result<(), AgentError> {
+        use AgentErrorCode as C;
+        diag.spawned = true;
+        diag.escaped = count(report.escaped);
+        diag.output = count(report.output_bytes);
+        diag.exit = Some(match report.exit {
+            Exit::Success => (ExitTag::Success, None),
+            Exit::Status(c) => (ExitTag::Code, Some(c)),
+            Exit::Signal(s) => (ExitTag::Signal, Some(s)),
+        });
+        if let Some(stop) = report.stop {
+            diag.stop = Some(match stop {
+                Stop::Cancelled => StopTag::Cancelled,
+                Stop::Inactivity => StopTag::Inactivity,
+                Stop::Wall => StopTag::Wall,
+                Stop::RecordTooLarge => StopTag::RecordTooLarge,
+                Stop::OutputTooLarge => StopTag::OutputTooLarge,
+            });
+            diag.reason = match stop {
+                Stop::Cancelled if self.host.is_shutdown() => Some(Reason::HostShuttingDown),
+                Stop::Cancelled if !run.token().is_cancelled() => Some(Reason::LeaseEnded),
+                Stop::RecordTooLarge => Some(Reason::RecordTooLarge),
+                Stop::OutputTooLarge => Some(Reason::OutputTooLarge),
+                _ => None,
+            };
+            return Err(match stop {
+                Stop::Cancelled => C::Cancelled,
+                Stop::Inactivity | Stop::Wall => C::Timeout,
+                Stop::RecordTooLarge | Stop::OutputTooLarge => C::InvalidOutput,
+            }
+            .into());
+        }
+        if report.escaped > 0 {
+            return Err(diag.fail(Reason::EscapedDescendants, C::Failed));
+        }
+        Ok(())
+    }
+}
+
+fn emit(run: &Run, sink: &mut dyn EventSink, event: AgentEvent) {
+    if let Some(event) = run.accept(event) {
+        sink.event(event);
+    }
+}
+
+fn count(value: usize) -> u32 {
+    u32::try_from(value).unwrap_or(u32::MAX)
 }
 
 fn elapsed_ms(started: Instant) -> u32 {
     u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX)
 }
-/// A configured `profile_home` that is not a usable directory: absent or not a directory.
-fn home_reason(home: Option<&Path>) -> Reason {
-    match home {
-        Some(h) if h.exists() => Reason::ProfileHomeNotDirectory,
-        _ => Reason::ProfileHomeMissing,
+
+fn cli_model(settings: &AgentExecutionSettings) -> cli::Model<'_> {
+    cli::Model {
+        name: &settings.model,
+        reasoning_effort: &settings.reasoning_effort,
     }
 }
 
-impl<P: Protocol> AgentRunner for Adapter<P> {
+fn cli_profile(provider: cli::Provider, entry: &Entry) -> cli::Profile<'_> {
+    cli::Profile {
+        provider,
+        executable: entry.executable.as_deref(),
+        home: entry.home.as_deref(),
+    }
+}
+
+fn cli_reason(reason: cli::Reason) -> Reason {
+    use cli::Reason as R;
+    match reason {
+        R::ExecutableMissing => Reason::ExecutableMissing,
+        R::ProfileHomeMissing => Reason::ProfileHomeMissing,
+        R::ProfileHomeNotDirectory => Reason::ProfileHomeNotDirectory,
+        R::RunDirUnavailable => Reason::RunDirUnavailable,
+        R::VersionUnsupported => Reason::VersionUnsupported,
+        R::VersionUnreadable => Reason::VersionUnreadable,
+        R::ProbeFailed | R::Stopped => Reason::ProbeFailed,
+        R::ProbeTimedOut => Reason::ProbeTimedOut,
+        R::SpawnFailed => Reason::SpawnFailed,
+        R::InvalidModel => Reason::PromptPinRejected,
+        R::EscapedDescendants => Reason::EscapedDescendants,
+        R::ExitNonzero => Reason::ExitNonzero,
+        R::ResultMissing => Reason::ResultMissing,
+        R::InitMismatch => Reason::InitMismatch,
+    }
+}
+
+fn cli_error(code: cli::FailureCode) -> AgentErrorCode {
+    use cli::FailureCode as C;
+    match code {
+        C::Cancelled => AgentErrorCode::Cancelled,
+        C::Timeout => AgentErrorCode::Timeout,
+        C::Context => AgentErrorCode::Context,
+        C::InvalidOutput => AgentErrorCode::InvalidOutput,
+        C::Unavailable => AgentErrorCode::Unavailable,
+        C::InvalidSettings => AgentErrorCode::AssetsUnavailable,
+        C::RateLimited => AgentErrorCode::RateLimited,
+        C::Failed => AgentErrorCode::Failed,
+    }
+}
+
+impl AgentRunner for Adapter {
     fn check(&self, profile: &ProfileHandle) -> ProfileCheck {
         let started = Instant::now();
         let c = match self.table.get(&profile.alias) {
-            Some(e) if e.kind == self.proto.kind() => self.check_entry(&e),
+            Some(e) if e.kind == self.kind() => self.check_entry(&e),
             Some(_) => check_of(Reason::KindMismatch),
             None => check_of(Reason::ProfileUnknown),
         };
@@ -473,9 +490,12 @@ impl<P: Protocol> AgentRunner for Adapter<P> {
         events: &mut dyn EventSink,
         cancel: &CancelToken,
     ) -> Result<AgentOutput, AgentError> {
-        self.run_logged(prepared.request(), events, cancel, |events, run, diag| {
-            self.execute(&prepared, events, run, diag)
-        })
+        self.run_logged(
+            prepared.request(),
+            events,
+            cancel,
+            |events, run, diag, cancelled| self.execute(&prepared, events, run, diag, cancelled),
+        )
     }
     fn run(
         &self,
@@ -483,16 +503,9 @@ impl<P: Protocol> AgentRunner for Adapter<P> {
         events: &mut dyn EventSink,
         cancel: &CancelToken,
     ) -> Result<AgentOutput, AgentError> {
-        self.run_logged(&request, events, cancel, |events, run, diag| {
-            if cancel.is_cancelled() || self.host.is_shutdown() {
-                return Err(diag.fail(
-                    if self.host.is_shutdown() {
-                        Reason::HostShuttingDown
-                    } else {
-                        Reason::CancelledBeforeStart
-                    },
-                    AgentErrorCode::Cancelled,
-                ));
+        self.run_logged(&request, events, cancel, |events, run, diag, cancelled| {
+            if cancelled() {
+                return Err(self.cancel_before_spawn(run, diag));
             }
             // Standalone clients resolve at invocation; admitted jobs pass their captured definition.
             let selection = PromptSelection::for_request(&request);
@@ -507,9 +520,11 @@ impl<P: Protocol> AgentRunner for Adapter<P> {
                     e.0,
                 )
             })?;
-            self.proto
-                .check_prompt(prompt.settings())
-                .map_err(|r| diag.fail(r, AgentErrorCode::AssetsUnavailable))?;
+            if let Backend::Cli(provider) = self.backend {
+                provider
+                    .validate_model(&cli_model(prompt.settings()))
+                    .map_err(|r| diag.fail(cli_reason(r), AgentErrorCode::AssetsUnavailable))?;
+            }
             let prepared = prompt.prepare(request.clone()).map_err(|e| {
                 diag.fail(
                     if e.0 == AgentErrorCode::Context {
@@ -520,25 +535,32 @@ impl<P: Protocol> AgentRunner for Adapter<P> {
                     e.0,
                 )
             })?;
-            self.execute(&prepared, events, run, diag)
+            self.execute(&prepared, events, run, diag, cancelled)
         })
     }
 }
 
-impl<P: Protocol> PromptResolver for Adapter<P> {
+impl PromptResolver for Adapter {
     fn resolve(&self, selection: PromptSelection) -> Result<ResolvedPrompt, AgentError> {
         self.catalog.resolve(selection)
     }
 }
 
-impl<P: Protocol> Adapter<P> {
+impl Adapter {
     fn run_logged(
         &self,
         request: &AgentRequest,
         events: &mut dyn EventSink,
         cancel: &CancelToken,
-        work: impl FnOnce(&mut dyn EventSink, &Run, &mut Diag) -> Result<AgentOutput, AgentError>,
+        work: impl FnOnce(
+            &mut dyn EventSink,
+            &Run,
+            &mut Diag,
+            &dyn Fn() -> bool,
+        ) -> Result<AgentOutput, AgentError>,
     ) -> Result<AgentOutput, AgentError> {
+        let stop = self.host.stop_flag();
+        let cancelled = || stop.cancelled() || cancel.is_cancelled();
         let _active = self.host.enter();
         let started = Instant::now();
         let run = Run::from(cancel.clone());
@@ -548,12 +570,22 @@ impl<P: Protocol> Adapter<P> {
             events: 0,
             phase: None,
         };
-        let result = run.finish(work(&mut watch, &run, &mut diag));
+        let result = work(&mut watch, &run, &mut diag, &cancelled);
+        let result = if result.is_ok() && stop.cancelled() {
+            let reason = if self.host.is_shutdown() {
+                Reason::HostShuttingDown
+            } else {
+                Reason::LeaseEnded
+            };
+            Err(diag.fail(reason, AgentErrorCode::Cancelled))
+        } else {
+            run.finish(result)
+        };
         let last_phase = watch.phase;
         if let Some(e) = run.accept(AgentEvent::Phase(Phase::Finished)) {
             watch.event(e);
         }
-        let mut d = AgentDetail::new(self.proto.kind());
+        let mut d = AgentDetail::new(self.kind());
         d.action = Some(match request.mode() {
             Mode::Illustrated(_) => ActionTag::Generate,
             Mode::Chat(_) => ActionTag::Chat,

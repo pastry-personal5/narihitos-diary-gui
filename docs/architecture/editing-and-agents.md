@@ -141,7 +141,32 @@ datasets, scoring and persistence remain Phase 2 / Diary v2.0.0 work. Synthetic
 byte-equivalence and capture tests do not prove output quality or satisfy M64's
 native/live release obligations.
 
-The following milestone-specific status paragraphs record delivery history:
+## CLI connector boundary
+
+The [agent-connectors crate](../../src-tauri/crates/agent-connectors/README.md)
+owns CLI resolution, isolated invocations, provider preflight, protocol parsing
+and bounded collection for Codex, Claude Code and Qwen Code. Its synchronous
+API accepts the caller's prepared text, model settings and optional JSON Schema.
+It returns final bytes, any structured-output indication and content-free
+process metadata. The ordered event callback carries lifecycle changes and
+provisional text during a call. A caller supplies its stop signal and waits for
+process and scratch cleanup before using the terminal outcome.
+
+[Diary infrastructure](../../src-tauri/crates/diary-infrastructure/src/agent/engine.rs)
+resolves aliases and assets, maps events and diagnostic codes, validates output
+against the relevant Diary domain contract and shares one stop registration
+across each check or run. The application owns job admission and the cancellation
+guard. Configuration preflight uses the same executable resolver as execution.
+Codex and Claude check local version and login on status checks. Runs probe
+version without a login check. Qwen readiness attests to version and local
+configuration, and inference checks the model and version reported at startup.
+
+The Apple Foundation Models adapter and Swift helper live in Diary. Apple and
+image commands share the connector's [process supervisor](../../src-tauri/crates/agent-connectors/src/process.rs)
+with their own limits. Diary's workspace lock coordinates startup cleanup for
+CLI and Apple scratch directories. Each call owns its own private run directory.
+
+The following milestone-specific paragraphs record earlier delivery states:
 
 P1-M16 status: the loader, `generate-candidate`/`chat` assets for Codex and Apple, the port types, packet bounds, the generation validator and the per-action capability model exist as libraries only (no adapter, route or UI). Claude assets and adapter followed in P1-M18; Qwen assets, adapter and live proof remain pending.
 

@@ -7,11 +7,13 @@
 //! (`live_chat`) and a cancelled run (`live_cancel`); select with a test-name filter. The profile home
 //! is only passed as `CLAUDE_CONFIG_DIR` (omitted for `$HOME/.claude`, the default login); no login file is read or copied. A rejected model pin is
 //! reported (never replaced) and the test fails so the owner can decide.
+
+use agent_connectors::Provider;
 use diary_application::agent::*;
 use diary_domain::authentic::DiaryDate;
 mod support;
 use diary_infrastructure::agent::{
-    claude::ClaudeAdapter,
+    engine::Adapter,
     profiles::{Entry, ProfileTable},
 };
 use std::{path::PathBuf, sync::Arc, time::Instant};
@@ -23,7 +25,7 @@ impl EventSink for Sink {
     }
 }
 
-fn adapter() -> Option<(ClaudeAdapter, tempfile::TempDir)> {
+fn adapter() -> Option<(Adapter, tempfile::TempDir)> {
     if std::env::var_os("DIARY_CLAUDE_LIVE").is_none_or(|v| v != "1") {
         eprintln!("DIARY_CLAUDE_LIVE=1 not set; skipping");
         return None;
@@ -38,7 +40,7 @@ fn adapter() -> Option<(ClaudeAdapter, tempfile::TempDir)> {
         executable: None,
     }]));
     let host = support::live_host(root.path());
-    let adapter = ClaudeAdapter::new(table, host);
+    let adapter = Adapter::cli(table, host, Provider::Claude);
     Some((adapter, root))
 }
 fn handle() -> ProfileHandle {

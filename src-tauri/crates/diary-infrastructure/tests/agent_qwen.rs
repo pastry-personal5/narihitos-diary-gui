@@ -1,4 +1,6 @@
 //! Qwen adapter against the `fake_cli` example standing in for `qwen` (scenario in `$QWEN_HOME`).
+
+use agent_connectors::Provider;
 use diary_application::{
     agent::*,
     diagnostics::{Diagnostics, EventCode, Record},
@@ -6,11 +8,11 @@ use diary_application::{
 use diary_domain::authentic::DiaryDate;
 mod support;
 use diary_infrastructure::agent::{
+    engine::Adapter,
     host::GENERATION_SCHEMA,
     host::Host,
     process::Limits,
     profiles::{Entry, ProfileTable},
-    qwen::QwenAdapter,
 };
 use std::{
     path::PathBuf,
@@ -45,7 +47,7 @@ impl Diagnostics for Logs {
 
 struct Rig {
     root: tempfile::TempDir,
-    adapter: QwenAdapter,
+    adapter: Adapter,
     /// Owns the shared host; lease end and shutdown go through it.
     host: Arc<Host>,
     logs: Arc<Logs>,
@@ -83,7 +85,7 @@ fn rig_with(exe: Option<PathBuf>, make_home: bool) -> Rig {
     }]));
     let logs = Arc::new(Logs::default());
     let host = support::host(root.path(), logs.clone(), limits());
-    let adapter = QwenAdapter::new(table, host.clone());
+    let adapter = Adapter::cli(table, host.clone(), Provider::Qwen);
     Rig {
         host,
         root,
@@ -448,31 +450,14 @@ fn qwen_unknown_or_foreign_profile_cannot_run() {
 }
 
 fn fixture(name: &str) -> Vec<u8> {
-    std::fs::read(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/agent/qwen-0.26.4/"
-        )
-        .to_owned()
-            + name,
-    )
-    .unwrap()
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../agent-connectors/tests/fixtures/agent/qwen-0.26.4");
+    std::fs::read(fixtures.join(name)).unwrap()
 }
 
 #[test]
-fn recorded_qwen_stream_parses() {
-    use diary_infrastructure::agent::{output::validate_generation, qwen::summarize};
-    let ok = summarize(&fixture("success-generation.ndjson"));
-    assert!(ok.completed && ok.structured_output && ok.failure.is_none() && !ok.malformed);
-    assert_eq!(ok.init, Some(("qwen3.6:35b-a3b".into(), "0.26.4".into())));
-    assert_eq!(
-        ok.unknown_events, 0,
-        "an unknown event kind means the CLI drifted"
-    );
-    let chat = summarize(&fixture("success-chat-partial.ndjson"));
-    assert!(chat.completed && !chat.structured_output && chat.failure.is_none());
-    assert_eq!(chat.unknown_events, 0);
-    // The recorded structured output passes the validator real runs use.
+fn recorded_qwen_candidate_passes_domain_validation() {
+    use diary_infrastructure::agent::output::validate_generation;
     let bytes = fixture("success-generation.ndjson");
     let last: serde_json::Value = serde_json::from_slice(
         bytes
@@ -482,35 +467,6 @@ fn recorded_qwen_stream_parses() {
     )
     .unwrap();
     assert!(validate_generation(last["result"].as_str().unwrap().as_bytes(), 1).is_ok());
-
-    let auth = summarize(&fixture("error-no-auth.ndjson"));
-    assert_eq!(
-        (auth.completed, auth.failure, auth.init),
-        (false, Some(AgentErrorCode::Unavailable), None)
-    );
-    let aborted = summarize(&fixture("error-exit-55-no-result.ndjson"));
-    assert!(!aborted.result_seen && !aborted.malformed);
-}
-
-#[test]
-fn qwen_fixtures_are_redacted() {
-    let dir = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/agent/qwen-0.26.4"
-    );
-    for f in std::fs::read_dir(dir).unwrap().flatten() {
-        let t = std::fs::read_to_string(f.path()).unwrap();
-        for needle in [
-            "/Users/",
-            "127.0.0.1",
-            "8186",
-            "scratchpad",
-            "session_id",
-            "api_key",
-        ] {
-            assert!(!t.contains(needle), "{needle} in {:?}", f.file_name());
-        }
-    }
 }
 
 #[test]

@@ -55,7 +55,7 @@ python3 scripts/smoke/producer.py # Schema 1 producer-codec save/reopen matrix u
 python3 scripts/smoke/producer.py --schema2 # Captured mobile codec: schema 1 + text-only schema 2 import/save/producer-edit/read-back and conflict checks
 python3 scripts/smoke/imports.py                                                                                   # Civil-date import/resolution/restart smoke on the real server binary
 python3 scripts/smoke/trash.py --enabled-server                                                                  # Synthetic native Trash faults + pinned producer catalog + real-server integration
-python3 scripts/smoke/agent.py                                                                                     # Built-binary prompt and Apple helper embedding + profile status and chat open/close refusals with fake CLIs
+python3 scripts/smoke/agent.py                                                                                     # Built-binary prompts, Apple availability, and profile, chat, Paragraph Review and generation with fake CLIs
 DIARY_GENERATION_LIVE=codex DIARY_GENERATION_LIVE_HOME=/absolute/profile python3 scripts/smoke/generation-live.py # real candidate + cancel; claude/apple also supported; Qwen exempt
 python3 scripts/smoke/authentic.py                                                                                 # Authentic create/save/restart/kill-recovery smoke on the real server binary
 python3 scripts/smoke/candidate-review.py                                                                          # Candidate review: start/reject/accept/invalidate/kill-recovery on a fault-injection server binary

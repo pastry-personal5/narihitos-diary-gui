@@ -1,4 +1,6 @@
 //! Claude adapter against the `fake_cli` example standing in for `claude` (scenario in `$CLAUDE_CONFIG_DIR`).
+
+use agent_connectors::Provider;
 use diary_application::{
     agent::*,
     diagnostics::{Diagnostics, EventCode, Record},
@@ -6,7 +8,7 @@ use diary_application::{
 use diary_domain::authentic::DiaryDate;
 mod support;
 use diary_infrastructure::agent::{
-    claude::ClaudeAdapter,
+    engine::Adapter,
     host::GENERATION_SCHEMA,
     host::Host,
     process::Limits,
@@ -45,7 +47,7 @@ impl Diagnostics for Logs {
 
 struct Rig {
     root: tempfile::TempDir,
-    adapter: ClaudeAdapter,
+    adapter: Adapter,
     /// Owns the shared host; lease end and shutdown go through it.
     host: Arc<Host>,
     logs: Arc<Logs>,
@@ -83,7 +85,7 @@ fn rig_with(exe: Option<PathBuf>, make_home: bool) -> Rig {
     }]));
     let logs = Arc::new(Logs::default());
     let host = support::host(root.path(), logs.clone(), limits());
-    let adapter = ClaudeAdapter::new(table, host.clone());
+    let adapter = Adapter::cli(table, host.clone(), Provider::Claude);
     Rig {
         host,
         root,
@@ -465,30 +467,14 @@ fn claude_unknown_or_foreign_profile_cannot_run() {
 }
 
 fn fixture(name: &str) -> Vec<u8> {
-    std::fs::read(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/agent/claude-2.1.319/"
-        )
-        .to_owned()
-            + name,
-    )
-    .unwrap()
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../agent-connectors/tests/fixtures/agent/claude-2.1.319");
+    std::fs::read(fixtures.join(name)).unwrap()
 }
 
 #[test]
-fn recorded_claude_stream_parses() {
-    use diary_infrastructure::agent::{claude::summarize, output::validate_generation};
-    let ok = summarize(&fixture("success-generation.ndjson"));
-    assert!(ok.completed && ok.structured_output && ok.failure.is_none() && !ok.malformed);
-    assert_eq!(
-        ok.unknown_events, 0,
-        "an unknown event kind means the CLI drifted"
-    );
-    let chat = summarize(&fixture("success-chat-partial.ndjson"));
-    assert!(chat.completed && !chat.structured_output && chat.failure.is_none());
-    assert_eq!(chat.unknown_events, 0);
-    // The recorded structured output passes the validator real runs use.
+fn recorded_claude_candidate_passes_domain_validation() {
+    use diary_infrastructure::agent::output::validate_generation;
     let line = fixture("success-generation.ndjson");
     let last: serde_json::Value = serde_json::from_slice(
         line.split(|&b| b == b'\n')
@@ -498,15 +484,6 @@ fn recorded_claude_stream_parses() {
     .unwrap();
     let text = serde_json::to_vec(&last["structured_output"]).unwrap();
     assert!(validate_generation(&text, 1).is_ok());
-
-    let auth = summarize(&fixture("error-unauthorized.ndjson"));
-    assert_eq!(
-        (auth.completed, auth.failure),
-        (false, Some(AgentErrorCode::Unavailable))
-    );
-    let model = summarize(&fixture("error-model-rejected.ndjson"));
-    assert_eq!(model.failure, Some(AgentErrorCode::Failed));
-    assert!(!model.malformed);
 }
 
 #[test]

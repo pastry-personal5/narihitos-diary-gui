@@ -11,7 +11,7 @@
 use diary_application::agent::AgentKind;
 use diary_infrastructure::agent::{
     host::Host,
-    process::Limits,
+    process::{probe_limits, production_limits},
     profiles::{Entry, ProfileService, ProfileTable},
     registry::Agents,
 };
@@ -80,8 +80,8 @@ fn start() -> Option<Live> {
         std::env::var_os("PATH").unwrap_or_default(),
         std::env::current_dir().unwrap(),
         Arc::new(diary_application::diagnostics::NullDiagnostics),
-        Limits::production(),
-        Limits::probe(),
+        production_limits(),
+        probe_limits(),
     ));
     let agents = Arc::new(Agents::standard(table.clone(), host));
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

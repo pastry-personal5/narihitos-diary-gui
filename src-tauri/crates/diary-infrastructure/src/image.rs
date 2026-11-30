@@ -1,5 +1,5 @@
 //! Trusted local image programs, supervised without inherited secrets or shell evaluation.
-use crate::agent::process::{Exit, Limits, Spec, Stop, Supervisor};
+use crate::agent::process::{Exit, Spec, Stop, Supervisor, probe_limits};
 use diary_application::image::*;
 use std::{
     fs::{self, OpenOptions},
@@ -36,10 +36,11 @@ impl CommandEngine {
         cancel: &diary_application::agent::CancelToken,
         probe: bool,
     ) -> Result<(), EngineError> {
-        if self.shutdown.load(Ordering::SeqCst) {
+        let cancelled = || cancel.is_cancelled() || self.shutdown.load(Ordering::SeqCst);
+        if cancelled() {
             return Err(EngineError::Cancelled);
         }
-        let mut limits = Limits::probe();
+        let mut limits = probe_limits();
         if !probe {
             limits.wall = self.timeout;
             limits.inactivity = self.timeout;
@@ -54,12 +55,17 @@ impl CommandEngine {
                 stdin: vec![],
                 cwd,
                 limits,
-                shutdown: Some(self.shutdown.clone()),
             },
-            cancel,
+            &cancelled,
             &mut |_| {},
         )
-        .map_err(|_| EngineError::Io)?;
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::Interrupted && cancelled() {
+                EngineError::Cancelled
+            } else {
+                EngineError::Io
+            }
+        })?;
         match o.stop {
             Some(Stop::Cancelled) => Err(EngineError::Cancelled),
             Some(Stop::Wall | Stop::Inactivity) => Err(EngineError::Timeout),

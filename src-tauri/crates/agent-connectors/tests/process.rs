@@ -1,6 +1,6 @@
 //! Supervisor behavior against the `fake_cli` example (built by `cargo test`, not by `--test` alone).
-use diary_application::agent::Run;
-use diary_infrastructure::agent::process::*;
+use agent_connectors::process::*;
+use std::cell::Cell;
 use std::{
     ffi::OsString,
     path::PathBuf,
@@ -14,7 +14,7 @@ fn fake() -> PathBuf {
         .unwrap()
         .parent()
         .unwrap()
-        .join("examples/fake_cli");
+        .join("examples/connector_fake_cli");
     assert!(
         p.is_file(),
         "build examples first: cargo test builds fake_cli"
@@ -42,7 +42,6 @@ fn spec(dir: &std::path::Path, args: &[&str], stdin: &str, limits: Limits) -> Sp
         stdin: stdin.as_bytes().to_vec(),
         cwd: dir.to_path_buf(),
         limits,
-        shutdown: None,
     }
 }
 fn lines(recs: &[Vec<u8>]) -> Vec<String> {
@@ -58,15 +57,15 @@ fn go(
     cancel_on: Option<&str>,
 ) -> (Outcome, Vec<String>) {
     let dir = tempfile::tempdir().unwrap();
-    let run = Run::new();
+    let cancelled = Cell::new(false);
     let mut recs = Vec::new();
     let o = Supervisor::run(
         spec(dir.path(), args, stdin, limits),
-        &run.token(),
+        &|| cancelled.get(),
         &mut |r| {
             recs.push(r.to_vec());
             if cancel_on.is_some_and(|p| r.starts_with(p.as_bytes())) {
-                run.request_cancel();
+                cancelled.set(true);
             }
         },
     )
@@ -92,11 +91,11 @@ fn dead(pid: i32) -> bool {
 #[test]
 fn child_has_own_group_and_private_cwd() {
     let dir = tempfile::tempdir().unwrap();
-    let run = Run::new();
+    let cancelled = Cell::new(false);
     let mut recs = Vec::new();
     Supervisor::run(
         spec(dir.path(), &["env"], "", quick()),
-        &run.token(),
+        &|| cancelled.get(),
         &mut |r| recs.push(r.to_vec()),
     )
     .unwrap();
@@ -153,6 +152,22 @@ fn record_over_1mib_fails() {
 fn total_output_over_10mib_fails() {
     let (o, _) = go(&["flood-stdout"], "", quick(), None); // scaled to 64 KiB
     assert_eq!(o.stop, Some(Stop::OutputTooLarge));
+}
+
+#[test]
+fn records_beyond_the_total_budget_are_not_delivered() {
+    let mut limits = quick();
+    limits.total = 5;
+    let (outcome, records) = go(&["lines", "ok", "later"], "", limits, None);
+    assert_eq!(outcome.stop, Some(Stop::OutputTooLarge));
+    assert_eq!(records, ["ok"]);
+}
+
+#[test]
+fn cancellation_from_a_record_callback_stops_further_delivery() {
+    let (outcome, records) = go(&["lines", "stop", "later"], "", quick(), Some("stop"));
+    assert_eq!(outcome.stop, Some(Stop::Cancelled));
+    assert_eq!(records, ["stop"]);
 }
 
 #[test]
@@ -241,13 +256,16 @@ fn no_signal_to_recycled_pid() {
 fn shutdown_flag_terminates_group() {
     let dir = tempfile::tempdir().unwrap();
     let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let mut s = spec(dir.path(), &["grandchild"], "", quick());
-    s.shutdown = Some(flag.clone());
+    let s = spec(dir.path(), &["grandchild"], "", quick());
     let mut recs = Vec::new();
-    let o = Supervisor::run(s, &Run::new().token(), &mut |r| {
-        recs.push(r.to_vec());
-        flag.store(true, std::sync::atomic::Ordering::SeqCst);
-    })
+    let o = Supervisor::run(
+        s,
+        &|| flag.load(std::sync::atomic::Ordering::SeqCst),
+        &mut |r| {
+            recs.push(r.to_vec());
+            flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        },
+    )
     .unwrap();
     assert_eq!(o.stop, Some(Stop::Cancelled));
     assert!(dead(find(&lines(&recs), "grandchild ").parse().unwrap()));
@@ -260,7 +278,7 @@ fn unwinding_callback_does_not_leak_the_group() {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let _ = Supervisor::run(
             spec(dir.path(), &["grandchild"], "", quick()),
-            &Run::new().token(),
+            &|| false,
             &mut |r| {
                 pid = String::from_utf8_lossy(r)
                     .trim_start_matches("grandchild ")

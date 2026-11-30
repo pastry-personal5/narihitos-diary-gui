@@ -3,7 +3,7 @@
 use diary_application::{agent::*, diagnostics::NullDiagnostics};
 mod support;
 use diary_infrastructure::agent::{
-    process::Limits,
+    process::production_limits,
     profiles::{Entry, ProfileService, ProfileTable},
     registry::Agents,
 };
@@ -24,7 +24,7 @@ fn service(home: Option<&std::path::Path>) -> ProfileService {
         home: home.map(std::path::Path::to_path_buf),
         executable: Some(exe),
     }]));
-    let host = support::host(&root, Arc::new(NullDiagnostics), Limits::production());
+    let host = support::host(&root, Arc::new(NullDiagnostics), production_limits());
     let agents = Arc::new(Agents::standard(table.clone(), host));
     ProfileService::new(table, agents)
 }

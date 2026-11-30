@@ -6,6 +6,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+agent-connectors = { version = "=1.0.0", path = "../agent-connectors" }
 diary-application.workspace = true
 diary-domain.workspace = true
 diary-logging.workspace = true

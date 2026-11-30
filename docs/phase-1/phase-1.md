@@ -308,6 +308,13 @@ Goal: Scroll Happening now, Queued and Finished independently and show the most 
 Plan: [overview/checklist](milestone-44-activities-scrolling-overview.md), [work plan](milestone-44-activities-scrolling-architecture.md).
 Notes: Completed on 2026-11-30 after M43. See the [completion evidence](milestone-44-activities-scrolling-overview.md#evidence-2026-11-30). The packaged release refresh is tracked in M64.
 
+### P1-M45: CLI agent connector extraction
+
+Status: Done
+Goal: Extract Qwen Code, Codex and Claude Code into an independently buildable Rust library while preserving Diary behavior.
+Plan: [overview/checklist](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md), [work plan](../archive/milestones/p1-m45/milestone-45-agent-connectors-architecture.md).
+Notes: Completed 2026-12-01 with an independent Cargo package, a passing gate and refreshed M64 server evidence. Apple Foundation Models is scoped to a separate library effort.
+
 ### P1-M48: Owner-requested GUI enhancements
 
 Status: Active

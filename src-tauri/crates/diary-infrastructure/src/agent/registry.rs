@@ -1,9 +1,10 @@
 //! The one `AgentRunner` the rest of the code holds: dispatches on `profile.kind` to the registered
 //! adapters, shares one `Host` (cancel/shutdown/busy) and one set of prompt assets.
 use super::{
-    apple::AppleAdapter, claude::ClaudeAdapter, codex::CodexAdapter, host::Host,
-    profiles::ProfileTable, prompts::EmbeddedPromptCatalog, qwen::QwenAdapter,
+    apple::AppleAdapter, engine::Adapter, host::Host, profiles::ProfileTable,
+    prompts::EmbeddedPromptCatalog,
 };
+use agent_connectors::Provider;
 use diary_application::agent::*;
 use std::sync::Arc;
 
@@ -25,15 +26,15 @@ impl Agents {
             ),
             (
                 AgentKind::Codex,
-                Arc::new(CodexAdapter::new(table.clone(), host.clone())),
+                Arc::new(Adapter::cli(table.clone(), host.clone(), Provider::Codex)),
             ),
             (
                 AgentKind::Claude,
-                Arc::new(ClaudeAdapter::new(table.clone(), host.clone())),
+                Arc::new(Adapter::cli(table.clone(), host.clone(), Provider::Claude)),
             ),
             (
                 AgentKind::Qwen,
-                Arc::new(QwenAdapter::new(table, host.clone())),
+                Arc::new(Adapter::cli(table, host.clone(), Provider::Qwen)),
             ),
         ];
         Self::new(host, runners)
