@@ -1,15 +1,15 @@
 # P1-M26: iCloud export work plan
 
-Status: Delivered (2026-11-07)
+Status: Done (2026-11-07)
 
-Stages and scenarios for the [overview](milestone-26-icloud-export-overview.md). The behavioral contract is [iCloud projection](../architecture/configuration-and-exports.md#icloud-projection); this plan only sequences it.
+Stages and scenarios for the [overview](milestone-26-icloud-export-overview.md). The behavioral contract is [iCloud projection](../../../architecture/configuration-and-exports.md#icloud-projection); this plan only sequences it.
 
 ## Existing code to reuse
 
 - `diary-application::export`: `ExportAdapter` (`observe`, `apply`, `read_back`), `Observation{present, available, fingerprint, digest, ids}`, `Write{Create, Replace}`, `Applied{Done, Failed, Unknown}`, the decision table, confirmation tokens and recovery. The adapter is injected in `diary-server/src/main.rs` (currently `None` outside `fault-injection`).
 - `diary-infrastructure/src/export/{store,fake}.rs`: the store and the directory-backed fake are the behavioral reference. The real adapter must pass the same scenarios.
 - Native pattern: `source/trash/native.rs` and the pinned `objc2`/`objc2-foundation` dependency (features `NSFileCoordinator`, `NSFileManager`, `NSURL`, `NSError` already enabled).
-- Settings: `paths.icloud_entries_root`, root validation and aliasing rules in [configuration](../architecture/configuration-and-exports.md#configuration-schema-and-validation).
+- Settings: `paths.icloud_entries_root`, root validation and aliasing rules in [configuration](../../../architecture/configuration-and-exports.md#configuration-schema-and-validation).
 
 ## Port changes
 

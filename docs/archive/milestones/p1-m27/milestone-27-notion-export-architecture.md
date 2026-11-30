@@ -1,8 +1,8 @@
 # P1-M27: Notion export work plan
 
-Status: Delivered (2026-11-07), plan reviewed (2026-11-07)
+Status: Done (2026-11-07), plan reviewed (2026-11-07)
 
-Stages and scenarios for the [overview](milestone-27-notion-export-overview.md). The behavioral contract is [Notion hierarchy, projection and recovery](../architecture/configuration-and-exports.md#notion-hierarchy-projection-and-recovery); this plan only sequences it and records the facts revalidated on 2026-11-07.
+Stages and scenarios for the [overview](milestone-27-notion-export-overview.md). The behavioral contract is [Notion hierarchy, projection and recovery](../../../architecture/configuration-and-exports.md#notion-hierarchy-projection-and-recovery); this plan only sequences it and records the facts revalidated on 2026-11-07.
 
 ## Revalidated service facts (2026-11-07)
 

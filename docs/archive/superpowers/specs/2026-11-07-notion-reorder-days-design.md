@@ -1,6 +1,6 @@
 # Notion export: automatic reorder of out-of-order days
 
-Status: Draft for owner review (2026-11-07)
+Status: Archived (implemented 2026-11-07)
 
 Depends on [Notion heading-day export](2026-11-07-notion-heading-days-design.md) (the day-range reader and writer). Implement after its Task 4.
 

@@ -2,11 +2,11 @@
 
 Status: Done
 
-Replace "one AI run, refuse everything else" with separate job queues (lanes), and use them first for Illustrated photo candidates: render several images per photo slot in the background, keep them on disk, and let the user pick one per slot later. Builds on the [P1-M37 job registry](../../../phase-1/milestone-37-job-registry-overview.md).
+Replace "one AI run, refuse everything else" with separate job queues (lanes), and use them first for Illustrated photo candidates: render several images per photo slot in the background, keep them on disk, and let the user pick one per slot later. Builds on the [P1-M37 job registry](../p1-m37/milestone-37-job-registry-overview.md).
 
 ## Entry conditions
 
-P1-M37 and [P1-M39](../../../phase-1/milestone-39-job-additions-overview.md) are Done: every job has a kind and origin, progress/cancel dispatch by kind, and the job contract carries `kind`/`origin` to the client. Order: M37, M39, M38, all before P1-M32 closes (owner, 2026-11-16).
+P1-M37 and [P1-M39](../p1-m39/milestone-39-job-additions-overview.md) are Done: every job has a kind and origin, progress/cancel dispatch by kind, and the job contract carries `kind`/`origin` to the client. Order: M37, M39, M38, all before P1-M32 closes (owner, 2026-11-16).
 
 ## Owner decisions (2026-11-16)
 
@@ -38,7 +38,7 @@ In scope:
 
 - Coordinator lanes: `agent` (chat, paragraph review, generation, Illustrated text) and `image` (Illustrated renders); exports per Q6. One running job per lane, first-in-first-out, the existing `queued` state now meaning "waiting in its lane", cancel while queued. A lease end (session close or expiry) drops queued jobs, as it already drops all transient jobs. The coordinator alone promotes a queued job to `running`. Imports stay outside lanes, unchanged.
 - AI lane: Generate, Send and Review queue instead of the agent-slot `Busy`; the "An AI run is active…" refusal becomes a queued status. Other `Busy` uses (closing session, same-date Illustrated guard, review decision in flight, generation settle/discard) stay.
-- Job DTO gains `lane`. `queue_position` moves to [P1-M40](../../../phase-1/milestone-40-job-gui-overview.md), which shows it.
+- Job DTO gains `lane`. `queue_position` moves to [P1-M40](../p1-m40/milestone-40-job-gui-overview.md), which shows it.
 - Illustrated split: creation = one text job (agent lane) that writes the text and slot prompts into a durable candidate set, then K render jobs per slot (image lane). Re-roll, pick, publish and discard routes and bridge commands.
 - Durable candidate store under `.diary/`.
 - Settings reload busy rule per Q9.
@@ -65,7 +65,7 @@ Recommended defaults are the agent's proposals, not owner decisions.
 
   Default: no export queue in M38. A second export is refused as today, and M40 groups export rows by kind. Alternative: queue exports. That needs asynchronous preview delivery, an Export dialog that tracks several flows and a pause that releases the lane. It would be a milestone of its own.
 
-- **Q7 - Dialog name (decided, owner 2026-11-16):** renamed "Activities" in [P1-M40](../../../phase-1/milestone-40-job-gui-overview.md), which also owns the lane sections.
+- **Q7 - Dialog name (decided, owner 2026-11-16):** renamed "Activities" in [P1-M40](../p1-m40/milestone-40-job-gui-overview.md), which also owns the lane sections.
 - **Q8 - Live evidence (decided, owner 2026-11-16: automate; a real run is not an exit gate):** an unattended live script covers K=2, two slots, one re-roll and publish against a real engine; the fake engine covers everything else. Running it is optional evidence, not a completion requirement.
 - **Q9 - Settings reload while jobs wait (decided, owner 2026-11-16: default):** today reload is refused while any session job is not terminal, so a queue of renders would block it for the whole queue. Default: queued laned jobs no longer block reload; every other non-terminal job and unfinished exports still do. Queued jobs re-check their profile or engine at promotion and fail with `profile_unavailable` or `engine_unavailable`. Render jobs use their stored final prompt, so prompt-setting changes never alter queued work. Alternative: keep the rule; the user cancels or waits for queued renders before saving settings.
 

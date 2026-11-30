@@ -2,7 +2,7 @@
 
 Status: Done
 
-After the [P1-M37](milestone-37-job-registry-overview.md) refactoring the server knows each job's kind and origin, but the client still guesses a job's kind from feature-specific progress fields. This milestone adds kind and origin to the job contract and lets the client use them. It runs after M37 and before [P1-M38 job lanes](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md), which builds on the same contract.
+After the [P1-M37](../p1-m37/milestone-37-job-registry-overview.md) refactoring the server knows each job's kind and origin, but the client still guesses a job's kind from feature-specific progress fields. This milestone adds kind and origin to the job contract and lets the client use them. It runs after M37 and before [P1-M38 job lanes](../p1-m38/milestone-38-job-lanes-overview.md), which builds on the same contract.
 
 ## Entry conditions
 
@@ -13,7 +13,7 @@ P1-M37 is Done: `Job` has `kind` (`chat`, `paragraph_review`, `generation`, `ill
 - **O1 - Split:** M37 is refactoring only; every addition goes to M39, which runs before M38.
 - **O2 - Export kinds:** `icloud_export` and `notion_export` are separate kinds.
 - **O3 - Order:** M37, M39 and M38 run before P1-M64 closes.
-- **O4 - Export progress (plan review):** export progress in the job DTO moves to [P1-M40](phase-1.md#p1-m40-job-gui), which will show it; M39 adds only `kind` and `origin`.
+- **O4 - Export progress (plan review):** export progress in the job DTO moves to [P1-M40](../../../phase-1/phase-1.md#p1-m40-job-gui), which will show it; M39 adds only `kind` and `origin`.
 
 ## Scope
 
@@ -29,7 +29,7 @@ Out of scope: export progress in the job DTO (O4, M40); the paragraph-review pro
 
 ## Open items
 
-- **Q1 - Show the information now? (decided, owner 2026-11-16):** no new UI in M39; the job GUI is [P1-M40](phase-1.md#p1-m40-job-gui).
+- **Q1 - Show the information now? (decided, owner 2026-11-16):** no new UI in M39; the job GUI is [P1-M40](../../../phase-1/phase-1.md#p1-m40-job-gui).
 - **Q2 - Export progress (decided, owner 2026-11-16):** defer to M40 (O4). Adding it to `progress` would break the bridge and client parsers, which accept only AI progress, and AI status lines would mislabel exports.
 
 ## Completion checklist

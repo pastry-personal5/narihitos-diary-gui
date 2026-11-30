@@ -85,6 +85,6 @@ Status: Active
 ## Documentation rules
 
 - `README.md` is user-facing; `AGENTS.md` holds contributor rules; `docs/` holds plans and design; `docs/archive/` holds inactive docs (not maintained).
-- Lowercase kebab-case filenames; each doc starts with a title, `Status:` line and a one- to three-sentence summary. Add every doc to [docs/README.md](README.md); follow [docs/development-process.md](development-process.md).
+- Lowercase kebab-case filenames; each doc starts with a title, `Status:` line and a one- to three-sentence summary. Add every current doc to [docs/README.md](README.md), and link finished milestone plans from the phase plan. `tests/docs.test.js` checks index entries, local links and heading anchors in current docs; follow [docs/development-process.md](development-process.md).
 - Update affected docs with code, `README.md` for user-visible changes, and [docs/decisions.md](decisions.md) for decisions. Link instead of copying facts. Archive completed docs with `git mv` under `docs/archive/` and fix links.
 - Save tokens: skip `node_modules/`, `dist/`, `src-tauri/target/`, `src-tauri/gen/`, lockfiles and `docs/archive/`; search with `git grep`/`rg`; start at `docs/README.md`; run affected tests while iterating and the full gate once at the end.

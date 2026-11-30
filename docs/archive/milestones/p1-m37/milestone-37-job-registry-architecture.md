@@ -6,10 +6,10 @@ Approach, module boundaries and sequencing for the [P1-M37 overview](milestone-3
 
 ## Rules
 
-- Keep the layer rules in [architecture](../architecture.md): `JobKind`/`JobOrigin` live in `diary-application`; `diary-api` uses them for dispatch only. They are not serialized in M37 ([M39](milestone-39-job-additions-overview.md) adds them to the contract).
+- Keep the layer rules in [architecture](../../../architecture.md): `JobKind`/`JobOrigin` live in `diary-application`; `diary-api` uses them for dispatch only. They are not serialized in M37 ([M39](../p1-m39/milestone-39-job-additions-overview.md) adds them to the contract).
 - Feature payload stores stay where they are (`generations`, `conversations`, `illustrated_jobs`). Only lookup and dispatch move. Moved code keeps its validation and error handling.
 - Characterize before changing: the per-kind cancel and progress behavior is pinned by tests that pass on the old code first (stage A03).
-- Move first, then clean (as in [M28](milestone-28-simple-refactoring-architecture.md#rules)): a move commit changes no logic. Tests move with the code they cover; leaf test names do not change.
+- Move first, then clean (as in [M28](../p1-m28/milestone-28-simple-refactoring-architecture.md#rules)): a move commit changes no logic. Tests move with the code they cover; leaf test names do not change.
 - No new dependency; `Cargo.toml` and `package.json` unchanged.
 
 ## Approaches

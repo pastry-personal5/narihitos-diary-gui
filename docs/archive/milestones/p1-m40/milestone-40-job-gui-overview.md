@@ -2,20 +2,20 @@
 
 Status: Done
 
-Show every background job to the user in one place. Today AI Activities lists only chat, generation and Illustrated jobs; exports report through the Export dialog, paragraph review through its own controls and imports through the import UI. This milestone turns AI Activities into **Activities**: one list of all job kinds, grouped by lane (exports by kind), with state, progress, Cancel, Open origin and View results. It builds on the job contract from [P1-M39](milestone-39-job-additions-overview.md) and the lanes from [P1-M38](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md).
+Show every background job to the user in one place. Today AI Activities lists only chat, generation and Illustrated jobs; exports report through the Export dialog, paragraph review through its own controls and imports through the import UI. This milestone turns AI Activities into **Activities**: one list of all job kinds, grouped by lane (exports by kind), with state, progress, Cancel, Open origin and View results. It builds on the job contract from [P1-M39](../p1-m39/milestone-39-job-additions-overview.md) and the lanes from [P1-M38](../p1-m38/milestone-38-job-lanes-overview.md).
 
 ## Entry conditions
 
-P1-M39 and P1-M38 are Done: every job carries `kind` and `origin`, and laned jobs carry `lane`. Queue positions and render progress were left to M40 ([M38 R02](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md#plan-review)). There is no export lane ([M38 Q6](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md#open-items)): a second export is still refused.
+P1-M39 and P1-M38 are Done: every job carries `kind` and `origin`, and laned jobs carry `lane`. Queue positions and render progress were left to M40 ([M38 R02](../p1-m38/milestone-38-job-lanes-overview.md#plan-review)). There is no export lane ([M38 Q6](../p1-m38/milestone-38-job-lanes-overview.md#open-items)): a second export is still refused.
 
 ## Owner decisions (2026-11-16)
 
-- **O1 - Surface:** extend the existing AI Activities toolbar button and dialog and rename it **Activities**. No new pane. This settles [M38 Q7](../archive/milestones/p1-m38/milestone-38-job-lanes-overview.md#open-items).
+- **O1 - Surface:** extend the existing AI Activities toolbar button and dialog and rename it **Activities**. No new pane. This settles [M38 Q7](../p1-m38/milestone-38-job-lanes-overview.md#open-items).
 - **O2 - Actions:** each row offers Cancel (running or queued), Open origin (its date, chat or Export dialog) and View results where a result exists.
 - **O3 - History:** finished jobs stay for the session until dismissed, as AI results do today. No new storage.
 - **O4 - Lanes:** M40 runs after M38 and owns the lane UI: grouping by lane and queue positions. M38 keeps only the minimal queued text it needs for its own flows.
 - **O5 - Imports:** imports appear as rows (date and state); their detailed progress stays in the import UI.
-- **O6 - Progress:** export progress (deferred from [M39 O4](milestone-39-job-additions-overview.md#owner-decisions-2026-11-16)) and paragraph-review progress join the job contract, so rows read one source and stay correct after reconnect.
+- **O6 - Progress:** export progress (deferred from [M39 O4](../p1-m39/milestone-39-job-additions-overview.md#owner-decisions-2026-11-16)) and paragraph-review progress join the job contract, so rows read one source and stay correct after reconnect.
 
 ## What the user sees (target)
 

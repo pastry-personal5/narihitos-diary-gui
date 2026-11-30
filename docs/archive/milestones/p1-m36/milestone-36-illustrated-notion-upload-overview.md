@@ -6,7 +6,7 @@ Upload the selected date's published Illustrated diary to Notion, with one entry
 
 ## Entry conditions
 
-[P1-M34 creation](../p1-m34/milestone-34-illustrated-diary-overview.md) and [P1-M35 GUI](../p1-m35/milestone-35-illustrated-diary-gui-overview.md) are Done. This owner-requested follow-up is planned before P1-M32 release closure; M32 remains Active. Read the existing [export contract](../../../architecture/configuration-and-exports.md), [Notion delivery](../../../phase-1/milestone-27-notion-export-overview.md) and [contribution rules](../../../contribution-guide.md) before implementation.
+[P1-M34 creation](../p1-m34/milestone-34-illustrated-diary-overview.md) and [P1-M35 GUI](../p1-m35/milestone-35-illustrated-diary-gui-overview.md) are Done. This owner-requested follow-up is planned before P1-M32 release closure; M32 remains Active. Read the existing [export contract](../../../architecture/configuration-and-exports.md), [Notion delivery](../p1-m27/milestone-27-notion-export-overview.md) and [contribution rules](../../../contribution-guide.md) before implementation.
 
 ## Owner decisions (2026-11-13)
 

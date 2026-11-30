@@ -7,7 +7,7 @@ Approach, module boundaries and sequencing for the [P1-M28 overview](milestone-2
 ## Rules
 
 - Move first, then clean. A move commit changes no logic; fixes (suppressions, duplicates) go in separate commits.
-- Keep the layer rules in [architecture](../architecture.md): inward dependencies stay inward. A split never adds a cross-crate dependency.
+- Keep the layer rules in [architecture](../../../architecture.md): inward dependencies stay inward. A split never adds a cross-crate dependency.
 - Keep error handling and validation in moved code. No new dependency (`Cargo.toml` and `package.json` unchanged).
 - Tests move with the code they cover; test names do not change.
 

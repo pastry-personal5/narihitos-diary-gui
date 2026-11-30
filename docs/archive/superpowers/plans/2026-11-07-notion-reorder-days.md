@@ -1,6 +1,6 @@
 # Notion Automatic Day Reorder Implementation Plan
 
-Status: Implemented (2026-11-07)
+Status: Archived (implemented 2026-11-07)
 
 Task plan for the [reorder design](../specs/2026-11-07-notion-reorder-days-design.md): out-of-order day headings are moved into ascending order before the requested day is written.
 

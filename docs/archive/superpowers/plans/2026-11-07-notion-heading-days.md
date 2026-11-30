@@ -1,6 +1,6 @@
 # Notion Heading-Day Export Implementation Plan
 
-Status: Implemented (2026-11-07)
+Status: Archived (implemented 2026-11-07)
 
 Task plan for the [heading-day design](../specs/2026-11-07-notion-heading-days-design.md): each diary day becomes a `heading_2` plus plain sibling blocks in the month page.
 

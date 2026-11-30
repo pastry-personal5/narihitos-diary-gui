@@ -193,19 +193,19 @@ Plan: [overview](../archive/milestones/p1-m25/milestone-25-export-coordination-o
 
 Status: Delivered (2026-11-07)
 Goal: Export exact saved Markdown through verified File Provider availability and coordinated publication, with external-change confirmation and honest local-write outcomes.
-Plan: [overview](milestone-26-icloud-export-overview.md), [work plan](milestone-26-icloud-export-architecture.md); includes export cancel, uncertain clear/abandon and a minimal Export UI (owner, 2026-11-07).
+Plan: [overview](../archive/milestones/p1-m26/milestone-26-icloud-export-overview.md), [work plan](../archive/milestones/p1-m26/milestone-26-icloud-export-architecture.md); includes export cancel, uncertain clear/abandon and a minimal Export UI (owner, 2026-11-07).
 
 ### P1-M27: Notion export
 
 Status: Delivered (2026-11-07)
 Goal: Export deterministic year/month/daily projections with ascending dates, bounded chunking, service-limit handling and provenance-aware ambiguous-write recovery.
-Plan: [overview](milestone-27-notion-export-overview.md), [work plan](milestone-27-notion-export-architecture.md); owner decisions O1–O12 recorded (2026-11-07), including `reqwest` `native-tls`, an agent-run live round trip and ascending order enforced for daily sections only.
+Plan: [overview](../archive/milestones/p1-m27/milestone-27-notion-export-overview.md), [work plan](../archive/milestones/p1-m27/milestone-27-notion-export-architecture.md); owner decisions O1–O12 recorded (2026-11-07), including `reqwest` `native-tls`, an agent-run live round trip and ascending order enforced for daily sections only.
 
 ### P1-M28: Simple refactoring
 
 Status: Done (2026-11-07)
 Goal: Simple refactoring.
-Plan: [overview](milestone-28-simple-refactoring-overview.md), [work plan](milestone-28-simple-refactoring-architecture.md); owner scope decided 2026-11-07 (split modules over 900 lines, fix lint suppressions, merge duplicated helpers, no behavior change).
+Plan: [overview](../archive/milestones/p1-m28/milestone-28-simple-refactoring-overview.md), [work plan](../archive/milestones/p1-m28/milestone-28-simple-refactoring-architecture.md); owner scope decided 2026-11-07 (split modules over 900 lines, fix lint suppressions, merge duplicated helpers, no behavior change).
 
 ### P1-M29: Owner-requested revisions
 
@@ -262,14 +262,14 @@ Notes: Completed 2026-11-13 with hosted-byte drift protection, fake/server/nativ
 
 Status: Done
 Goal: Give every job a kind and origin inside the server, dispatch progress/cancel by kind and split four near-limit files, with no contract or behavior change.
-Plan: [overview/checklist](milestone-37-job-registry-overview.md), [work plan](milestone-37-job-registry-architecture.md).
+Plan: [overview/checklist](../archive/milestones/p1-m37/milestone-37-job-registry-overview.md), [work plan](../archive/milestones/p1-m37/milestone-37-job-registry-architecture.md).
 Notes: Completed 2026-11-16 with characterization tests, test-name parity, synthetic smokes, `scaffold-smoke` lint/tests and the full gate. Order M37, M39, M38, all before M64 closes (owner, 2026-11-16).
 
 ### P1-M39: Job contract additions
 
 Status: Done
 Goal: Add job kind and origin to the job contract and let the client use them; runs before P1-M38.
-Plan: [overview/checklist](milestone-39-job-additions-overview.md), [work plan](milestone-39-job-additions-architecture.md).
+Plan: [overview/checklist](../archive/milestones/p1-m39/milestone-39-job-additions-overview.md), [work plan](../archive/milestones/p1-m39/milestone-39-job-additions-architecture.md).
 Notes: Completed 2026-11-16 with DTO, bridge and client bounds tests, a kind drift test, the five synthetic smokes, `scaffold-smoke` lint/tests and the full gate. M38 owner decisions are recorded (R01).
 
 ### P1-M38: Job lanes and Illustrated photo candidates
@@ -284,7 +284,7 @@ Notes: Completed 2026-11-16 with the full gate, scaffold-smoke lint/tests, five 
 
 Status: Done
 Goal: Show background jobs (illustration, AI generation, AI review, AI Chat, iCloud and Notion export) to the user as information.
-Plan: [overview/checklist](milestone-40-job-gui-overview.md), [work plan](milestone-40-job-gui-architecture.md).
+Plan: [overview/checklist](../archive/milestones/p1-m40/milestone-40-job-gui-overview.md), [work plan](../archive/milestones/p1-m40/milestone-40-job-gui-architecture.md).
 Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and before P1-M64 closes, and owns its lane UI; takes export progress from M39. Plan reviewed against code and all open items decided (owner, 2026-11-29). Done 2026-11-29.
 
 ### P1-M41: Consistency cleanup

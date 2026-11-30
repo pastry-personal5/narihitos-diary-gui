@@ -126,9 +126,9 @@ There are no open questions. The owner approved implementation on 2026-11-30 (R0
 
 ### Stage E - other docs
 
-- [ ] E01 - Fix F8 and F9. Module tables and cited paths match the code, and `docs/README.md` is a grouped index of current docs.
-- [ ] E02 - Fix F10 as decided in Q5. Use `git mv` and update incoming and outgoing links. Dated text is otherwise unchanged.
-- [ ] E03 - Add a Vitest check for local links, heading anchors and index entries in current docs, using existing dependencies. It ignores placeholders and links inside code. Fix F11, and show that a broken link, a broken anchor and a missing index entry each make it fail.
+- [x] E01 - Fix F8 and F9. Module tables and cited paths match the code, and `docs/README.md` is a grouped index of current docs. See the [stage E evidence](milestone-41-consistency-cleanup-evidence.md#stage-e-other-docs-2026-11-30).
+- [x] E02 - Fix F10 as decided in Q5. Use `git mv` and update incoming and outgoing links. Dated text is otherwise unchanged. See the [stage E evidence](milestone-41-consistency-cleanup-evidence.md#stage-e-other-docs-2026-11-30).
+- [x] E03 - Add a Vitest check for local links, heading anchors and index entries in current docs, using existing dependencies. It ignores placeholders and links inside code. Fix F11, and show that a broken link, a broken anchor and a missing index entry each make it fail. See the [stage E evidence](milestone-41-consistency-cleanup-evidence.md#stage-e-other-docs-2026-11-30).
 
 ### Stage F - proof and close
 

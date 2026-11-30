@@ -1,6 +1,6 @@
 # Notion export: Heading 2 days instead of daily toggles
 
-Status: Draft for owner review (2026-11-07)
+Status: Archived (implemented 2026-11-07)
 
 ## Intent
 

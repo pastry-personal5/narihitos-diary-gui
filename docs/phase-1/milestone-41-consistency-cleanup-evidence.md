@@ -167,3 +167,21 @@ No old build was run. The tests stand in for one.
 | Synthetic smokes: Candidate review and AI Agent | Both pass. Each script built its own server and fake AI command line before it ran. |
 
 There are three new Rust tests: one for the status response, one for unknown capability names and one for the old route. **Not checked yet:** whether the built app shows the tooltip while Review candidate is off (F03).
+
+## Stage E: other docs (2026-11-30)
+
+### Changes
+
+- **E01:** `architecture.md` describes the current modules, including `composition.ts`, and names the tests that check its import rules. `product-behavior.md` was fixed in stage A. `docs/README.md` is a short index grouped by purpose. Before it was shortened, a check listed the archived docs that the phase plan does not lead to, directly or through other archived docs. There were 11: the index links to five, and to the README for the other six, which are old prompt templates.
+- **Paths and names:** file paths written as code in the top-level docs (except `decisions.md`), architecture docs, `README.md`, `AGENTS.md` and prompt README were checked. The check found no incorrect source path. The Candidate review section in `editing-and-agents.md` still used two old module names, one old type name and one old method name from before stage B. They are fixed.
+- **E02:** `git mv` moved 16 files to the archive: the M26, M27, M28, M37, M39 and M40 plans, and the two Notion plans and their specs. A script used the Markdown parser's link positions to update links to and from them, and found none that were already broken. In the moved files, only links and status lines changed: M26 and M27 now say `Done`, and the Notion plans and specs say `Archived`. The story doodle prompt now has a status, a summary and an index entry.
+- **E03:** `scripts/docs-check.mjs` and `tests/docs.test.js` check local links, heading anchors and index entries with `@lezer/markdown`, which the project already used. The check covers Markdown and HTML links, and reports unquoted HTML links and undefined link labels. It ignores code, does not check links inside archived files, and does check links from current docs to them. File names must match in letter case, which macOS does not require. Links into a Git submodule are checked only when it is checked out. This was added after a check of the staged files, without submodules, reported ten working research links as broken. The indexing rule in `development-process.md` is updated.
+- **F11:** the changelog now links to the M37 owner decisions.
+
+### Proof
+
+Before the fixes, the check of the real docs failed with three reports: the F11 anchor, the missing index entry for the story doodle prompt, and the HTML image in `README.md`. The first two were real problems. The check now follows HTML links, so the image passes. A separate test has a broken link, two broken anchors in the same file, a broken anchor into the archive and a missing index entry, and expects each to be reported. All six docs tests pass, as do the architecture and boundary tests (25 in total).
+
+### Not changed
+
+Some API and design names in the architecture docs do not match the code, such as `generate_candidates` (the command is `start_generation`), `get_transient_result`, `agent_delta` and `AuthenticId`. The 19 that were checked were not in the code at `3e3a28a` either, so M41 did not cause this. E01 covers module tables and paths, not these contracts. Updating them means deciding, for each one, whether the design or the code is right. This is for the owner to decide (F06).

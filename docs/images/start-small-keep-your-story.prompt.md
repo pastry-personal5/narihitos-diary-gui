@@ -1,5 +1,9 @@
 # Story doodle generation
 
+Status: Active
+
+How the image in the project README was made.
+
 Tool: built-in `image_gen`.
 
 Asset: `start-small-keep-your-story.png`.

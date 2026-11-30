@@ -2,7 +2,7 @@
 
 Status: Active
 
-This is the target architecture for Narihito's Diary, the GUI, using Clean Architecture. It defines a personal, local macOS application; implementation and runtime acceptance remain separate from this design.
+This is the architecture of Narihito's Diary, the GUI, a personal, local macOS application that uses Clean Architecture. The [phase plan](phase-1/phase-1.md) records what has been built and accepted.
 
 ## Constraints and document map
 
@@ -66,7 +66,7 @@ The CLI is trusted under the owner's account policy. Filtering the app's prompt/
 
 ## Component allocation
 
-Proposed module locations are a scaffold contract, not a repository restructure already performed:
+These are the current modules. Tests enforce the Rust crate dependencies and the client import rules:
 
 | Location                                | Responsibility and dependency constraints                                                                                                                     |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -77,12 +77,13 @@ Proposed module locations are a scaffold contract, not a repository restructure 
 | `src-tauri/crates/diary-api`            | HTTP/SSE DTO conversion, auth/session admission and error mapping; depends on application                                                                     |
 | `src-tauri/crates/diary-server`         | Server executable and composition root                                                                                                                        |
 | `src-tauri/src`                         | Tauri client composition, narrow HTTP bridge, shutdown handshake and native symbols; no server/domain implementation                                          |
+| `src/main.tsx`, `src/composition.ts`    | Client composition root: the only files that connect every layer                                                                                              |
 | `src/application`                       | Client reducers, save/review/session state machines, command registry and typed bridge interface                                                              |
 | `src/adapters`                          | Tauri invocations, channel subscription and DTO validation                                                                                                    |
 | `src/editor`                            | Dedicated CodeMirror state/view/extensions and transaction translation                                                                                        |
 | `src/components`                        | React layout and accessible controls from the canonical [containment model](ux-information-architecture.md)                                                   |
 
-Use a Cargo workspace rooted at `src-tauri/Cargo.toml` whose default members include the client, server and all Rust crates. This preserves the existing gate command paths while covering the server. Feature code never imports a reference submodule or a transport adapter from the domain/application crates. Architectural tests should reject forbidden dependencies and verify both binaries are included in gate coverage.
+Use a Cargo workspace rooted at `src-tauri/Cargo.toml` whose default members include the client, server and all Rust crates. This preserves the existing gate command paths while covering the server. Feature code never imports a reference submodule or a transport adapter from the domain/application crates. `tests/architecture.test.js` checks Rust crate dependencies, workspace members and command permissions. `tests/frontend-boundaries.test.js` checks client imports.
 
 ## Principal data flow
 

@@ -1,12 +1,12 @@
 # P1-M26: iCloud export overview
 
-Status: Delivered (2026-11-07)
+Status: Done (2026-11-07)
 
 Register a real macOS File Provider adapter behind the P1-M25 `ExportAdapter` port, add the deferred recovery paths (export cancel, clear or abandon an `uncertain` export) and a minimal Export UI. The [work plan](milestone-26-icloud-export-architecture.md) defines stages and scenarios. This plan does not certify runtime behavior; real iCloud Drive proof is carried to P1-M64.
 
 ## Entry conditions
 
-P1-M25 is delivered ([overview](../archive/milestones/p1-m25/milestone-25-export-coordination-overview.md)). Follow [iCloud projection](../architecture/configuration-and-exports.md#icloud-projection), [Export input and shared reconciliation](../architecture/configuration-and-exports.md#export-input-and-shared-reconciliation), [UX](../ux-gui.md) export status, and [handoff](implementation-handoff.md) E7.
+P1-M25 is delivered ([overview](../p1-m25/milestone-25-export-coordination-overview.md)). Follow [iCloud projection](../../../architecture/configuration-and-exports.md#icloud-projection), [Export input and shared reconciliation](../../../architecture/configuration-and-exports.md#export-input-and-shared-reconciliation), [UX](../../../ux-gui.md) export status, and [handoff](../../../phase-1/implementation-handoff.md) E7.
 
 ## Owner decisions (2026-11-07)
 
@@ -39,7 +39,7 @@ Check only when evidence exists.
 
 ### Plan review
 
-- [x] R01 - Owner answered O1-O6 and Q1-Q3 (recorded above); changelog and AGENTS.md entries still to add. Evidence: Owner answered O1-O6 and Q1-Q3 (recorded above and in the [changelog](changelog.md)); AGENTS.md entry added.
+- [x] R01 - Owner answered O1-O6 and Q1-Q3 (recorded above); changelog and AGENTS.md entries still to add. Evidence: Owner answered O1-O6 and Q1-Q3 (recorded above and in the [changelog](../../../phase-1/changelog.md)); AGENTS.md entry added.
 - [x] R02 - Plan checked against current code (2026-11-07); corrections are in the [work plan](milestone-26-icloud-export-architecture.md#plan-review-corrections-2026-11-07).
 
 ### Stage A - adapter

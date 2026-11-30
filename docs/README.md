@@ -2,156 +2,75 @@
 
 Status: Active
 
-- [Example global config](global_config_example.yaml): placeholder-only schema 1 sample, parsed by a config test.
+Current documents, grouped by purpose. Read only the one you need. The [phase plan](phase-1/phase-1.md) links to finished milestones. The rules for writing docs are in the [development process](development-process.md#documentation-rules).
 
-- [P1-M36 Illustrated diary Notion upload](archive/milestones/p1-m36/milestone-36-illustrated-notion-upload-overview.md) ([work plan](archive/milestones/p1-m36/milestone-36-illustrated-notion-upload-architecture.md)): Done: separate roots, bounded JPEG snapshots, ordered stable day pages and hosted-byte drift detection; fake/server/native/live acceptance, full gate and refreshed ordinary release evidence.
+## Product and UX
 
-- [M34 creation evidence](archive/milestones/p1-m34/milestone-34-illustrated-diary-evidence.md): synthetic server proof, focused regression coverage and isolated xpp8 + Krea 2 creation.
+- [Product behavior](product-behavior.md): what the app does and deliberately does not do.
+- [User guide](user-guide.md): how to use the app.
+- [UX terms](ux-terms.md): the names used in the app and, where needed, in code.
+- [UX information architecture](ux-information-architecture.md): where things are and how to reach them.
+- [UX GUI](ux-gui.md): interaction, states, focus, messages and visual rules.
 
-- [Atomic Editor research](research/atomic-editor.md): P1-M34/M35 source review of inline Markdown, local photos, immutable reading mode and proposed integration.
+## Architecture
 
-- [Version v1.0.0 release note](release-notes-v1.0.0.md): user-facing summary,
-  availability and qualification limits for the first personal release.
-
-- P1-M33 to P1-M35 Illustrated diary (Done): [image engines](archive/milestones/p1-m33/milestone-33-image-engines-overview.md) ([work plan](archive/milestones/p1-m33/milestone-33-image-engines-architecture.md)), [format and creation](archive/milestones/p1-m34/milestone-34-illustrated-diary-overview.md) ([work plan](archive/milestones/p1-m34/milestone-34-illustrated-diary-architecture.md)), [GUI](archive/milestones/p1-m35/milestone-35-illustrated-diary-gui-overview.md) ([work plan](archive/milestones/p1-m35/milestone-35-illustrated-diary-gui-architecture.md), [evidence](archive/milestones/p1-m35/milestone-35-illustrated-diary-gui-evidence.md)).
-
-- [Paragraph review module boundaries](architecture/paragraph-review.md): application policy, AI/editor ports, composition, conversation ownership and future extension guidance.
-
-- [P1-M64 caret paragraph review](phase-1/milestone-64-paragraph-review-overview.md) ([work plan](phase-1/milestone-64-paragraph-review-architecture.md)): focused Draft paragraph AI suggestion, guarded Accept/Reject and isolated chat lifecycle.
-
-- [P1-M64 Draft candidate table](phase-1/milestone-64-draft-candidate-table-overview.md) ([work plan](phase-1/milestone-64-draft-candidate-table-architecture.md)): four-column table matching the Snippet tab, with Style label, bitmap Info/Style description and bitmap Open in Tabbed Editor actions; implemented with the full gate passing; narrow-Explorer visual evidence pending.
-- [P1-M37 job registry refactoring](phase-1/milestone-37-job-registry-overview.md) ([work plan](phase-1/milestone-37-job-registry-architecture.md)): Done: job kind/origin inside the server, one dispatch and four file splits; no contract change.
-- [P1-M39 job contract additions](phase-1/milestone-39-job-additions-overview.md) ([work plan](phase-1/milestone-39-job-additions-architecture.md)): Done 2026-11-16: job kind and origin in the contract and client; before M38.
-- [M38 implementation evidence](archive/milestones/p1-m38/milestone-38-job-lanes-evidence.md): automated lane, candidate-store, picker and smoke proof.
-- [P1-M38 job lanes and Illustrated photo candidates](archive/milestones/p1-m38/milestone-38-job-lanes-overview.md) ([work plan](archive/milestones/p1-m38/milestone-38-job-lanes-architecture.md)): Done 2026-11-16: agent/image queues and per-slot photo candidates with pick and re-roll.
-- [P1-M40 job GUI](phase-1/milestone-40-job-gui-overview.md) ([work plan](phase-1/milestone-40-job-gui-architecture.md)): Planned: Activities lists every job kind by lane with Cancel, Open origin and View results; after M38.
-- [P1-M41 consistency cleanup](phase-1/milestone-41-consistency-cleanup-overview.md) ([work plan](phase-1/milestone-41-consistency-cleanup-architecture.md), [evidence](phase-1/milestone-41-consistency-cleanup-evidence.md), [owner review](phase-1/milestone-41-consistency-cleanup-review.md)): Active: align the UX docs, canonical terms and code, then clean up module boundaries.
-- [Phase 2 ideas](phase-2-ideas.md): initial non-binding ideas for Diary v2.0.0; scheduling and milestones are deferred.
-- [P1-M31 Generate, Chat and Review progress](archive/milestones/p1-m31/milestone-31-review-progress-overview.md): completed extension of profile-controlled progress to paragraph review and preparation notices.
-- [P1-M31 AI Agent progress follow-up](archive/milestones/p1-m31/milestone-31-agent-progress-overview.md) ([work plan](archive/milestones/p1-m31/milestone-31-agent-progress-architecture.md)): done; per-profile, default-on Global Messages progress for ongoing request/response turns every two seconds.
-- [P1-M31 text-only snippet follow-up](archive/milestones/p1-m31/milestone-31-text-only-snippets-overview.md) ([work plan](archive/milestones/p1-m31/milestone-31-text-only-snippets-architecture.md)): done; schema 2 import and guarded Source Save, verified by producer round trips and the full gate.
-- [P1-M31 changeability refactoring tasks](archive/milestones/p1-m31/milestone-31-changeability-overview.md) ([work plan](archive/milestones/p1-m31/milestone-31-changeability-architecture.md)): done; injected editor ports, source mutation policy, application workflows/actions and dependency enforcement, with the full gate and eight synthetic/native smokes passing.
-- [P1-M25 export review follow-up](archive/milestones/p1-m25/milestone-25-export-review-overview.md): ordering, confirmation idempotency and destination binding regression fixes.
-- [P1-M29 Owner-requested revisions](archive/milestones/p1-m29/milestone-29-owner-requested-revisions-overview.md) ([work plan](archive/milestones/p1-m29/milestone-29-owner-requested-revisions-architecture.md)): done; all recorded requests, full gate, browser visual checks and live Notion heading/reorder proof pass.
-- Notion day layout (P1-M29): design [heading days](superpowers/specs/2026-11-07-notion-heading-days-design.md) ([plan](superpowers/plans/2026-11-07-notion-heading-days.md)) and [automatic reorder](superpowers/specs/2026-11-07-notion-reorder-days-design.md) ([plan](superpowers/plans/2026-11-07-notion-reorder-days.md)).
-- [P1-M28 Simple refactoring](phase-1/milestone-28-simple-refactoring-overview.md) ([work plan](phase-1/milestone-28-simple-refactoring-architecture.md)): completed split of oversized modules, lint-suppression root causes and duplicate helpers, behavior-preserving.
-- [P1-M27 Notion export](phase-1/milestone-27-notion-export-overview.md) ([work plan](phase-1/milestone-27-notion-export-architecture.md)): Notion adapter with insert-then-delete replace, an in-memory fake service matrix and a passed live round trip on a throwaway page.
-- [P1-M26 iCloud export](phase-1/milestone-26-icloud-export-overview.md) ([work plan](phase-1/milestone-26-icloud-export-architecture.md)): real File Provider adapter, export cancel, uncertain clear/abandon and a minimal Export UI; includes the implementation review and regression evidence.
-
-This index lists the design and process docs, one line each. Read only the doc you need. The rules for writing docs are in the [development process](development-process.md#documentation-rules).
-
-- [P1-M25 overview/checklist](archive/milestones/p1-m25/milestone-25-export-coordination-overview.md) and [work plan](archive/milestones/p1-m25/milestone-25-export-coordination-architecture.md): delivered export snapshot, receipts, reservations and confirmation steps against a fault-injection fake destination; no UI, no real iCloud/Notion.
-- [P1-M24 overview/checklist](archive/milestones/p1-m24/milestone-24-paragraph-review-overview.md) and [work plan](archive/milestones/p1-m24/milestone-24-paragraph-review-architecture.md): completed paragraph review and acceptance (unified-merge-style GUI, durable per-paragraph accepts), automated tests, synthetic built-server smoke, full gate and the P1-M64 packaged-evidence handoff.
-- [P1-M24 open review findings](archive/milestones/p1-m24/milestone-24-open-review-findings.md): historical post-delivery issues; owner-approved M64 fixes and regression evidence are recorded in the [release ledger](phase-1/milestone-64-release-evidence.md#implementation-review-follow-up).
-
-- [P1-M23 overview/checklist](archive/milestones/p1-m23/milestone-23-background-ai-activity-results-overview.md) and [work plan](archive/milestones/p1-m23/milestone-23-background-ai-activity-results-architecture.md): completed shared AI activity/results, live-session discovery/reconciliation, passing automated acceptance/full gate and explicit P1-M64 packaged evidence handoff.
-
-- [P1-M22 code review](archive/milestones/p1-m22/milestone-22-review-overview.md): follow-up findings, fixes, regression tests and validation.
-
-| Doc                                                                                                                                                                                | What it covers                                                                                                                        |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [roadmap.md](roadmap.md)                                                                                                                                                           | Active phase and milestone order; Phase 1 targets Diary v1.0.0.                                                                       |
-| [development-process.md](development-process.md)                                                                                                                                   | Phases, milestones, IDs (`P1-M2`), definition of done, where plans live, and doc status values.                                       |
-| [contribution-guide.md](contribution-guide.md)                                                                                                                                     | Local setup, required validation, commit message style, and pull request conventions.                                                 |
-| [decisions.md](decisions.md)                                                                                                                                                       | Owner-decision log and open questions (moved from AGENTS.md).                                                                         |
-| [user-guide.md](user-guide.md)                                                                                                                                                     | What the app does today (moved from README.md).                                                                                       |
-| [smoke-tests.md](smoke-tests.md)                                                                                                                                                   | Built-binary smoke scripts and the log trace command.                                                                                 |
-| [product-behavior.md](product-behavior.md)                                                                                                                                         | Product scope: what the app does and what it deliberately does not do.                                                                |
-| [architecture.md](architecture.md)                                                                                                                                                 | Clean Architecture overview, inward dependencies, process/component diagrams and principal data flow.                                 |
-| [architecture/api-and-processes.md](architecture/api-and-processes.md)                                                                                                             | Shell launch, discovery/auth, typed Tauri permissions, HTTP/SSE, jobs, revisions and errors.                                          |
-| [architecture/domain-and-persistence.md](architecture/domain-and-persistence.md)                                                                                                   | Domain types, workspace/Markdown/SQLite schemas, autosave, locks, authority and recovery.                                             |
-| [architecture/sources-and-dates.md](architecture/sources-and-dates.md)                                                                                                             | Path identity, source parsing/mutation/Trash, timestamp resolution and captured-zone calendar rules.                                  |
-| [architecture/editing-and-agents.md](architecture/editing-and-agents.md)                                                                                                           | Editor state, deterministic paragraph review, transient chat/candidates, CLI/Apple Foundation Models adapters and prompt loading.     |
-| [architecture/ai-job-experience.md](architecture/ai-job-experience.md)                                                                                                             | Nonblocking AI jobs, toolbar/inline progress, delay and connection feedback, cancellation, streaming and in-app completion.           |
-| [assets/prompts/README.md](../assets/prompts/README.md)                                                                                                                            | Required agent-type prompt layout, front matter/substitution contract, existing Apple/Codex templates and acceptance gaps.            |
-| [architecture/logging.md](architecture/logging.md)                                                                                                                                 | Server/client log locations, daily rotation, 3-day retention and redaction.                                                           |
-| [architecture/keyboard-shortcuts.md](architecture/keyboard-shortcuts.md)                                                                                                           | GUI action registry, factory-default shortcuts and the Settings Keyboard Shortcuts table.                                             |
-| [architecture/user-settings.md](architecture/user-settings.md)                                                                                                                     | Persistent GUI-editable `user_settings.json`, separate from the private YAML config.                                                  |
-| [architecture/configuration-and-exports.md](architecture/configuration-and-exports.md)                                                                                             | Private YAML, iCloud/Notion reconciliation, versions, native SF Symbols and dependency candidates.                                    |
-| [ux-terms.md](ux-terms.md)                                                                                                                                                         | Canonical component names for UI text, with their code-facing identifiers.                                                            |
-| [ux-information-architecture.md](ux-information-architecture.md)                                                                                                                   | The Standard Layout: how the app's components contain one another.                                                                    |
-| [ux-gui.md](ux-gui.md)                                                                                                                                                             | Target navigation, saves/review/export feedback, keyboard/accessibility and native acceptance scenarios.                              |
-| [phase-1/phase-1.md](phase-1/phase-1.md)                                                                                                                                           | Phase 1 (Diary v1.0.0): goal, exit criteria and P1-M1–P1-M64 milestone themes and order.                                              |
-| [phase-1/changelog.md](phase-1/changelog.md)                                                                                                                                       | Phase 1 decisions and plan changes.                                                                                                   |
-| [archive/milestones/p1-m1/milestone-01-research-overview.md](archive/milestones/p1-m1/milestone-01-research-overview.md)                                                           | P1-M1 research items R1–R14, evidence register, decision blockers, research sequence, and completion checklists.                      |
-| [archive/milestones/p1-m2/milestone-02-architecture-overview.md](archive/milestones/p1-m2/milestone-02-architecture-overview.md)                                                   | Completed P1-M2 checklist, configuration/agent/prompt clarifications, review/AI design, requirement audit and documentation evidence. |
-| [archive/milestones/p1-m2/milestone-02-architecture-architecture.md](archive/milestones/p1-m2/milestone-02-architecture-architecture.md)                                           | P1-M2 design work plan and completed owner clarifications/review; implementation handoff stays separate.                              |
-| [phase-1/milestone-02-owner-decisions.md](phase-1/milestone-02-owner-decisions.md)                                                                                                 | P1-M2 owner interview decisions D01–D17, superseded research proposals, and delegated design authority.                               |
-| [phase-1/milestone-02-architecture-review.md](phase-1/milestone-02-architecture-review.md)                                                                                         | P1-M2 architecture review findings/fixes, acceptance mapping and resolved writing-language, creation and background-AI interview.     |
-| [phase-1/implementation-handoff.md](phase-1/implementation-handoff.md)                                                                                                             | D01–D17 coverage and unverified capability gates mapped to P1-M3–P1-M64 themes.                                                       |
-| [phase-1/milestone-03-scaffolding-overview.md](archive/milestones/p1-m3/milestone-03-scaffolding-overview.md)                                                                      | P1-M3 entry/scope, numbered acceptance checklist, evidence record and full six-command gate; Done and archived.                       |
-| [phase-1/milestone-03-scaffolding-architecture.md](archive/milestones/p1-m3/milestone-03-scaffolding-architecture.md)                                                              | Scaffold modules/command subset, approval/sequencing, storage and fixture boundaries, acceptance matrix and packaged macOS procedure. |
-| [phase-1/milestone-04-diagnostic-logging-overview.md](archive/milestones/p1-m4/milestone-04-diagnostic-logging-overview.md)                                                        | P1-M4 scope, L01–L13 checklist and evidence record for diagnostic logging and the redacted debugging trace.                           |
-| [phase-1/milestone-04-diagnostic-logging-architecture.md](archive/milestones/p1-m4/milestone-04-diagnostic-logging-architecture.md)                                                | P1-M4 work plan: typed log model, store, worker, client command, trace reader, acceptance matrix and plan review.                     |
-| [archive/milestones/p1-m5/milestone-05-workspace-durable-operations-overview.md](archive/milestones/p1-m5/milestone-05-workspace-durable-operations-overview.md)                   | P1-M5 scope, W01–W12 checklist and evidence record for workspace initialization and durable operations                                |
-| [archive/milestones/p1-m5/milestone-05-workspace-durable-operations-architecture.md](archive/milestones/p1-m5/milestone-05-workspace-durable-operations-architecture.md)           | P1-M5 work plan: tasks, placement, acceptance matrix and limits                                                                       |
-| [archive/milestones/p1-m6/milestone-06-authentic-persistence-overview.md](archive/milestones/p1-m6/milestone-06-authentic-persistence-overview.md)                                 | P1-M6 scope, A01–A14 checklist and evidence                                                                                           |
-| [archive/milestones/p1-m6/milestone-06-authentic-persistence-architecture.md](archive/milestones/p1-m6/milestone-06-authentic-persistence-architecture.md)                         | P1-M6 work plan: tasks, placement, open questions, acceptance matrix                                                                  |
-| [archive/milestones/p1-m7/milestone-07-authentic-editing-overview.md](archive/milestones/p1-m7/milestone-07-authentic-editing-overview.md)                                         | P1-M7 scope, B01–B13 checklist and evidence                                                                                           |
-| [archive/milestones/p1-m7/milestone-07-authentic-editing-architecture.md](archive/milestones/p1-m7/milestone-07-authentic-editing-architecture.md)                                 | P1-M7 work plan: tasks, placement, questions, acceptance matrix                                                                       |
-| [archive/milestones/p1-m8/milestone-08-settings-reload-overview.md](archive/milestones/p1-m8/milestone-08-settings-reload-overview.md)                                             | P1-M8 scope, S01–S10 checklist and evidence                                                                                           |
-| [archive/milestones/p1-m8/milestone-08-settings-reload-architecture.md](archive/milestones/p1-m8/milestone-08-settings-reload-architecture.md)                                     | P1-M8 work plan: tasks, owner questions, acceptance matrix                                                                            |
-| [archive/prompts/README.md](archive/prompts/README.md)                                                                                                                             | Archived legacy prompt templates retired in P1-M16                                                                                    |
-| [archive/milestones/p1-m12/milestone-12-command-palette-shortcuts-overview.md](archive/milestones/p1-m12/milestone-12-command-palette-shortcuts-overview.md)                       | P1-M12 scope, K01–K10 checklist and evidence                                                                                          |
-| [archive/milestones/p1-m12/milestone-12-command-palette-shortcuts-architecture.md](archive/milestones/p1-m12/milestone-12-command-palette-shortcuts-architecture.md)               | P1-M12 work plan: registry, dispatcher, palette, Settings table, tests and owner question                                             |
-| [archive/milestones/p1-m13/milestone-13-native-symbols-accessibility-overview.md](archive/milestones/p1-m13/milestone-13-native-symbols-accessibility-overview.md)                 | P1-M13 scope, S01–S10 checklist and evidence                                                                                          |
-| [archive/milestones/p1-m13/milestone-13-native-symbols-accessibility-architecture.md](archive/milestones/p1-m13/milestone-13-native-symbols-accessibility-architecture.md)         | P1-M13 work plan: get_symbol, Symbol component, accessibility audit, tests                                                            |
-| [archive/milestones/p1-m14/milestone-14-producer-compatible-source-saves-overview.md](archive/milestones/p1-m14/milestone-14-producer-compatible-source-saves-overview.md)         | P1-M14 scope, C01–C14 checklist and evidence                                                                                          |
-| [archive/milestones/p1-m14/milestone-14-producer-compatible-source-saves-architecture.md](archive/milestones/p1-m14/milestone-14-producer-compatible-source-saves-architecture.md) | P1-M14 work plan: producer findings, owner questions, design, tasks and tests                                                         |
-| [archive/milestones/p1-m16/milestone-16-agent-contracts-prompt-assets-overview.md](archive/milestones/p1-m16/milestone-16-agent-contracts-prompt-assets-overview.md)               | P1-M16 scope, C01–C16 checklist and evidence                                                                                          |
-| [archive/milestones/p1-m16/milestone-16-agent-contracts-prompt-assets-architecture.md](archive/milestones/p1-m16/milestone-16-agent-contracts-prompt-assets-architecture.md)       | P1-M16 work plan: findings, owner decisions, design, tasks and tests                                                                  |
-| [archive/milestones/p1-m17/milestone-17-cli-supervision-codex-adapter-overview.md](archive/milestones/p1-m17/milestone-17-cli-supervision-codex-adapter-overview.md)               | P1-M17 scope, C01–C15 checklist, gate and evidence record                                                                             |
-| [archive/milestones/p1-m17/milestone-17-cli-supervision-codex-adapter-architecture.md](archive/milestones/p1-m17/milestone-17-cli-supervision-codex-adapter-architecture.md)       | P1-M17 work plan: findings, owner decisions, supervisor, Codex adapter, profile status, tests                                         |
-| [archive/milestones/p1-m18/milestone-18-claude-code-adapter-overview.md](archive/milestones/p1-m18/milestone-18-claude-code-adapter-overview.md)                                   | P1-M18 scope, C01–C12 checklist, gate and evidence record                                                                             |
-| [archive/milestones/p1-m18/milestone-18-claude-code-adapter-architecture.md](archive/milestones/p1-m18/milestone-18-claude-code-adapter-architecture.md)                           | P1-M18 work plan: findings, owner questions, shared host, Claude adapter, tests                                                       |
-| [archive/milestones/p1-m19/milestone-19-qwen-code-adapter-overview.md](archive/milestones/p1-m19/milestone-19-qwen-code-adapter-overview.md)                                       | P1-M19 scope, C01–C12 checklist, gate and evidence record                                                                             |
-| [archive/milestones/p1-m19/milestone-19-qwen-code-adapter-architecture.md](archive/milestones/p1-m19/milestone-19-qwen-code-adapter-architecture.md)                               | P1-M19 work plan: findings, owner questions, Qwen adapter, tests                                                                      |
-| [phase-1/milestone-09-source-reading-overview.md](archive/milestones/p1-m9/milestone-09-source-reading-overview.md)                                                                | Completed P1-M9 read-only adapter/scan checklist, gate and evidence limits                                                            |
-| [phase-1/milestone-09-source-reading-architecture.md](archive/milestones/p1-m9/milestone-09-source-reading-architecture.md)                                                        | Archived P1-M9 work plan: owner approvals, acceptance matrix and departures                                                           |
-| [phase-1/milestone-10-civil-date-imports-overview.md](archive/milestones/p1-m10/milestone-10-civil-date-imports-overview.md)                                                       | P1-M10 scope, D01–D09 checklist and date-import acceptance evidence                                                                   |
-| [phase-1/milestone-10-civil-date-imports-architecture.md](archive/milestones/p1-m10/milestone-10-civil-date-imports-architecture.md)                                               | P1-M10 work plan: approved O1–O3, tasks, acceptance matrix and implementation departures                                              |
-| [research/agent-assisted-diary-composition.md](research/agent-assisted-diary-composition.md)                                                                                       | P1-M1 R5 findings: Codex, Claude Code, and Qwen Code as agents: profiles, chat, draft candidates, confinement, and failure handling.  |
-| [research/source-formats-and-prior-art.md](research/source-formats-and-prior-art.md)                                                                                               | R1/R2: sample schema inventory, UTC layout, identity/import policies, reuse map, source-inspected risks, and licenses.                |
-| [research/date-and-time.md](research/date-and-time.md)                                                                                                                             | R8: captured import timezone, stable diary dates, UTC scan bounds, library options, and synthetic boundary evidence.                  |
-| [research/storage-and-asset-lifecycle.md](research/storage-and-asset-lifecycle.md)                                                                                                 | R3/R12: single Authentic-file autosave, history/index alternatives, storage metadata, watching, and recovery.                         |
-| [research/tauri-macos-and-validation.md](research/tauri-macos-and-validation.md)                                                                                                   | R4/R14: permissions, commands/channels, process supervision, packaged macOS validation, and delivery options.                         |
-| [research/export-config-and-versioning.md](research/export-config-and-versioning.md)                                                                                               | R6/R9/R11: iCloud/Notion recovery, current API limits, config and secret options, and version consistency.                            |
-| [research/frontend-and-licensing.md](research/frontend-and-licensing.md)                                                                                                           | R7/R10: editor/tab state, layout/calendar options, accessibility evidence, and unresolved SF Symbols clearance.                       |
-| [research/trust-boundaries-and-source-mutations.md](research/trust-boundaries-and-source-mutations.md)                                                                             | R13: data flows, CLI confinement evidence, explicit source edit/delete safety, and feasibility checks.                                |
-
-- [P1-M3 setup inventory](archive/milestones/p1-m3/milestone-03-setup.md): approved setup, environment, initial assembly and evidence.
-
-- [P1-M3 native evidence](archive/milestones/p1-m3/milestone-03-native-evidence.md): packaged main/secondary IPC observations and S09 observations.
-
-- [Third-party notices](../third-party-notices.md): exact resolved dependency inventory, preserved license assets and outstanding notice review.
-
-- [P1-M3 acceptance audit](archive/milestones/p1-m3/milestone-03-acceptance-audit.md): requirement-by-requirement evidence and final audit.
-
-- [P1-M10 import hardening](archive/milestones/p1-m10/milestone-10-import-hardening-overview.md): completed follow-up checklist and durable snapshot/scan/paging regression evidence.
-
-- [P1-M11 Explorer and editor navigation overview](archive/milestones/p1-m11/milestone-11-explorer-navigation-overview.md): completed scope, N01–N12 completion checklist and implementation gate.
-
-- [P1-M11 Explorer and editor navigation work plan](archive/milestones/p1-m11/milestone-11-explorer-navigation-architecture.md): review findings, server calendar/source DTOs, immutable import UI, resource guards, bounded caches and packaged smoke procedure.
-
-- [P1-M15 Source and audio Trash overview](archive/milestones/p1-m15/milestone-15-source-audio-trash-overview.md): archived completion record, native/producer evidence, enabled Narihito scope, verifiable checklist and passing gate.
-
-- [P1-M15 Source and audio Trash work plan](archive/milestones/p1-m15/milestone-15-source-audio-trash-architecture.md): archived implementation plan, ownership/recovery contracts and owner decisions.
-
-| [archive/milestones/p1-m20/milestone-20-apple-foundation-models-adapter-overview.md](archive/milestones/p1-m20/milestone-20-apple-foundation-models-adapter-overview.md) | P1-M20 scope, C01–C20 checklist, gate and evidence record |
-| [archive/milestones/p1-m20/milestone-20-apple-foundation-models-adapter-architecture.md](archive/milestones/p1-m20/milestone-20-apple-foundation-models-adapter-architecture.md) | P1-M20 work plan: abstraction, diagnostics and Apple adapter findings, decisions, tests |
-| [archive/milestones/p1-m21/milestone-21-transient-ai-chat-overview.md](archive/milestones/p1-m21/milestone-21-transient-ai-chat-overview.md) | P1-M21 scope, C01–C17 checklist and gate |
-| [archive/milestones/p1-m21/milestone-21-transient-ai-chat-architecture.md](archive/milestones/p1-m21/milestone-21-transient-ai-chat-architecture.md) | P1-M21 work plan: job layer, chat service, UI findings, decisions, tests |
-| [phase-1/milestone-22-candidate-generation-overview.md](archive/milestones/p1-m22/milestone-22-candidate-generation-overview.md) | P1-M22 completed checklist, final gate, fake-child and live evidence; Qwen exempt |
-| [phase-1/milestone-22-candidate-generation-architecture.md](archive/milestones/p1-m22/milestone-22-candidate-generation-architecture.md) | P1-M22 work plan: generation service, candidate store, routes, UI findings, decisions, tests |
-
-- P1-M29 editor messages follow-up: [overview](archive/milestones/p1-m29/milestone-29-editor-messages-overview.md), [work plan](archive/milestones/p1-m29/milestone-29-editor-messages-architecture.md).
-
-- P1-M30 refactoring (Done): [overview/checklist](archive/milestones/p1-m30/milestone-30-refactoring-overview.md), [work plan](archive/milestones/p1-m30/milestone-30-refactoring-architecture.md). Canonical UX naming, state/lifecycle boundaries and prompt preparation for Phase 2 / v2.0.0.
-
-- [P1-M64 by-human tests](phase-1/milestone-64-by-human-tests.md): repeatable non-gating manual procedures and the owner-reported Qwen Generate Draft, Review Paragraphs and AI Chat completion. By-human execution is exempt from M64/Phase 1 exit gates.
-- P1-M64 personal release qualification (Planned): [overview/checklist](phase-1/milestone-64-personal-release-overview.md), [work plan](phase-1/milestone-64-personal-release-architecture.md). Ordinary release artifacts, E1–E13 coverage, packaged/native/live evidence, preserved exemptions and final acceptance.
-- P1-M64 implemented feature work: Draft candidate table [overview](phase-1/milestone-64-draft-candidate-table-overview.md) and [work plan](phase-1/milestone-64-draft-candidate-table-architecture.md); caret paragraph review [overview](phase-1/milestone-64-paragraph-review-overview.md) and [work plan](phase-1/milestone-64-paragraph-review-architecture.md); [Settings and Status Line checklist](phase-1/milestone-64-status-line-overview.md). Remaining native evidence is consolidated in the release plan.
-
-- [M64 release execution evidence](phase-1/milestone-64-release-evidence.md)
-
+- [Software architecture](architecture.md): dependency rule, processes, modules and data flow.
+- [API and processes](architecture/api-and-processes.md): launch, sign-in between app and server, commands, routes, events and errors.
+- [Domain and persistence](architecture/domain-and-persistence.md): types, files, SQLite, autosave, locks and recovery.
+- [Sources and dates](architecture/sources-and-dates.md): source reading, saving and Trash, timestamps and dates.
+- [Editing and agents](architecture/editing-and-agents.md): editor state, Candidate review, AI Chat, AI Agents and prompt loading.
+- [Paragraph Review module boundaries](architecture/paragraph-review.md): modules, ports and lifecycle.
+- [Background AI job experience](architecture/ai-job-experience.md): queues, progress, cancellation and completion.
 - [Image engines](architecture/image-engines.md): local command contract, configuration and discovery.
+- [Configuration and exports](architecture/configuration-and-exports.md): private config, iCloud and Notion exports, and versions.
+- [User settings](architecture/user-settings.md): settings saved by the app, separate from the private config.
+- [Keyboard shortcuts](architecture/keyboard-shortcuts.md): actions, default shortcuts and their Settings table.
+- [Logging](architecture/logging.md): log locations, rotation, retention and redaction.
+- [Prompt assets](../assets/prompts/README.md): layout, format and current prompts.
+- [Example global config](global_config_example.yaml): placeholder values only; checked by a test.
+
+## Process and decisions
+
+- [Development process](development-process.md): phases, milestones, statuses, definition of done and documentation rules.
+- [Contribution guide](contribution-guide.md): setup, required checks, code conventions and commit messages.
+- [Smoke tests](smoke-tests.md): smoke scripts and the log trace command.
+- [Decisions](decisions.md): owner decisions and open questions.
+
+## Plans
+
+- [Roadmap](roadmap.md): the active phase and milestone order.
+- [Phase 1](phase-1/phase-1.md): goal, exit criteria and every milestone.
+- [Phase 1 changelog](phase-1/changelog.md): decisions and plan changes.
+- P1-M41 consistency cleanup: [overview](phase-1/milestone-41-consistency-cleanup-overview.md), [work plan](phase-1/milestone-41-consistency-cleanup-architecture.md), [evidence](phase-1/milestone-41-consistency-cleanup-evidence.md) and [owner review](phase-1/milestone-41-consistency-cleanup-review.md).
+- [Phase 2 ideas](phase-2-ideas.md): not scheduled or approved.
+
+## Release (P1-M64)
+
+- Release qualification: [overview](phase-1/milestone-64-personal-release-overview.md), [work plan](phase-1/milestone-64-personal-release-architecture.md) and [evidence](phase-1/milestone-64-release-evidence.md).
+- [By-human tests](phase-1/milestone-64-by-human-tests.md): optional manual checks and what was observed.
+- Draft candidate table: [overview](phase-1/milestone-64-draft-candidate-table-overview.md) and [work plan](phase-1/milestone-64-draft-candidate-table-architecture.md).
+- Paragraph Review: [overview](phase-1/milestone-64-paragraph-review-overview.md) and [work plan](phase-1/milestone-64-paragraph-review-architecture.md).
+- [Settings and status line](phase-1/milestone-64-status-line-overview.md).
+- [Version 1.0.0 release note](release-notes-v1.0.0.md).
+- [Third-party notices](../third-party-notices.md).
+
+## Research
+
+Findings and proposals, not decisions.
+
+- [AI Agents for drafting and chat](research/agent-assisted-diary-composition.md)
+- [Atomic Editor](research/atomic-editor.md)
+- [Date and time](research/date-and-time.md)
+- [Export, configuration and versions](research/export-config-and-versioning.md)
+- [Frontend and licensing](research/frontend-and-licensing.md)
+- [Source formats and prior art](research/source-formats-and-prior-art.md)
+- [Storage and asset lifecycle](research/storage-and-asset-lifecycle.md)
+- [Tauri, macOS and validation](research/tauri-macos-and-validation.md)
+- [Trust boundaries and source changes](research/trust-boundaries-and-source-mutations.md)
+
+## Records
+
+- P1-M2: [owner decisions](phase-1/milestone-02-owner-decisions.md) and [architecture review](phase-1/milestone-02-architecture-review.md).
+- [Phase 1 implementation handoff](phase-1/implementation-handoff.md): how the P1-M2 decisions map to milestones.
+- [Story doodle prompt](images/start-small-keep-your-story.prompt.md): how the README image was made.
+- Archived, and not linked from the phase plan: [M25 export review](archive/milestones/p1-m25/milestone-25-export-review-overview.md), [M31 text-only snippets work plan](archive/milestones/p1-m31/milestone-31-text-only-snippets-architecture.md), Notion plans for [heading days](archive/superpowers/plans/2026-11-07-notion-heading-days.md) and [automatic reorder](archive/superpowers/plans/2026-11-07-notion-reorder-days.md), and [old prompt templates](archive/prompts/README.md).

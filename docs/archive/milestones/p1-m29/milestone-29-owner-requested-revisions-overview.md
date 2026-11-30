@@ -6,7 +6,7 @@ Collect and deliver the owner's requested bug fixes, UX fixes, GUI fixes, behavi
 
 ## Entry conditions
 
-P1-M28 is Done ([overview](../../../phase-1/milestone-28-simple-refactoring-overview.md)). Decided items in [AGENTS.md](../../../../AGENTS.md) need explicit owner approval before a request changes them.
+P1-M28 is Done ([overview](../p1-m28/milestone-28-simple-refactoring-overview.md)). Decided items in [AGENTS.md](../../../../AGENTS.md) need explicit owner approval before a request changes them.
 
 ## How requests are recorded
 
@@ -21,9 +21,9 @@ P1-M28 is Done ([overview](../../../phase-1/milestone-28-simple-refactoring-over
 - **T03 (owner, 2026-11-07):** Neutral gray surfaces with no green tint, referenced from the owner's VS Code dark theme screenshot (blue accent). Palette approved in chat and recorded in [ux-gui.md](../../../ux-gui.md).
 - **T05 (owner, 2026-11-07):** Settings panes use cards. Agent profiles are checked in the background from launch (first at launch, then 15 s doubling, capped at 1 h, per profile, for the whole session) and shown in a table with SF Symbols; an Advanced card lists what blocks Chat and Generate. The owner approved the background polling.
 
-- **T13–T16 (owner, 2026-11-07):** The Notion export shows each day as a Heading 2 titled `YYYY-MM-DD (WED)` followed by ordinary paragraph blocks, with no daily toggle. Old toggle days are not migrated: a leftover dated toggle is a structural conflict repaired by hand. Spec: [heading days](../../../superpowers/specs/2026-11-07-notion-heading-days-design.md).
+- **T13–T16 (owner, 2026-11-07):** The Notion export shows each day as a Heading 2 titled `YYYY-MM-DD (WED)` followed by ordinary paragraph blocks, with no daily toggle. Old toggle days are not migrated: a leftover dated toggle is a structural conflict repaired by hand. Spec: [heading days](../../superpowers/specs/2026-11-07-notion-heading-days-design.md).
 
-- **T17–T19 (owner, 2026-11-07):** The Notion export reorders out-of-order day headings automatically, with no prompt; originals are deleted only after the copy is verified. Spec: [reorder days](../../../superpowers/specs/2026-11-07-notion-reorder-days-design.md).
+- **T17–T19 (owner, 2026-11-07):** The Notion export reorders out-of-order day headings automatically, with no prompt; originals are deleted only after the copy is verified. Spec: [reorder days](../../superpowers/specs/2026-11-07-notion-reorder-days-design.md).
 
 - **T26 (owner, 2026-11-08):** Group settings by Server, Sources and AI Agents; move both profile selectors into AI Agents cards and allow Sources to reveal the active server configuration folder in Finder.
 
