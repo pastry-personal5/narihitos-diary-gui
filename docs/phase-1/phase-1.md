@@ -303,10 +303,10 @@ Notes: The owner approved the plan, implementation and final result on 2026-11-3
 
 ### P1-M44: Activities window scrolling
 
-Status: Planned
+Status: Done
 Goal: Scroll Happening now, Queued and Finished independently and show the most recent completion at the bottom of Finished.
 Plan: [overview/checklist](milestone-44-activities-scrolling-overview.md), [work plan](milestone-44-activities-scrolling-architecture.md).
-Notes: Runs after M43 and before M64 closes.
+Notes: Completed on 2026-11-30 after M43. See the [completion evidence](milestone-44-activities-scrolling-overview.md#evidence-2026-11-30). The packaged release refresh is tracked in M64.
 
 ### P1-M48: Owner-requested GUI enhancements
 

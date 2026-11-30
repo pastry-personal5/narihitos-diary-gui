@@ -9,6 +9,7 @@ export const fixtureMarkers = {
     "smoke-unexpected-allow",
     "SMOKE illustrated_gui",
     "DIARY_ILLUSTRATED_GUI_SMOKE",
+    "DIARY_ACTIVITIES_GUI_SMOKE",
   ],
   server: [
     "DIARY_FAULT",
@@ -17,6 +18,7 @@ export const fixtureMarkers = {
     "SMOKE server_folder_readable",
     "DIARY_FAKE_EXPORT_DIR",
     "DIARY_FAKE_NOTION_FILE",
+    "DIARY_ACTIVITIES_GUI_SMOKE",
   ],
 };
 export function scan(path, kind) {

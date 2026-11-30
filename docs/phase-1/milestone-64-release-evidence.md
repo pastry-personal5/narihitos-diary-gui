@@ -84,6 +84,10 @@ builds and packaged native checks. Provider arguments and prompts are unchanged.
 The [M43 evidence](milestone-43-saved-name-migration-overview.md#evidence-2026-11-30)
 covers a debug build and does not replace this refresh.
 
+## P1-M44 evidence impact (2026-11-30)
+
+**Outstanding:** in the scheduled release refresh, verify that packaged Activities has independently scrollable lists and opens Finished at the newest completion. Include compact layout and focus visibility in the packaged window checks. On the release server and bridge, cover terminal completion order on list/get and reconnect, including large baseline pages. Record the refreshed gate and exact release artifact hashes, and check that both ordinary artifacts exclude the Activities fixture marker. See the [M44 checklist](milestone-44-activities-scrolling-overview.md#completion-checklist).
+
 ## Delegated results (2026-11-10)
 
 These are the pre-hardening build results; the final results below supersede artifact identity after runtime fixes.

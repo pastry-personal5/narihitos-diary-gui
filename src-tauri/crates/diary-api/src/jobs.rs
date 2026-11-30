@@ -90,7 +90,17 @@ fn queue_positions(
     })
     .collect()
 }
-fn with_position(mut value: Value, positions: &std::collections::BTreeMap<String, usize>) -> Value {
+fn read_value(
+    s: &ServerState,
+    session: &str,
+    job: Job,
+    positions: &std::collections::BTreeMap<String, usize>,
+) -> Value {
+    let completion_order = job.completion_order;
+    let mut value = job_value(s, session, job);
+    if let Some(order) = completion_order {
+        value["completion_order"] = json!(order);
+    }
     if let Some(p) = value["id"].as_str().and_then(|id| positions.get(id)) {
         value["queue_position"] = json!(p);
     }
@@ -137,7 +147,7 @@ pub(crate) async fn list_jobs(
                 None
             };
             let positions = queue_positions(&mut coordinator, &s, id);
-            Json(json!({"jobs":jobs.into_iter().map(|j| with_position(job_value(&s,id,j),&positions)).collect::<Vec<_>>(),"next_cursor":next,"event_cursor":coordinator.event_cursor()})).into_response()
+            Json(json!({"jobs":jobs.into_iter().map(|j| read_value(&s,id,j,&positions)).collect::<Vec<_>>(),"next_cursor":next,"event_cursor":coordinator.event_cursor()})).into_response()
         }
         Err(e) => app_error(e),
     }
@@ -156,7 +166,7 @@ pub(crate) async fn get_job(
         Ok(job) => {
             let code = job.error_code;
             let positions = queue_positions(&mut c, &s, id);
-            let mut value = with_position(job_value(&s, id, job), &positions);
+            let mut value = read_value(&s, id, job, &positions);
             if let Some(code) = code {
                 value["error_code"] = json!(code);
             }
@@ -303,6 +313,7 @@ mod dto_tests {
         Job {
             id: "job".into(),
             sequence: 1,
+            completion_order: None,
             state: JobState::Running,
             kind,
             origin,
@@ -602,6 +613,41 @@ mod lane_tests {
             "running jobs have none"
         );
         assert_eq!(get(&s, "/api/v1/jobs/gen").await["queue_position"], 1);
+    }
+    #[tokio::test]
+    async fn completion_order_is_read_metadata_and_preserves_id_pagination() {
+        let s = crate::tests::state();
+        {
+            let mut c = s.coordinator.lock().unwrap();
+            c.open(SESSION, s.now()).unwrap();
+            for id in ["z", "a", "m"] {
+                c.admit(
+                    SESSION,
+                    s.now(),
+                    Admission::new(id, &"a".repeat(64), id, 0, JobKind::Import),
+                )
+                .unwrap();
+            }
+            c.cancel(SESSION, s.now(), "z").unwrap();
+            let completed = c.fail(SESSION, s.now(), "a", "unavailable").unwrap();
+            assert!(
+                serde_json::to_value(JobDto::from(completed))
+                    .unwrap()
+                    .get("completion_order")
+                    .is_none()
+            );
+        }
+        let page = get(&s, "/api/v1/jobs").await;
+        let jobs = page["jobs"].as_array().unwrap();
+        assert_eq!(jobs[0]["id"], "a");
+        assert_eq!(jobs[0]["completion_order"], 2);
+        assert_eq!(jobs[1]["id"], "m");
+        assert!(jobs[1].get("completion_order").is_none());
+        assert_eq!(jobs[2]["completion_order"], 1);
+        let later = get(&s, "/api/v1/jobs?cursor=m").await;
+        assert_eq!(later["jobs"].as_array().unwrap().len(), 1);
+        assert_eq!(later["jobs"][0], jobs[2]);
+        assert_eq!(get(&s, "/api/v1/jobs/z").await, jobs[2]);
     }
     #[test]
     fn lease_end_drops_never_started_illustrated_date_reservations() {

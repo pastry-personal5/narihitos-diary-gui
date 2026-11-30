@@ -4,6 +4,10 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-11-30 — Agent — Completed [P1-M44](milestone-44-activities-scrolling-overview.md#evidence-2026-11-30) after the full gate and packaged checks of native and inline Activities at normal and compact sizes. M64 tracks the release refresh.
+
+- 2026-11-30 — Owner — Requested completion of [P1-M44](milestone-44-activities-scrolling-overview.md) using the revised scrolling plan.
+
 - 2026-11-30 — Owner, M43 A11 — Approved the saved-name migration. M43 is Done after all seven gate lanes passed. See the [M43 completion evidence](milestone-43-saved-name-migration-overview.md#evidence-2026-11-30).
 
 - 2026-11-30 — Owner, M43 — Asked for M43 to be completed. This is the separate go-ahead for implementation, so M43 is Active. The owner still reviews the result before it is marked Done (A11).

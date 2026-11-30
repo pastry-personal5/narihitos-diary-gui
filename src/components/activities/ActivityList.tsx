@@ -22,6 +22,8 @@ import {
   type ActivityRow,
   type Lane,
 } from "../../application/activities/rows";
+import { ActivityGroupList } from "./ActivityGroupList";
+
 const PHASE_LABEL: Record<string, string> = {
   preparing_context: "Preparing your text",
   starting_agent: "Starting the AI Agent",
@@ -36,6 +38,7 @@ export type ActivityDetail = { title: string; label: string; parts: string[] };
 
 /** One row on one line, actions right-aligned; Detail appears only when the text is cut off. */
 function ActivityLine({
+  jobId,
   label,
   lane,
   finished,
@@ -43,6 +46,7 @@ function ActivityLine({
   onDetail,
   children,
 }: {
+  jobId?: string;
   label: string;
   lane: Lane;
   finished: boolean;
@@ -66,7 +70,7 @@ function ActivityLine({
     return () => observer.disconnect();
   }, [text]);
   return (
-    <li className="activity-row">
+    <li className="activity-row" data-job-id={jobId}>
       <span className="activity-lane">{lane}</span>
       <span
         ref={line}
@@ -239,6 +243,7 @@ export function ActivityList({
     return (
       <ActivityLine
         key={job.id}
+        jobId={job.id}
         label={label}
         lane={laneOf(job)}
         finished={finished}
@@ -333,7 +338,7 @@ export function ActivityList({
           {retry && <button onClick={retry}>Reconnect</button>}
         </p>
       )}
-      <section aria-label="Activities details">
+      <section className="activity-groups" aria-label="Activities details">
         {records.length === 0 && (
           <p>
             No activities yet. Send a message in AI Chat, generate candidates,
@@ -341,7 +346,11 @@ export function ActivityList({
           </p>
         )}
         {groups(records).map((group) => (
-          <section key={group.title} aria-label={group.title}>
+          <section
+            className="activity-group"
+            key={group.title}
+            aria-label={group.title}
+          >
             <h3>
               {group.title}
               {group.title === "Finished" && (
@@ -359,7 +368,12 @@ export function ActivityList({
                 </>
               )}
             </h3>
-            <ul aria-label={group.title}>{group.rows.map(row)}</ul>
+            <ActivityGroupList
+              key={group.title === "Finished" ? state.scope : group.title}
+              title={group.title}
+            >
+              {group.rows.map(row)}
+            </ActivityGroupList>
           </section>
         ))}
       </section>

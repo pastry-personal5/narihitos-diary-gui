@@ -127,6 +127,8 @@ pub struct Job {
     /// 1-based promotion order of a queued laned job (list and get reads only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queue_position: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completion_order: Option<u64>,
 }
 pub(super) fn job_error<'de, D: serde::Deserializer<'de>>(
     d: D,

@@ -131,7 +131,12 @@ fn main() {
         .setup(|app| {
             let settings_dir = app.path().app_config_dir()?;
             #[cfg(feature = "scaffold-smoke")]
-            let settings_dir = if native_smoke::illustrated_enabled() {
+            let settings_dir = if native_smoke::activities_enabled() {
+                std::path::PathBuf::from(
+                    std::env::var("DIARY_ACTIVITIES_SMOKE_SETTINGS")
+                        .map_err(|_| "missing isolated smoke settings")?,
+                )
+            } else if native_smoke::illustrated_enabled() {
                 std::path::PathBuf::from(
                     std::env::var("DIARY_ILLUSTRATED_SMOKE_SETTINGS")
                         .map_err(|_| "missing isolated smoke settings")?,

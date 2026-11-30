@@ -1,13 +1,22 @@
 //! Explicit fixture build only. No command, path access or capability is added.
+#[cfg(target_os = "macos")]
+mod input;
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 pub fn illustrated_enabled() -> bool {
     std::env::var("DIARY_ILLUSTRATED_GUI_SMOKE").is_ok_and(|v| v == "1") || upload_enabled()
+}
+pub fn activities_enabled() -> bool {
+    std::env::var("DIARY_ACTIVITIES_GUI_SMOKE").is_ok_and(|v| v == "1")
 }
 fn upload_enabled() -> bool {
     std::env::var("DIARY_ILLUSTRATED_UPLOAD_GUI_SMOKE").is_ok_and(|v| v == "1")
 }
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    if illustrated_enabled() {
+    if illustrated_enabled() || activities_enabled() {
         app.set_activation_policy(tauri::ActivationPolicy::Regular);
         app.handle().show()?;
         let main = app
@@ -15,19 +24,58 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             .ok_or("missing main window")?;
         main.show()?;
         main.set_focus()?;
+        let activities = activities_enabled();
+        let last_input = Arc::new(AtomicU64::new(0));
         tauri::async_runtime::spawn(async move {
-            for _ in 0..180 {
-                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            let interval = if activities { 250 } else { 1000 };
+            for _ in 0..(180_000 / interval) {
+                tokio::time::sleep(std::time::Duration::from_millis(interval)).await;
                 let close = main.clone();
-                let _ = main.eval_with_callback(
-                    "JSON.stringify(window.__illustratedSmoke || null)",
-                    move |result| {
-                        eprintln!("SMOKE illustrated_gui {result}");
-                        if result.contains("passed") || result.contains("failed") {
-                            let _ = close.close();
+                let script = if activities {
+                    "JSON.stringify(window.__activitiesReport?.() ?? null)"
+                } else {
+                    "JSON.stringify(window.__illustratedSmoke || null)"
+                };
+                let last_input = last_input.clone();
+                let _ = main.eval_with_callback(script, move |result| {
+                    if activities {
+                        eprintln!("SMOKE activities_gui {result}");
+                        let report: serde_json::Value = serde_json::from_str::<String>(&result)
+                            .ok()
+                            .and_then(|json| serde_json::from_str(&json).ok())
+                            .or_else(|| serde_json::from_str(&result).ok())
+                            .unwrap_or_default();
+                        match report["step"].as_str() {
+                            Some("native-compact") => {
+                                if let Some(popup) = close.get_webview_window("activities") {
+                                    let _ = popup.set_size(tauri::LogicalSize::new(480, 320));
+                                }
+                            }
+                            Some("inline-compact") => {
+                                let _ = close.set_size(tauri::LogicalSize::new(780, 500));
+                            }
+                            _ => {}
                         }
-                    },
-                );
+                        #[cfg(target_os = "macos")]
+                        if let Some(id) = report["input"]["id"].as_u64()
+                            && id > last_input.fetch_max(id, Ordering::Relaxed)
+                        {
+                            let target = if report["input"]["native"].as_bool() == Some(true) {
+                                close.get_webview_window("activities")
+                            } else {
+                                Some(close.clone())
+                            };
+                            if let Some(target) = target {
+                                input::send(target, &report["input"]);
+                            }
+                        }
+                    } else {
+                        eprintln!("SMOKE illustrated_gui {result}");
+                    }
+                    if result.contains("passed") || result.contains("failed") {
+                        let _ = close.close();
+                    }
+                });
             }
             let _ = main.close();
         });
@@ -71,6 +119,10 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 pub fn main_loaded(webview: &tauri::Webview) -> Result<(), Box<dyn std::error::Error>> {
     webview.set_focus()?;
+    if activities_enabled() {
+        webview.eval(include_str!("native_smoke/activities.js"))?;
+        return Ok(());
+    }
     if illustrated_enabled() {
         webview.eval(if upload_enabled() {
             include_str!("native_smoke/illustrated-upload.js")

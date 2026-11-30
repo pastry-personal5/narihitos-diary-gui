@@ -8,7 +8,10 @@ export function ActivitiesPanel({
   ...details
 }: ComponentProps<typeof ActivityList> & { onClose: () => void }) {
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
-  const detailButton = useRef<HTMLButtonElement | null>(null);
+  const detailInvoker = useRef<{
+    button: HTMLButtonElement;
+    group: HTMLElement | null;
+  } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   // Modeless: the app stays usable; focus starts on Close and returns to the invoker.
   useLayoutEffect(() => {
@@ -24,12 +27,16 @@ export function ActivitiesPanel({
         invoker.focus();
     };
   }, []);
-  const closeDetail = () => {
-    setDetail(null);
-    // The native Activities window's own frame: the covered main window may not paint.
-    (host.current?.ownerDocument.defaultView ?? window).requestAnimationFrame(
-      () => detailButton.current?.focus(),
-    );
+  const restoreDetailFocus = () => {
+    const panel = host.current;
+    const invoker = detailInvoker.current;
+    detailInvoker.current = null;
+    if (!panel?.isConnected) return;
+    const button = invoker?.button;
+    const group = invoker?.group;
+    if (button?.isConnected && !button.disabled) button.focus();
+    else if (group?.isConnected) group.focus();
+    else panel.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
   };
   return (
     <>
@@ -64,7 +71,10 @@ export function ActivitiesPanel({
           <ActivityList
             {...details}
             onDetail={(next, invoker) => {
-              detailButton.current = invoker;
+              detailInvoker.current = {
+                button: invoker,
+                group: invoker.closest<HTMLElement>("[data-activity-list]"),
+              };
               setDetail(next);
             }}
           />
@@ -73,7 +83,8 @@ export function ActivitiesPanel({
       {detail && (
         <ModalDialog
           label={`${detail.title}: ${detail.label}`}
-          onDismiss={closeDetail}
+          onDismiss={() => setDetail(null)}
+          restoreFocus={restoreDetailFocus}
           className="activity-help-dialog"
         >
           <header className="activities-header">
@@ -81,7 +92,7 @@ export function ActivitiesPanel({
             <button
               data-initial-focus
               aria-label="Close details"
-              onClick={closeDetail}
+              onClick={() => setDetail(null)}
             >
               ×
             </button>

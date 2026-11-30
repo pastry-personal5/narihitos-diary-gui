@@ -1011,19 +1011,74 @@ footer {
 .activity-details h3 {
   font-size: 13px;
 }
-/* Each group (Happening now, Queued, Finished) is one card; rows are divided lines inside it. */
-.activity-details section[aria-label] > section {
-  margin-top: 12px;
+.activities-dialog .activities-header {
+  flex: none;
+}
+.activities-dialog .activities-body {
+  display: flex;
+  flex: 1 1 auto;
+}
+.activity-details,
+.activity-groups,
+.activity-group {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.activity-details,
+.activity-groups {
+  flex: 1 1 auto;
+}
+.activity-details > p,
+.activity-groups > p,
+.activity-group > h3 {
+  flex: none;
+}
+.activity-groups {
+  gap: 12px;
+}
+/* Leave room for a heading and a usable row when the outer body must scroll. */
+.activity-group {
+  --activity-frame: 52px;
+  --activity-content: 100vh;
+  --activity-first-row: 34px;
+  box-sizing: border-box;
+  flex: 1 1 var(--activity-frame);
+  min-height: calc(var(--activity-frame) + var(--activity-first-row));
+  max-height: calc(var(--activity-frame) + var(--activity-content));
   padding: 12px 16px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.activity-details section > section > h3 {
+.activity-group > h3 {
   margin: 0 0 4px;
 }
-.activity-details section > section > ul {
+.activity-list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  padding: 0 2px;
+}
+.activity-list-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.activity-list-scroll > ul {
+  list-style: none;
   margin: 0;
+  padding: 0;
+}
+@media (max-width: 540px) {
+  .activities-dialog .activities-body {
+    padding-inline: 12px;
+  }
+  .activity-group {
+    padding-inline: 8px;
+  }
 }
 .activity-details li.activity-row {
   display: flex;

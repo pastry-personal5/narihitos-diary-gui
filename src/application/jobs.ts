@@ -33,6 +33,7 @@ export type SnapshotJob = {
   origin?: JobOrigin;
   /** 1-based promotion order while queued; list and get reads only. */
   queue_position?: number;
+  completion_order?: number;
 };
 export interface ChatProgress {
   kind: "chat";

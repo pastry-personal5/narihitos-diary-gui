@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { jobPageDto } from "../src/adapters/activity-validation";
+import { jobPageDto, jobReadDto } from "../src/adapters/activity-validation";
 import { JOB_KINDS } from "../src/application/jobs";
 import { streamEvent as parseEvent } from "../src/adapters/event-validation";
 import { importJobDto } from "../src/adapters/navigation-validation";
@@ -147,4 +147,37 @@ it.each(parsers)("rejects unknown kinds and malformed origins", (parse) => {
     { ...job, origin: { operation_id: "x".repeat(65) } },
   ])
     expect(() => parse(value), JSON.stringify(value)).toThrow();
+});
+
+it("accepts optional safe completion order only on authoritative terminal reads", () => {
+  const terminal = { ...job, state: "cancelled" };
+  const snapshot = (entry: object) => ({
+    kind: "job_snapshot",
+    instance_id: "i",
+    session_id: "s",
+    first: true,
+    complete: true,
+    jobs: [entry],
+  });
+  const read = (entry: object) => parseEvent(snapshot(entry));
+  const ordered = { ...terminal, completion_order: Number.MAX_SAFE_INTEGER };
+  expect(jobReadDto(ordered)).toMatchObject(ordered);
+  expect(jobPageDto({ ...page, jobs: [ordered] }).jobs[0]).toMatchObject(
+    ordered,
+  );
+  expect(read(ordered)).toMatchObject({ jobs: [ordered] });
+  expect(jobReadDto(terminal)).not.toHaveProperty("completion_order");
+  expect(importJobDto(ordered)).not.toHaveProperty("completion_order");
+  expect(parseEvent(event(ordered))).not.toHaveProperty(
+    "payload.completion_order",
+  );
+  for (const entry of [
+    { ...job, completion_order: 1 },
+    ...[null, 0, -1, 1.5, "1", Number.MAX_SAFE_INTEGER + 1].map(
+      (completion_order) => ({ ...terminal, completion_order }),
+    ),
+  ]) {
+    expect(() => jobReadDto(entry)).toThrow();
+    expect(() => read(entry)).toThrow();
+  }
 });

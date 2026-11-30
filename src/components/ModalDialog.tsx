@@ -9,6 +9,7 @@ export function ModalDialog({
   onDismiss,
   children,
   focusKey,
+  restoreFocus,
   className = "",
 }: {
   label: string;
@@ -16,10 +17,15 @@ export function ModalDialog({
   onDismiss: () => void;
   children: ReactNode;
   focusKey?: string;
+  restoreFocus?: () => void;
   className?: string;
 }) {
   const host = useRef<HTMLDivElement>(null),
     live = useRef(false);
+  const restore = useRef(restoreFocus);
+  useLayoutEffect(() => {
+    restore.current = restoreFocus;
+  }, [restoreFocus]);
   const [invoker] = useState(
     () => document.activeElement as HTMLElement | null,
   );
@@ -52,6 +58,10 @@ export function ModalDialog({
           doc.querySelector('[role="dialog"][aria-modal="true"]')
         )
           return;
+        if (restore.current) {
+          restore.current();
+          return;
+        }
         const target =
           invoker?.isConnected &&
           invoker.ownerDocument === doc &&

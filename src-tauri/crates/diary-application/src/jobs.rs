@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 pub const HEARTBEAT_INTERVAL_MS: u64 = 5_000;
 pub const LEASE_DURATION_MS: u64 = 30_000;
+pub const MAX_COMPLETION_ORDER: u64 = (1 << 53) - 1;
 pub const MAX_BUSINESS_JOBS: usize = 32;
 pub const RESERVED_SAVE_SLOTS: usize = 8;
 pub const MAX_TRANSIENT_BYTES: usize = 64 * 1024 * 1024;
@@ -114,6 +115,7 @@ pub enum JobOrigin {
 pub struct Job {
     pub id: String,
     pub sequence: u64,
+    pub completion_order: Option<u64>,
     pub state: JobState,
     pub kind: JobKind,
     pub origin: JobOrigin,
@@ -182,6 +184,7 @@ struct Session {
     last_heartbeat: u64,
     closing: bool,
     jobs: BTreeMap<String, Job>,
+    completion_order: u64,
     lanes: BTreeMap<Lane, LaneState>,
     requests: BTreeMap<String, Request>,
     published: BTreeMap<String, Event>,
@@ -278,6 +281,7 @@ impl Coordinator {
                     last_heartbeat: now,
                     closing: false,
                     jobs: BTreeMap::new(),
+                    completion_order: 0,
                     lanes: BTreeMap::new(),
                     requests: BTreeMap::new(),
                     published: BTreeMap::new(),
@@ -396,6 +400,7 @@ impl Coordinator {
         let job = Job {
             id: job_id.into(),
             sequence: 1,
+            completion_order: None,
             state: JobState::Queued,
             kind,
             origin,
@@ -594,11 +599,8 @@ impl Coordinator {
         job_id: &str,
         state: JobState,
     ) -> Result<Job, Error> {
-        let job = self
-            .authorized(id, now)?
-            .jobs
-            .get_mut(job_id)
-            .ok_or(Error::NotFound)?;
+        let session = self.authorized(id, now)?;
+        let job = session.jobs.get_mut(job_id).ok_or(Error::NotFound)?;
         if job.state == state {
             return Ok(job.clone());
         }
@@ -611,12 +613,21 @@ impl Coordinator {
             return Err(Error::InvalidTransition);
         }
         let leaves_queue = job.state == JobState::Queued;
-        job.sequence = job.sequence.checked_add(1).ok_or(Error::Limit)?;
+        let sequence = job.sequence.checked_add(1).ok_or(Error::Limit)?;
+        if state.is_terminal() {
+            let completion_order = session.completion_order + 1;
+            if completion_order > MAX_COMPLETION_ORDER {
+                return Err(Error::Limit);
+            }
+            session.completion_order = completion_order;
+            job.completion_order = Some(completion_order);
+        }
+        job.sequence = sequence;
         job.state = state;
         let job = job.clone();
         // A queued job that ends never starts; a running one keeps its lane until `release`.
         if let Some(lane) = laned.filter(|_| leaves_queue)
-            && let Some(q) = self.authorized(id, now)?.lanes.get_mut(&lane)
+            && let Some(q) = session.lanes.get_mut(&lane)
         {
             q.queue.retain(|j| *j != job.id);
         }

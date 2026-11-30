@@ -16,7 +16,7 @@ import {
   importJobDto,
   resolutionDto,
 } from "./navigation-validation";
-import { jobPageDto } from "./activity-validation";
+import { jobPageDto, jobReadDto } from "./activity-validation";
 import {
   candidateReviewDecisionDto,
   candidateReviewViewDto,
@@ -192,7 +192,7 @@ export const tauriBridge: Bridge = {
     ),
   listJobs: (cursor) =>
     authentic("list_jobs", { cursor: cursor ?? null }, jobPageDto),
-  getJob: (jobId) => authentic("get_job", { id: jobId }, importJobDto),
+  getJob: (jobId) => authentic("get_job", { id: jobId }, jobReadDto),
   cancelJob: (jobId) => authentic("cancel_job", { id: jobId }, importJobDto),
   metadata: async () => metadataDto(await invoke<unknown>("get_app_metadata")),
   getSymbol: async (name, size, scale) =>

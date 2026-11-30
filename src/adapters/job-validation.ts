@@ -42,6 +42,21 @@ export function jobIdentity(job: Record<string, unknown>): {
     ...(position === undefined ? {} : { queue_position: position as number }),
   };
 }
+export function jobReadMetadata(job: Record<string, unknown>): {
+  completion_order?: number;
+} {
+  const order = job.completion_order;
+  if (order === undefined) return {};
+  if (
+    typeof order !== "number" ||
+    !Number.isSafeInteger(order) ||
+    order < 1 ||
+    !["succeeded", "failed", "cancelled"].includes(String(job.state))
+  )
+    throw new Error("Invalid completion order");
+  return { completion_order: order };
+}
+
 function jobOrigin(job: Record<string, unknown>): { origin?: JobOrigin } {
   if (job.origin === undefined) return {};
   const o = job.origin;

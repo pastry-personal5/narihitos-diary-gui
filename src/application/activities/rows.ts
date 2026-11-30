@@ -215,8 +215,9 @@ export type ActivityRow<R extends { job: SnapshotJob }> =
   | { kind: "job"; record: R }
   /** Queued renders of one date collapse into one row. */
   | { kind: "renders"; date: string; count: number };
+export type ActivityGroupTitle = "Happening now" | "Queued" | "Finished";
 export interface ActivityGroup<R extends { job: SnapshotJob }> {
-  title: "Happening now" | "Queued" | "Finished";
+  title: ActivityGroupTitle;
   rows: ActivityRow<R>[];
 }
 export type Lane = "AI" | "Image" | "Export" | "Import";
@@ -230,6 +231,13 @@ export const laneOf = (job: SnapshotJob): Lane =>
         ? "Export"
         : "Import";
 const LANES: Lane[] = ["AI", "Image", "Export", "Import"];
+function byCompletion(a: SnapshotJob, b: SnapshotJob) {
+  return (
+    (a.completion_order ?? 0) - (b.completion_order ?? 0) ||
+    (a.id < b.id ? -1 : Number(a.id > b.id))
+  );
+}
+
 /** Running, then queued (by lane, then queue place), then finished jobs. */
 export function groups<R extends { job: SnapshotJob }>(
   records: readonly R[],
@@ -263,7 +271,14 @@ export function groups<R extends { job: SnapshotJob }>(
         ...rows(queued.filter((r) => !r.job.lane)),
       ],
     },
-    { title: "Finished", rows: rows(records.filter((r) => !live(r.job))) },
+    {
+      title: "Finished",
+      rows: rows(
+        records
+          .filter((r) => !live(r.job))
+          .sort((a, b) => byCompletion(a.job, b.job)),
+      ),
+    },
   ];
   return all.filter((g) => g.rows.length);
 }

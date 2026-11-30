@@ -96,6 +96,13 @@ pub struct WireJob {
     progress: Option<AiProgress>,
     #[serde(default)]
     queue_position: Option<u16>,
+    #[serde(default, deserialize_with = "completion_order")]
+    completion_order: Option<u64>,
+}
+
+// A missing read field is allowed for older servers. An explicit null is malformed.
+fn completion_order<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
+    u64::deserialize(d).map(Some)
 }
 
 impl TryFrom<WireJob> for Job {
@@ -250,6 +257,13 @@ impl TryFrom<WireJob> for Job {
         {
             return Err("invalid queue position");
         }
+        if w.completion_order.is_some_and(|order| {
+            order == 0
+                || order > diary_application::jobs::MAX_COMPLETION_ORDER
+                || matches!(w.state, JobState::Queued | JobState::Running)
+        }) {
+            return Err("invalid completion order");
+        }
         let origin_valid = match &w.origin {
             None => true,
             Some(JobOrigin::Date(d)) => super::validate::date_shape(d),
@@ -268,6 +282,7 @@ impl TryFrom<WireJob> for Job {
             error_code: w.error_code,
             progress: w.progress,
             queue_position: w.queue_position,
+            completion_order: w.completion_order,
         })
     }
 }
@@ -322,6 +337,28 @@ mod tests {
         assert!(job.owned_by("i", "s"));
         assert!(!job.owned_by("i", "foreign"));
         assert_eq!(serde_json::to_value(job).unwrap(), value);
+    }
+    #[test]
+    fn completion_order_round_trips_only_on_terminal_reads() {
+        let mut wire = chat();
+        let max = diary_application::jobs::MAX_COMPLETION_ORDER;
+        wire["completion_order"] = json!(1);
+        assert!(serde_json::from_value::<Job>(wire.clone()).is_err());
+        wire["state"] = json!("succeeded");
+        wire["completion_order"] = json!(max);
+        let job: Job = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(job).unwrap(), wire);
+        for invalid in [json!(0), json!(null), json!(-1), json!(1.5), json!(max + 1)] {
+            wire["completion_order"] = invalid;
+            assert!(serde_json::from_value::<Job>(wire.clone()).is_err());
+        }
+        wire.as_object_mut().unwrap().remove("completion_order");
+        assert_eq!(
+            serde_json::from_value::<Job>(wire)
+                .unwrap()
+                .completion_order,
+            None
+        );
     }
     #[test]
     fn illustrated_progress_round_trips_and_rejects_inconsistent_photo_steps() {

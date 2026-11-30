@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
+import type { SnapshotJob } from "../src/application/jobs";
+import { groups } from "../src/application/activities/rows";
 import { ActivitiesRuntime } from "../src/application/activities/runtime";
 import type { Bridge } from "../src/application/bridge";
 import { generationView } from "./generation-fixtures";
@@ -154,5 +156,63 @@ it("serializes same-sequence progress reads and drops results overtaken by recon
   resolvers[1]({ ...job, progress: { ...view.progress, elapsed_ms: 100 } });
   await Promise.resolve();
   expect(runtime.store.state.jobs.get("j")?.job.progress?.elapsed_ms).toBe(400);
+  runtime.dispose();
+});
+
+it("converges on completion order across staged pages and reversed live reads", async () => {
+  vi.useFakeTimers();
+  const completed = (id: string, completion_order?: number): SnapshotJob => ({
+    id,
+    kind: "import",
+    state: "succeeded",
+    sequence: 3,
+    completion_order,
+  });
+  const byId = [completed("a", 2), completed("m"), completed("z", 1)];
+  const runtime = new ActivitiesRuntime({
+    getJob: (id: string) =>
+      new Promise<SnapshotJob>((resolve) => {
+        pending.set(id, resolve);
+      }),
+  } as unknown as Bridge);
+  const pending = new Map<string, (job: SnapshotJob) => void>();
+  const snapshot = () => {
+    runtime.event({ ...baseline, jobs: byId.slice(0, 2), complete: false });
+    runtime.event({
+      ...baseline,
+      jobs: byId.slice(2),
+      first: false,
+      complete: false,
+    });
+    runtime.event({ ...baseline, jobs: [], first: false });
+  };
+  const finished = () =>
+    groups([...runtime.store.state.jobs.values()])
+      .find((group) => group.title === "Finished")
+      ?.rows.map((row) => row.kind === "job" && row.record.job.id);
+  snapshot();
+  expect(finished()).toEqual(["m", "z", "a"]);
+  const older = completed("d", 3);
+  const newer = completed("c", 4);
+  for (const [index, payload] of [older, newer].entries()) {
+    runtime.event({
+      kind: "job_changed",
+      instance_id: "i",
+      session_id: "s",
+      event_id: index + 1,
+      job_id: payload.id,
+      job_sequence: payload.sequence,
+      payload,
+    });
+  }
+  pending.get("c")?.(newer);
+  await Promise.resolve();
+  pending.get("d")?.(older);
+  await Promise.resolve();
+  expect(finished()).toEqual(["m", "z", "a", "d", "c"]);
+  byId.push(newer, older);
+  runtime.event({ kind: "disconnected" });
+  snapshot();
+  expect(finished()).toEqual(["m", "z", "a", "d", "c"]);
   runtime.dispose();
 });

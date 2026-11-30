@@ -105,6 +105,50 @@ impl Flow {
         }
         channel.send(delivery).map_err(|_| "channel_closed")
     }
+
+    /// A full HTTP page can exceed the channel's encoded byte limit.
+    pub async fn send_snapshot_page(
+        &self,
+        channel: &tauri::ipc::Channel<Delivery>,
+        instance_id: &str,
+        session_id: &str,
+        jobs: Vec<crate::bridge::Job>,
+        mut first: bool,
+    ) -> Result<(), &'static str> {
+        let snapshot = |jobs, first| BridgeEvent::JobSnapshot {
+            instance_id: instance_id.into(),
+            session_id: session_id.into(),
+            jobs,
+            first,
+            complete: false,
+        };
+        let overhead = serde_json::to_vec(&Delivery {
+            subscription_id: self.id.clone(),
+            delivery_id: u64::MAX,
+            event: snapshot(Vec::new(), false),
+        })
+        .map_err(|_| "invalid_delivery")?
+        .len();
+        let mut chunk = Vec::new();
+        let mut bytes = overhead;
+        for job in jobs {
+            let size = serde_json::to_vec(&job)
+                .map_err(|_| "invalid_delivery")?
+                .len();
+            if overhead + size > MAX_MESSAGE_BYTES {
+                return Err("delivery_limit");
+            }
+            if bytes + size + usize::from(!chunk.is_empty()) > MAX_MESSAGE_BYTES {
+                self.send(channel, snapshot(std::mem::take(&mut chunk), first))
+                    .await?;
+                bytes = overhead;
+                first = false;
+            }
+            bytes += size + usize::from(!chunk.is_empty());
+            chunk.push(job);
+        }
+        self.send(channel, snapshot(chunk, first)).await
+    }
     /// One reserved control message ends a stalled stream even at a full window.
     pub fn disconnected(&self, channel: &tauri::ipc::Channel<Delivery>) {
         let mut c = self.counts.lock().expect("delivery counts poisoned");
@@ -179,6 +223,59 @@ mod channel_tests {
         assert_eq!(flow.reserve().await, Err("delivery_stopped"));
     }
     #[tokio::test]
+    async fn large_job_pages_keep_every_record_and_emit_first_once() {
+        let ids = Arc::new(Mutex::new(Vec::new()));
+        let received = ids.clone();
+        let messages = Arc::new(AtomicUsize::new(0));
+        let count = messages.clone();
+        let channel = tauri::ipc::Channel::new(move |body: tauri::ipc::InvokeResponseBody| {
+            let tauri::ipc::InvokeResponseBody::Json(body) = body else {
+                panic!("snapshot is JSON");
+            };
+            assert!(body.len() <= MAX_MESSAGE_BYTES);
+            let value: serde_json::Value = serde_json::from_str(&body).unwrap();
+            let event = &value["event"];
+            assert_eq!(event["first"], count.fetch_add(1, Ordering::Relaxed) == 0);
+            assert_eq!(event["complete"], false);
+            for job in event["jobs"].as_array().unwrap() {
+                received.lock().unwrap().push((
+                    job["id"].as_str().unwrap().to_owned(),
+                    job["completion_order"].as_u64().unwrap(),
+                ));
+            }
+            Ok(())
+        });
+        let jobs = (0..200)
+            .map(|i| {
+                let id = format!("{i:064}");
+                let token = "w".repeat(64);
+                serde_json::from_value(serde_json::json!({
+                    "id":id, "sequence":2, "state":"succeeded", "kind":"chat",
+                    "lane":"agent", "origin":{"chat_id":token}, "completion_order":200-i,
+                    "progress":{
+                        "kind":"chat", "job_id":id, "request_id":token, "instance_id":token,
+                        "session_id":token, "chat_id":token, "origin_date":null, "profile_id":token,
+                        "locale":"en-US", "phase":"finished", "elapsed_ms":2000,
+                        "last_agent_activity_at":null, "cancellation_requested":false, "error_code":null
+                    }
+                }))
+                .unwrap()
+            })
+            .collect();
+        Flow::new()
+            .send_snapshot_page(&channel, &"w".repeat(64), &"w".repeat(64), jobs, true)
+            .await
+            .unwrap();
+        assert!(messages.load(Ordering::Relaxed) > 1);
+        assert_eq!(
+            *ids.lock().unwrap(),
+            (0..200)
+                .map(|i| (format!("{i:064}"), 200 - i))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[tokio::test]
     async fn encoded_message_size_is_checked_before_channel_send() {
         let received = Arc::new(AtomicUsize::new(0));
         let count = received.clone();
@@ -200,6 +297,7 @@ mod channel_tests {
                 error_code: None,
                 progress: None,
                 queue_position: None,
+                completion_order: None,
             }],
             first: true,
             complete: true,

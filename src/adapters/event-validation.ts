@@ -1,6 +1,6 @@
 import type { StreamEvent } from "../application/events";
 import type { SnapshotJob } from "../application/jobs";
-import { aiProgress, jobIdentity } from "./job-validation";
+import { aiProgress, jobIdentity, jobReadMetadata } from "./job-validation";
 export function streamEvent(value: unknown): StreamEvent {
   if (typeof value !== "object" || value === null)
     throw new Error("Invalid event");
@@ -41,6 +41,7 @@ export function streamEvent(value: unknown): StreamEvent {
         sequence: job.sequence as number,
         state: job.state as SnapshotJob["state"],
         ...jobIdentity(job),
+        ...jobReadMetadata(job),
         ...(job.progress === undefined
           ? {}
           : { progress: aiProgress(job.progress, job.id) }),

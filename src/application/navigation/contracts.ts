@@ -1,3 +1,4 @@
+import type { SnapshotJob } from "../jobs";
 import type {
   SourceDating,
   SourceDisplay,
@@ -129,13 +130,7 @@ export interface SourceBody {
   front_matter: string;
   capabilities: SourceCapabilities;
 }
-export interface ImportJob {
-  progress?: import("../jobs").AiProgress;
-  id: string;
-  sequence: number;
-  state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
-  kind: import("../jobs").JobKind;
-  origin?: import("../jobs").JobOrigin;
+export interface ImportJob extends SnapshotJob {
   error_code?: string;
 }
 export interface ImportAck {

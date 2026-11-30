@@ -51,17 +51,8 @@ impl Bridge {
             let first = watermark.is_none();
             watermark.get_or_insert(page.event_cursor);
             page_cursor = page.next_cursor;
-            flow.send(
-                &channel,
-                BridgeEvent::JobSnapshot {
-                    instance_id: instance.clone(),
-                    session_id: session.clone(),
-                    jobs: page.jobs,
-                    first,
-                    complete: false,
-                },
-            )
-            .await?;
+            flow.send_snapshot_page(&channel, &instance, &session, page.jobs, first)
+                .await?;
             pages += 1;
             if page_cursor.is_none() {
                 break;

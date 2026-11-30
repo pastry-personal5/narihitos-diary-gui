@@ -452,3 +452,78 @@ fn queue_positions_follow_promotion_order() {
             .is_empty()
     );
 }
+
+#[test]
+fn completion_order_spans_lanes_and_survives_retries_and_settlement() {
+    let mut c = Coordinator::new("instance".into(), Limits::default());
+    c.open("client", 0).unwrap();
+    for (id, kind) in [
+        ("a-import", JobKind::Import),
+        ("b-agent", JobKind::Chat),
+        ("c-render", JobKind::IllustratedRender),
+        ("d-export", JobKind::NotionExport),
+    ] {
+        assert_eq!(
+            c.admit("client", 0, Admission::new(id, DIGEST, id, 100, kind))
+                .unwrap()
+                .completion_order,
+            None
+        );
+    }
+    c.start_next("client", 0, Lane::Agent).unwrap().unwrap();
+    c.transition("client", 0, "d-export", JobState::Running)
+        .unwrap();
+    assert_eq!(
+        c.touch("client", 0, "d-export").unwrap().completion_order,
+        None
+    );
+    let cancelled = c.cancel("client", 0, "c-render").unwrap();
+    assert_eq!(cancelled.completion_order, Some(1));
+    assert_eq!(c.cancel("client", 0, "c-render"), Ok(cancelled));
+    let failed = c.fail("client", 0, "d-export", "uncertain").unwrap();
+    assert_eq!(failed.completion_order, Some(2));
+    assert_eq!(
+        c.transition("client", 0, "d-export", JobState::Succeeded),
+        Err(Error::InvalidTransition)
+    );
+    c.transition("client", 0, "b-agent", JobState::Succeeded)
+        .unwrap();
+    c.settle_result("client", 0, "b-agent", 0).unwrap();
+    c.transition("client", 0, "a-import", JobState::Running)
+        .unwrap();
+    c.transition("client", 0, "a-import", JobState::Succeeded)
+        .unwrap();
+    assert_eq!(
+        c.list("client", 0, None, 4)
+            .unwrap()
+            .iter()
+            .map(|job| job.completion_order)
+            .collect::<Vec<_>>(),
+        [Some(4), Some(3), Some(1), Some(2)]
+    );
+    c.close("client", 0).unwrap();
+    c.open("next", 0).unwrap();
+    c.admit(
+        "next",
+        0,
+        Admission::new("r", DIGEST, "j", 0, JobKind::Import),
+    )
+    .unwrap();
+    assert_eq!(c.cancel("next", 0, "j").unwrap().completion_order, Some(1));
+}
+
+#[test]
+fn completion_limit_leaves_the_waiting_job_and_lane_intact() {
+    let mut c = setup();
+    let job = c
+        .admit(
+            "client",
+            0,
+            Admission::new("r", DIGEST, "j", 0, JobKind::Chat),
+        )
+        .unwrap();
+    c.session.as_mut().unwrap().completion_order = MAX_COMPLETION_ORDER;
+    assert_eq!(c.cancel("client", 0, "j"), Err(Error::Limit));
+    assert_eq!(c.get("client", 0, "j"), Ok(job));
+    assert_eq!(c.queue_positions("client", 0, Lane::Agent).unwrap(), ["j"]);
+}

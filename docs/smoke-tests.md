@@ -114,3 +114,21 @@ python3 scripts/smoke/illustrated.py --gui-app "src-tauri/target/debug/bundle/ma
 ```
 
 This adds native UI create/read/replace/close/reopen/delete, decoded blob PNGs/alt text, source-change Global Messages, failed-image Retry, remote-image CSP refusal and the Activities window listing the finished Illustrated job. The app settings, workspace and server are isolated under the retained evidence directory; only owned processes are stopped. It requires a macOS GUI session and loopback permission. A timeout or failed assertion is nonzero. Fixture-only eval code adds no command or ordinary-app automation capability. Rebuild ordinary artifacts after the fixture run and verify fixture exclusion before release qualification. Route tests and jsdom alone do not establish WKWebView image rendering.
+
+## Activities layout in packaged WKWebView
+
+Build the debug fixture app with `make bundle-smoke` and the fixture server with
+`cargo build --manifest-path src-tauri/Cargo.toml -p diary-server --features scaffold-smoke`.
+Then run:
+
+```sh
+python3 scripts/smoke/activities.py \
+  --server src-tauri/target/debug/diary-server \
+  --app "src-tauri/target/debug/bundle/macos/Narihito's Diary.app"
+```
+
+The smoke creates an isolated server, workspace and app settings directory. It
+seeds visible work in all three Activities groups and exercises the native popup
+and inline fallback in WKWebView at normal and compact sizes. The retained
+`result.json` records viewport and scroll geometry. This requires a macOS GUI
+session and loopback access. Rebuild ordinary artifacts before release checks.
