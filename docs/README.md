@@ -25,6 +25,7 @@ Status: Active
 - [M38 implementation evidence](archive/milestones/p1-m38/milestone-38-job-lanes-evidence.md): automated lane, candidate-store, picker and smoke proof.
 - [P1-M38 job lanes and Illustrated photo candidates](archive/milestones/p1-m38/milestone-38-job-lanes-overview.md) ([work plan](archive/milestones/p1-m38/milestone-38-job-lanes-architecture.md)): Done 2026-11-16: agent/image queues and per-slot photo candidates with pick and re-roll.
 - [P1-M40 job GUI](phase-1/milestone-40-job-gui-overview.md) ([work plan](phase-1/milestone-40-job-gui-architecture.md)): Planned: Activities lists every job kind by lane with Cancel, Open origin and View results; after M38.
+- [P1-M41 consistency cleanup](phase-1/milestone-41-consistency-cleanup-overview.md) ([work plan](phase-1/milestone-41-consistency-cleanup-architecture.md)): Planned: align the UX docs, canonical terms and code, then clean up module boundaries.
 - [Phase 2 ideas](phase-2-ideas.md): initial non-binding ideas for Diary v2.0.0; scheduling and milestones are deferred.
 - [P1-M31 Generate, Chat and Review progress](archive/milestones/p1-m31/milestone-31-review-progress-overview.md): completed extension of profile-controlled progress to paragraph review and preparation notices.
 - [P1-M31 AI Agent progress follow-up](archive/milestones/p1-m31/milestone-31-agent-progress-overview.md) ([work plan](archive/milestones/p1-m31/milestone-31-agent-progress-architecture.md)): done; per-profile, default-on Global Messages progress for ongoing request/response turns every two seconds.

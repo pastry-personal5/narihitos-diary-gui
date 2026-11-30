@@ -287,6 +287,19 @@ Goal: Show background jobs (illustration, AI generation, AI review, AI Chat, iCl
 Plan: [overview/checklist](milestone-40-job-gui-overview.md), [work plan](milestone-40-job-gui-architecture.md).
 Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities for all job kinds, including imports, with Cancel, Open origin and View results; runs after P1-M38 and before P1-M64 closes, and owns its lane UI; takes export progress from M39. Plan reviewed against code and all open items decided (owner, 2026-11-29). Done 2026-11-29.
 
+### P1-M41: Consistency cleanup
+
+Status: Planned
+Goal: Make the UX docs, canonical terms and code agree, then clean up the code and its module boundaries without changing app behavior beyond approved text.
+Plan: [overview/checklist](milestone-41-consistency-cleanup-overview.md), [work plan](milestone-41-consistency-cleanup-architecture.md).
+Notes: Owner request and interview 2026-11-30; Q1 to Q12 are decided. Order: M41, M42, M43, then closing M64. Planning only; implementation needs the owner's go-ahead.
+
+### P1-M43: Saved-name migration
+
+Status: Planned
+Goal: Rename the saved names the owner approves, with a tested migration for each and no loss of user data.
+Notes: Owner decision 2026-11-30 ([M41 Q2 and Q8](milestone-41-consistency-cleanup-overview.md#interview-decisions-2026-11-30)). Runs after M42 and before M64 closes. M41 A06 lists the candidates, and the owner approves each one. The detailed plan is written after that and must cover backup, interrupted migration, undo and older app versions. If no names are approved, the milestone is Dropped. Formats defined by other apps stay.
+
 ### P1-M64: Personal release qualification
 
 Status: Active

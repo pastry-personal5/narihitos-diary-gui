@@ -4,6 +4,10 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-11-30 — Owner, M41 interview — Q1 to Q12 decided. Departures from the agent's proposals: all saved names may change (Q2, instead of keeping them), and there is one commit per stage (Q12, instead of separate move, rename and cleanup commits). The owner approves each saved name and its migration is tested in the new P1-M43 (Q8); formats set by other apps stay. Order: M41, M42, M43, then closing M64. Messages call the saved diary file Authentic, replacing the M40 Q8 wording. The candidate workflow becomes Candidate review, including its API names, with a version-mismatch check. Implementation still needs a go-ahead. See the [M41 decisions](milestone-41-consistency-cleanup-overview.md#interview-decisions-2026-11-30).
+
+- 2026-11-30 — Owner — Requested a plan for P1-M41 (document cleanup, code cleanup and refactoring), with no code changes. UX docs and canonical terms are revised first, then the code and docs are made consistent. APIs, functions, modules and variables may be renamed freely; this supersedes the 2026-11-29 choice to keep the "AI Activities" code identifiers and file names. The interview below settles the plan's open questions.
+
 - 2026-11-29 — Owner — Reopened P1-M40 for B11: Activities drops its intro text and both guidance cards with their (i) explanation overlays. Supersedes the 2026-11-08 "friendly guidance and bitmap info overlays" for Activities.
 
 - 2026-11-29 — Owner — Confirmed M40 Q16 as narrowed (the Export dialog alone speaks a pause or unknown outcome of the export it is working on; Activities still announces success, failure and cancel) and passed B09 and B10 in the running app. P1-M40 is Done; C01's packaged GUI smoke now opens Activities.
