@@ -289,16 +289,16 @@ Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities 
 
 ### P1-M41: Consistency cleanup
 
-Status: Planned
+Status: Active
 Goal: Make the UX docs, canonical terms and code agree, then clean up the code and its module boundaries without changing app behavior beyond approved text.
-Plan: [overview/checklist](milestone-41-consistency-cleanup-overview.md), [work plan](milestone-41-consistency-cleanup-architecture.md).
-Notes: Owner request and interview 2026-11-30; Q1 to Q12 are decided. Order: M41, M42, M43, then closing M64. Planning only; implementation needs the owner's go-ahead.
+Plan: [overview/checklist](milestone-41-consistency-cleanup-overview.md), [work plan](milestone-41-consistency-cleanup-architecture.md), [evidence](milestone-41-consistency-cleanup-evidence.md).
+Notes: Owner request and interview 2026-11-30; Q1 to Q12 are decided. Order: M41, M42, M43, then closing M64. The owner approved implementation on 2026-11-30. The owner approved the stage A review on 2026-11-30, so code changes can start.
 
 ### P1-M43: Saved-name migration
 
 Status: Planned
 Goal: Rename the saved names the owner approves, with a tested migration for each and no loss of user data.
-Notes: Owner decision 2026-11-30 ([M41 Q2 and Q8](milestone-41-consistency-cleanup-overview.md#interview-decisions-2026-11-30)). Runs after M42 and before M64 closes. M41 A06 lists the candidates, and the owner approves each one. The detailed plan is written after that and must cover backup, interrupted migration, undo and older app versions. If no names are approved, the milestone is Dropped. Formats defined by other apps stay.
+Notes: Owner decision 2026-11-30 ([M41 Q2 and Q8](milestone-41-consistency-cleanup-overview.md#interview-decisions-2026-11-30)). Runs after M42 and before M64 closes. The owner chose two names in the [M41 review](milestone-41-consistency-cleanup-review.md#owner-approval-a07): `ai.activity.open` becomes `activities.open`, and `status_line.review_ready` becomes `status_line.paragraph_review_ready`. The detailed plan needs its own approval and must cover backup, interrupted migration, undo and older app versions. All other saved names stay.
 
 ### P1-M64: Personal release qualification
 

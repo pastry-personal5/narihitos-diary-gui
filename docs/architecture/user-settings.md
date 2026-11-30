@@ -25,7 +25,13 @@ Strict JSON, at most 256 KiB, duplicate and unknown top-level keys rejected:
   "schema_version": 1,
   "keybindings": { "palette.open": ["Shift+Command+P"] },
   "writing": { "locale": "en-US" },
-  "generation": { "count": 3 }
+  "generation": { "count": 3 },
+  "status_line": {
+    "generate_ready": true,
+    "review_ready": true,
+    "chat_ready": true
+  },
+  "agent_progress": { "personal": true }
 }
 ```
 
@@ -54,8 +60,8 @@ Settings → Status Line precedes Keyboard Shortcuts (last); Server is first. Th
 client-owned `status_line` section has exactly three boolean keys:
 `generate_ready`, `review_ready`, `chat_ready`, each defaulting to true when the
 section is absent or invalid. Each controls its ready label in the footer; labels
-appear only when the corresponding action is eligible. Review means the caret
-paragraph review action. Operational AI activity remains visible.
+appear only when the corresponding action is eligible. Review means
+Paragraph Review. Operational AI activity remains visible.
 The snapshot exposes `status_line`; guarded updates use section `status_line` and
 the same three-key object. Invalid sections warn and remain preserved until an
 explicit update of that section.

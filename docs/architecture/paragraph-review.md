@@ -1,8 +1,8 @@
-# Paragraph review module boundaries
+# Paragraph Review module boundaries
 
 Status: Active
 
-Paragraph review is an independently owned feature with replaceable AI execution and editor adapters. The current behavior reviews one caret paragraph; these boundaries support future work without coupling feature policy to React, CodeMirror or chat wire formats. Implementation evidence is tracked in the [M64 checklist](../phase-1/milestone-64-paragraph-review-overview.md).
+Paragraph Review is an independently owned feature with replaceable AI execution and editor adapters. The current behavior reviews one caret paragraph; these boundaries support future work without coupling feature policy to React, CodeMirror or chat wire formats. Implementation evidence is tracked in the [M64 checklist](../phase-1/milestone-64-paragraph-review-overview.md).
 
 ## Ownership and dependencies
 
@@ -31,7 +31,7 @@ flowchart LR
 
 Arrows describe source dependencies. Runtime calls from the controller reach the injected AI and editor ports. Only the outer composition root imports concrete adapters. The feature controller lives with the application session, not with a button mount. The editor port is a complete capability: a buffer either exposes `paragraphReview` or does not support the feature; individual methods are never optional.
 
-Existing `src/application/review/` and `src/editor/review-extension.ts` own **candidate review** against saved revisions and durable server receipts. Caret paragraph review owns a captured editor target and applies through normal undo/autosave. They share neither lifecycle state nor acceptance semantics. The composition root coordinates mutual exclusion.
+Existing `src/application/review/` and `src/editor/review-extension.ts` own **Candidate review** against saved revisions and durable server receipts. Paragraph Review owns a captured editor target and applies through normal undo/autosave. They share neither lifecycle state nor acceptance semantics. The composition root coordinates mutual exclusion.
 
 ## Lifecycle and failure behavior
 
@@ -39,7 +39,7 @@ The controller transitions `idle → reviewing → suggestion → idle`. Empty, 
 
 Navigation, profile/language changes, blocking operations and app disposal abort the active operation and clear its suggestion. Operation identity rejects late results and stale decision callbacks. The AI adapter races cancellation and its ten-minute deadline against every awaited transport operation, including stalled reads. A late conversation-open response is closed when it eventually arrives. Poll timers are removed on cancellation. There is no automatic resubmission of uncertain requests.
 
-The current transport reuses the agent chat execution pipeline with a separate named conversation purpose. The application conversation registry owns the two bounded slots and ID routing; handlers do not infer feature ownership from ID prefixes. Job cancellation and lease-close cancellation visit both slots. User-chat progress discovery remains restricted to the user-chat slot so it cannot adopt paragraph-review state. Paragraph review currently observes results through its adapter, without a resumable server review resource.
+The current transport reuses the agent chat execution pipeline with a separate named conversation purpose. The application conversation registry owns the two bounded slots and ID routing; handlers do not infer feature ownership from ID prefixes. Job cancellation and lease-close cancellation visit both slots. User-chat progress discovery remains restricted to the user-chat slot so it cannot adopt paragraph-review state. Paragraph Review currently observes results through its adapter, without a resumable server review resource.
 
 Instruction assets live in `assets/prompts/<agent-type>/review-paragraph.md`. The adapter validates their provider/default metadata and placeholders and substitutes JSON request data in one pass. They are client task-message assets; the server still prepares its ordinary versioned chat prompt and provider settings. These assets introduce neither model overrides nor prompt management. Unsupported or malformed assets fail closed.
 
@@ -107,7 +107,7 @@ Do not prebuild those features in generic registries or UI conditionals. Extend 
 
 Controller tests run without React or CodeMirror and cover duplicate admission, stale targets, late completion, cancellation, disposal and retry. AI adapter tests cover named purpose, asset substitution, timeout, stalled reads and late-open cleanup. Editor tests cover suggestion placement and normal edit/autosave notifications. Server tests preserve user chat and verify independent close; the full gate protects shared transport and lease behavior. Live AI and native visual qualification remain separate evidence.
 
-Paragraph Review has its own session profile selection in Settings > AI Agents, independent of Chat and Generation. Busy probe results are transient: background checks retry every fifteen seconds while busy, and a busy probe does not cancel an active paragraph review. All purposes still obey the shared server admission limit.
+Paragraph Review has its own session profile selection in Settings > AI Agents, independent of Chat and Generation. Busy probe results are transient: background checks retry every fifteen seconds while busy, and a busy probe does not cancel an active Paragraph Review. All purposes share the [agent lane and its limits](ai-job-experience.md#immediate-response-and-continued-work).
 
 Review execution publishes content-free request/job identity and lifecycle stage
 through the optional application-port progress callback. The controller captures

@@ -1,6 +1,6 @@
 # P1-M41: Consistency cleanup overview
 
-Status: Planned
+Status: Active
 
 Make the UX docs, the canonical terms and the code agree, then clean up the code and its module boundaries. The docs and terms come first, because the code renames use them as their target. Details are in the [work plan](milestone-41-consistency-cleanup-architecture.md).
 
@@ -48,7 +48,7 @@ Checked against `3e3a28a`. Stage A completes the inventory. These are the known 
 | F13 | There are no import cycles between client files once type-only imports are excluded. Including them, six files form one cycle: `bridge.ts`, `events.ts`, `ai-activities/progress.ts` and the generation, illustrated and review `contracts.ts`. Between folders, most of `src/application` depends on itself in loops. For example, `ai-activities` imports the chat, generation, export and paragraph-review controllers, while `ai-chat` and `illustrated` import `ai-activities`. |
 | F14 | Some shared code sits in feature folders. `SessionBudget` is in `navigation/` but is used across the application, adapters, editor and components. `ai-activities/progress.ts` mixes progress types with response parsing that adapters and `events.ts` use. `events.ts` also parses responses.                                                                                                                                                                                      |
 | F15 | `components/useAppControllers.ts` imports the `ChatParagraphReviewer` adapter. It is the only component file that imports an adapter. `main.tsx`, the composition root, already supplies the Tauri adapter. Three editor files (`illustrated-viewer.ts`, `resource-buffer.ts` and `resource-buffers.ts`) also import the `illustrated-photos` adapter.                                                                                                                               |
-| F16 | Nothing tests the client boundaries. `tests/architecture.test.js` covers Cargo dependencies, Tauri command permissions and matching job kinds and lanes.                                                                                                                                                                                                                                                                                                                             |
+| F16 | `scripts/frontend-boundaries.mjs` and its test already check that application code imports no outer layer, that features do not import each other's hooks, and the paragraph review limits. They do not check import cycles, loops between feature folders, or most imports of adapters by components and editor files. Some rules name exact paths, so they would stop checking anything if those paths were renamed. (Corrected 2026-11-30.)                                       |
 | F17 | Seven client parser files repeat small checks (`record`/`obj`, `text`/`str`, `uuid`, `integer`, `choice`). **Many share a name but not a rule:** length is counted in UTF-16 units or UTF-8 bytes, control characters are rejected or allowed, and UUIDs do or do not allow uppercase. Error messages differ too.                                                                                                                                                                    |
 | F18 | In Rust, `diary-application/src/lib.rs` (873 lines) holds the job types, lanes, event replay, `Coordinator`, reload types and startup types. `authentic_fs` is also used by Illustrated storage and source writes. `hex` has three identical copies in `diary-infrastructure`.                                                                                                                                                                                                       |
 | F19 | Lint suppressions are few and explained, or limited to test code and examples. `diary-api` keeps one `result_large_err` allow, which M28 reviewed and kept. This is not a problem to fix.                                                                                                                                                                                                                                                                                            |
@@ -68,7 +68,7 @@ Out of scope: new features; visual or layout changes; visible text changes other
 
 ## Interview decisions (2026-11-30)
 
-There are no open questions. Implementation still needs the owner's go-ahead (R02).
+There are no open questions. The owner approved implementation on 2026-11-30 (R02). The owner reviews (A07 and F06) still apply.
 
 - **Q1 - What messages call the diary file:** **Authentic**. Draft and Entry stay as tab and view names. For example, "Your Draft is unchanged" becomes "Your Authentic diary is unchanged", and the chat context "Entry on \<date\>" becomes "Authentic on \<date\>". This replaces the wording quoted in M40 Q8, but not which feature shows it.
 - **Q2 - Saved names:** all saved names may change (departs from the default, which was to keep them). This covers action IDs, settings keys, YAML keys, database names and the app's own diary file names and formats. The owner approves each name from a list. Names defined by other apps, such as the Narihito source format, stay. M41 changes no saved names.
@@ -88,17 +88,17 @@ There are no open questions. Implementation still needs the owner's go-ahead (R0
 ### Plan review
 
 - [x] R01 - Owner interview (2026-11-30): Q1 to Q12 are recorded here, in the [changelog](changelog.md) and in [decisions](../decisions.md). The [phase plan](phase-1.md) and [roadmap](../roadmap.md) include P1-M43 and the new order.
-- [ ] R02 - The owner approves implementation. Before stage B, the findings are rechecked against the starting commit.
+- [x] R02 - The owner approved implementation with the goal "Complete M41" (2026-11-30). The code matches `3e3a28a`, the commit the findings were checked against. F16 was wrong and is corrected. See the [evidence](milestone-41-consistency-cleanup-evidence.md#start-r02-2026-11-30).
 
 ### Stage A - inventory, UX docs and terms (no app code changes)
 
-- [ ] A01 - Record the starting commit, the full gate result, and the names and counts of Rust tests (default and `scaffold-smoke`) and Vitest tests.
-- [ ] A02 - Review every section of the three UX docs, `product-behavior.md`, `user-guide.md`, `README.md` and the UX statements in `docs/architecture/`. Record each conflict with its source, the code or decision that settles it, and the fix. Ask the owner about any the code and decisions do not settle.
-- [ ] A03 - Revise `ux-terms.md` first, then the docs from A02. F1 to F7 are fixed except for the code and UI changes listed in A04. Every term has one meaning, and each fact has one owner, linked from elsewhere.
-- [ ] A04 - Finish the [rename map](milestone-41-consistency-cleanup-architecture.md#rename-map) from the settled terms: old name, new name, tier and every place it is used. Include the F6 accessible names and all approved visible text changes. Search results show no new name is already used for something else.
-- [ ] A05 - Design the Q7 version check: how the app detects a mismatch, including any `api_version` or `api_minor` change, which combinations it covers, and the exact message. Say what each covered combination of old and new versions does, and note what an already built app cannot show.
-- [ ] A06 - List every saved name that M43 could change: its current and proposed name, where it is saved, why to change it, the risk, and the cost to migrate and undo. Include names worth keeping. Mark names set by other apps as fixed. The owner approves names one by one for M43; names not yet decided do not block M41.
-- [ ] A07 - Owner review (Q11): the owner approves the revised terms, the full rename list, the exact text changes and the version-check design. Stage B does not start before this.
+- [x] A01 - The baseline is recorded at `18b1572`: the gate passes, as do 894 Rust tests (17 ignored, with and without `scaffold-smoke`) and 559 Vitest tests. See the [evidence](milestone-41-consistency-cleanup-evidence.md#baseline-a01-2026-11-30).
+- [x] A02 - The three UX docs, `product-behavior.md`, `user-guide.md`, `README.md` and the UX statements in `docs/architecture/` were reviewed. The [audit](milestone-41-consistency-cleanup-evidence.md#document-audit-a02-2026-11-30) records each conflict, what settled it and the fix.
+- [x] A03 - `ux-terms.md` was revised first, followed by the other docs. F1, F2 and F4 are fixed in the current docs. F3, F5 and F6 are fixed in the terms, with their code and text changes listed in A04. For F7, behavior rules moved out of the terms. The owner approves the result in A07.
+- [x] A04 - The [rename list](milestone-41-consistency-cleanup-review.md#2-renames) and [text changes](milestone-41-consistency-cleanup-review.md#1-text-changes) are ready for review. They include the F6 accessible names and completed review names; the [rename map](milestone-41-consistency-cleanup-architecture.md#rename-map) holds the rest. None of the main new names was found in the code. Every use is searched again before each rename.
+- [x] A05 - The [version check](milestone-41-consistency-cleanup-review.md#3-version-check-q7) recommends a `candidate_review` capability that affects only Candidate review. It includes the exact message and covers all four combinations of old and new versions.
+- [x] A06 - The [saved names](milestone-41-consistency-cleanup-review.md#4-saved-names-a06-for-p1-m43) are listed by group, with their location, possible new name, risk, cost and undo. The owner chose two for P1-M43; the rest stay.
+- [x] A07 - The owner approved the terms, text changes, rename list and the version check for Candidate review only on 2026-11-30. See the [approval](milestone-41-consistency-cleanup-review.md#owner-approval-a07).
 
 ### Stage B - Rust
 
@@ -106,12 +106,13 @@ There are no open questions. Implementation still needs the owner's go-ahead (R0
 - [ ] B02 - Rename `authentic_fs` for its shared role, and apply the Rust Tier 1 names from A04.
 - [ ] B03 - Merge the three `hex` copies and any other helpers shown to behave the same. Record the ones kept separate and why.
 - [ ] B04 - Review each Rust crate and the Tauri client for unused code, unclear ownership and stale comments. Fix each finding or record why it stays. Cargo dependency directions are unchanged.
+- [ ] B05 - The proxy test fails if its child process does not run exactly one test, shown with a filter that matches nothing. Search for other test filters or source paths written as text, and update them with each rename.
 
 ### Stage C - TypeScript client
 
 - [ ] C01 - Move shared types, the session budget and response parsing to the places named in the work plan. No file cycles remain, including type-only imports.
 - [ ] C02 - Build `ChatParagraphReviewer` in the composition root. Editor code uses Illustrated photos without importing an adapter. No component or editor file imports an adapter.
-- [ ] C03 - Remove the feature-folder loops listed in the work plan. Boundary tests in `tests/architecture.test.js` pass, and each rule is shown to fail on a deliberate violation.
+- [ ] C03 - Remove the feature-folder loops listed in the work plan. Extend `scripts/frontend-boundaries.mjs` and `tests/frontend-boundaries.test.js` with the new rules. Each rule fails on a deliberate violation. Unresolved relative imports fail, and so does any rule that names a path that does not exist.
 - [ ] C04 - Share only parser checks with the same rules. Before each merge, tests pin the accepted and rejected values at the edges (length, Unicode, control characters, letter case and number range) and the error message. They pass unchanged afterward.
 - [ ] C05 - Apply the client names from A04 to files, types, CSS, assets and tests. Searches for the old names find only the exceptions in the rename map.
 - [ ] C06 - Apply only the approved text changes and the F6 accessible names. Update the affected tests, and list every changed string in the evidence.

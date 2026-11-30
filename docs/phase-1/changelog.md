@@ -4,6 +4,10 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-11-30 — Owner, M41 A07 — Approved the terms, exact text changes, rename list and a version check for Candidate review only. P1-M43 will cover `ai.activity.open` and `status_line.review_ready`; its plan needs separate approval. See the [M41 review](milestone-41-consistency-cleanup-review.md#owner-approval-a07).
+
+- 2026-11-30 — Owner and Agent, M41 start — The owner approved implementation. The agent recorded the baseline and corrected F16: client boundary checks already exist, so C03 extends them. The agent also added B05, because a rename could make a proxy security test pass without checking anything. See the [M41 evidence](milestone-41-consistency-cleanup-evidence.md).
+
 - 2026-11-30 — Owner, M41 interview — Q1 to Q12 decided. Departures from the agent's proposals: all saved names may change (Q2, instead of keeping them), and there is one commit per stage (Q12, instead of separate move, rename and cleanup commits). The owner approves each saved name and its migration is tested in the new P1-M43 (Q8); formats set by other apps stay. Order: M41, M42, M43, then closing M64. Messages call the saved diary file Authentic, replacing the M40 Q8 wording. The candidate workflow becomes Candidate review, including its API names, with a version-mismatch check. Implementation still needs a go-ahead. See the [M41 decisions](milestone-41-consistency-cleanup-overview.md#interview-decisions-2026-11-30).
 
 - 2026-11-30 — Owner — Requested a plan for P1-M41 (document cleanup, code cleanup and refactoring), with no code changes. UX docs and canonical terms are revised first, then the code and docs are made consistent. APIs, functions, modules and variables may be renamed freely; this supersedes the 2026-11-29 choice to keep the "AI Activities" code identifiers and file names. The interview below settles the plan's open questions.

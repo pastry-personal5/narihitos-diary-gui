@@ -12,20 +12,24 @@ Scopes: `app` fires wherever focus is in the window; `snippetTree` fires only wh
 
 Factory defaults. Shortcuts use macOS names; the stored key names are `Command`, `Shift`, `Option`, `Control` plus a key such as `P`, `S`, `Backspace` or `ForwardDelete` (the Delete key that removes forward).
 
-| Action ID                | Action                                                                                 | Scope         | Default shortcuts                                                              |
-| ------------------------ | -------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------ |
-| `palette.open`           | Open command palette                                                                   | `app`         | Shift+Command+P                                                                |
-| `editor.save`            | Explicitly save the active source or flush the active Authentic editor                 | `app`         | Command+S                                                                      |
-| `authentic.create_empty` | Create Empty for the selected date; immediately save an empty Authentic file if absent | `app`         | none                                                                           |
-| `source.trash`           | Move a source diary snippet and related files to Trash                                 | `snippetTree` | Shift+Backspace, Shift+ForwardDelete, Command+Backspace, Command+ForwardDelete |
-| `source.refresh`         | Refresh imported snippets                                                              | `app`         | none                                                                           |
-| `generate.start`         | Generate candidates                                                                    | `app`         | none                                                                           |
-| `ai.activity.open`       | Open Activities from the Main Toolbar Strip                                            | `app`         | Shift+Command+A                                                                |
-| `ai.run.cancel`          | Cancel the active AI job; keep completed candidates                                    | `app`         | none                                                                           |
-| `ai.results.open`        | View the selected job's results after normal date/save guards                          | `app`         | none                                                                           |
-| `ai.results.discard`     | Explicitly discard completed transient results after review guards                     | `app`         | none                                                                           |
-| `export.start`           | Start export of the saved revision                                                     | `app`         | none                                                                           |
-| `settings.open`          | Open Settings                                                                          | `app`         | none                                                                           |
+| Action ID                   | Action                                                                                 | Scope         | Default shortcuts                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------ |
+| `palette.open`              | Open command palette                                                                   | `app`         | Shift+Command+P                                                                |
+| `editor.save`               | Explicitly save the active source or flush the active Authentic editor                 | `app`         | Command+S                                                                      |
+| `authentic.create_empty`    | Create Empty for the selected date; immediately save an empty Authentic file if absent | `app`         | none                                                                           |
+| `source.trash`              | Move a source diary snippet and related files to Trash                                 | `snippetTree` | Shift+Backspace, Shift+ForwardDelete, Command+Backspace, Command+ForwardDelete |
+| `source.refresh`            | Refresh imported snippets                                                              | `app`         | none                                                                           |
+| `illustrated.create`        | Create an Illustrated diary from the selected date's Authentic diary                   | `app`         | none                                                                           |
+| `illustrated.delete`        | Open the confirmation for deleting the viewed Illustrated diary                        | `app`         | none                                                                           |
+| `generate.start`            | Generate candidates                                                                    | `app`         | none                                                                           |
+| `ai.activity.open`          | Open Activities from the Main Toolbar Strip                                            | `app`         | Shift+Command+A                                                                |
+| `ai.run.cancel`             | Cancel the active AI job; keep completed candidates                                    | `app`         | none                                                                           |
+| `ai.results.open`           | View the selected job's results after normal date/save guards                          | `app`         | none                                                                           |
+| `ai.results.discard`        | Explicitly discard completed transient results after review guards                     | `app`         | none                                                                           |
+| `export.start`              | Start export of the saved revision                                                     | `app`         | none                                                                           |
+| `export.start.notion`       | Export the saved revision to Notion                                                    | `app`         | none                                                                           |
+| `settings.open`             | Open Settings                                                                          | `app`         | none                                                                           |
+| `illustrated.upload.notion` | Upload the published Illustrated diary for the selected date to Notion                 | `app`         | none                                                                           |
 
 `source.trash` only opens the existing [delete preview](sources-and-dates.md#related-audio-and-trash); the confirmation step is unchanged, so no shortcut deletes without it. Actions without a default stay unbound until the user assigns one. This registry lists the GUI actions defined so far; adding an action means adding a row here and a registry entry, never a hard-coded key handler.
 
