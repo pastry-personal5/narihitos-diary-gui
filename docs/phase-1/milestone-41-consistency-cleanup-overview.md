@@ -6,7 +6,7 @@ Make the UX docs, the canonical terms and the code agree, then clean up the code
 
 ## Entry conditions
 
-P1-M40 is Done and no feature work is in flight, so moves and renames cannot conflict with other changes. The owner answered Q1 to Q12 on 2026-11-30. M42 does not start until M41 is Done (Q6).
+P1-M40 is Done and no feature work is in flight, so moves and renames cannot conflict with other changes. The owner answered Q1 to Q12 on 2026-11-30. The [current schedule](phase-1.md#p1-m41-consistency-cleanup) puts M43 and M44 after M41.
 
 ## Owner decisions (2026-11-30)
 
@@ -68,7 +68,7 @@ Out of scope: new features; visual or layout changes; visible text changes other
 
 ## Interview decisions (2026-11-30)
 
-There are no open questions. The owner approved implementation on 2026-11-30 (R02). The owner reviews (A07 and F06) still apply.
+There are no open questions. The owner approved implementation on 2026-11-30 (R02). The owner reviews (A07 and F06) still apply. The [M44 sequencing decision](../decisions.md#decided) supersedes the schedule recorded in Q6 and Q8.
 
 - **Q1 - What messages call the diary file:** **Authentic**. Draft and Entry stay as tab and view names. For example, "Your Draft is unchanged" becomes "Your Authentic diary is unchanged", and the chat context "Entry on \<date\>" becomes "Authentic on \<date\>". This replaces the wording quoted in M40 Q8, but not which feature shows it.
 - **Q2 - Saved names:** all saved names may change (departs from the default, which was to keep them). This covers action IDs, settings keys, YAML keys, database names and the app's own diary file names and formats. The owner approves each name from a list. Names defined by other apps, such as the Narihito source format, stay. M41 changes no saved names.
@@ -136,6 +136,6 @@ There are no open questions. The owner approved implementation on 2026-11-30 (R0
 - [x] F02 - `scaffold-smoke` clippy and tests pass, as do the synthetic smokes for the affected areas, which the work plan lists. Anything not run is recorded as not run. See the [stage F evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30).
 - [x] F03 - Check the built app: both review workflows, Activities (open, close, focus), the Explorer tabs, Settings and Trash Recovery, with keyboard and accessible names. Record what was observed and any gaps. See the [built app evidence](milestone-41-consistency-cleanup-evidence.md#built-app-f03).
 - [x] F04 - Review the final diff for behavior changes, changes to saved names and leftover old names. See the [stage F evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30).
-- [x] F05 - `scripts/gate.sh` passes all seven lanes. The M64 ledger lists the evidence M41 affects as outstanding, to be refreshed once after M42 and M43 (Q6). See the [stage F evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30).
+- [x] F05 - `scripts/gate.sh` passes all seven lanes. The M64 ledger lists the evidence M41 affects as outstanding, to be refreshed once after M43 and M44. See the [stage F evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30).
 - [x] F06 - Owner review (Q11): the owner checks the results, the list of text changes and the built app. Approved on 2026-11-30; see the [owner review](milestone-41-consistency-cleanup-review.md#owner-review-f06).
 - [x] F07 - Update this checklist with evidence, and update the M41 status in the phase plan, roadmap, changelog and docs index. Done on 2026-11-30.

@@ -292,13 +292,27 @@ Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities 
 Status: Done
 Goal: Make the UX docs, canonical terms and code agree, then clean up the code and its module boundaries without changing app behavior beyond approved text.
 Plan: [overview/checklist](milestone-41-consistency-cleanup-overview.md), [work plan](milestone-41-consistency-cleanup-architecture.md), [evidence](milestone-41-consistency-cleanup-evidence.md).
-Notes: Owner request and interview 2026-11-30; Q1 to Q12 are decided. Order: M41, M42, M43, then closing M64. The owner approved implementation on 2026-11-30. The owner approved the stage A review and the final result on 2026-11-30. See the [owner review](milestone-41-consistency-cleanup-review.md#owner-review-f06).
+Notes: Owner request and interview 2026-11-30; Q1 to Q12 are decided. The current order is M41, M43, M44, then M64 closure. The owner approved implementation on 2026-11-30. The owner approved the stage A review and the final result on 2026-11-30. See the [owner review](milestone-41-consistency-cleanup-review.md#owner-review-f06).
 
 ### P1-M43: Saved-name migration
 
 Status: Planned
 Goal: Rename the saved names the owner approves, with a tested migration for each and no loss of user data.
-Notes: Owner decision 2026-11-30 ([M41 Q2 and Q8](milestone-41-consistency-cleanup-overview.md#interview-decisions-2026-11-30)). Runs after M42 and before M64 closes. The owner chose two names in the [M41 review](milestone-41-consistency-cleanup-review.md#owner-approval-a07): `ai.activity.open` becomes `activities.open`, and `status_line.review_ready` becomes `status_line.paragraph_review_ready`. The detailed plan needs its own approval and must cover backup, interrupted migration, undo and older app versions. All other saved names stay.
+Notes: Owner decision 2026-11-30 ([M41 Q2 and Q8](milestone-41-consistency-cleanup-overview.md#interview-decisions-2026-11-30)). Runs after M41 and before M44. The owner chose two names in the [M41 review](milestone-41-consistency-cleanup-review.md#owner-approval-a07): `ai.activity.open` becomes `activities.open`, and `status_line.review_ready` becomes `status_line.paragraph_review_ready`. The detailed plan needs its own approval and must cover backup, interrupted migration, undo and older app versions. All other saved names stay.
+
+### P1-M44: Activities window scrolling
+
+Status: Planned
+Goal: Scroll Happening now, Queued and Finished independently and show the most recent completion at the bottom of Finished.
+Plan: [overview/checklist](milestone-44-activities-scrolling-overview.md), [work plan](milestone-44-activities-scrolling-architecture.md).
+Notes: Runs after M43 and before M64 closes.
+
+### P1-M48: Owner-requested GUI enhancements
+
+Status: Active
+Goal: Improve the Diary GUI based on the owner's upcoming requests.
+Plan: [overview/checklist](milestone-48-gui-enhancements-overview.md), [work plan](milestone-48-gui-enhancements-architecture.md).
+Notes: Additional tasks and scheduling are pending the owner's requests.
 
 ### P1-M64: Personal release qualification
 

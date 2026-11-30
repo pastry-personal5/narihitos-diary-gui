@@ -154,7 +154,7 @@ Start with the simplest checks, such as plain objects, booleans and fixed choice
 5. **Stage E:** update current architecture paths, archive plans and add the docs check. This comes after the code moves, so paths are updated once.
 6. **Stage F:** compare the tests, run the smokes and built-app checks, review the diff, and run the full gate once. Stop for the final owner review, then update the records.
 
-Run all tests through the `test-runner` agent. Once the owner approves implementation (R02), each stage's local commit needs no further approval, except that stages A and F wait for their owner reviews. Merging and pushing each need separate approval (Q12). Before creating the M41 branch, ask the owner how to commit the current plan files, because their shared docs also contain M42 changes.
+Run all tests through the `test-runner` agent. Once the owner approves implementation (R02), each stage's local commit needs no further approval, except that stages A and F wait for their owner reviews. Merging and pushing each need separate approval (Q12). Before creating the M41 branch, ask the owner how to commit the current plan files, because their shared docs also contain M44 plan changes.
 
 ## Verification
 
@@ -162,7 +162,7 @@ Run all tests through the `test-runner` agent. Once the owner approves implement
 - **Rust features:** the gate does not build `scaffold-smoke`, so run its clippy and tests separately.
 - **Synthetic smokes:** run `agent.py`, `authentic.py`, `export.py`, `illustrated.py`, `illustrated-notion.py`, `image-engines.py`, `imports.py`, `review.py` and `trash.py` where their areas change. Moving the job code affects shared behavior, so after stage B run the ones that use jobs. Check each script's setup first. Don't run live-provider or live-Notion scripts as part of M41 without separate approval. Qwen live tests stay exempt.
 - **Built app:** use synthetic data only. Tests with stand-ins do not prove native window, focus or CSS behavior.
-- **M64:** list the evidence affected by M41, including release builds and packaged checks. Refresh it once, after M42 and M43 (Q6). Don't reuse results from older builds as proof for the new one.
+- **M64:** list the evidence affected by M41, including release builds and packaged checks. Refresh it once, after M43 and M44. Don't reuse results from older builds as proof for the new one.
 
 ## Risks
 

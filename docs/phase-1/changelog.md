@@ -6,6 +6,12 @@ This log records Phase 1 decisions and material plan changes. Research recommend
 
 - 2026-11-30 — Owner, M41 F06 — Approved M41, which is Done, and accepted the listed gaps. The message about mismatched app and server versions is now also visible beside Review candidate when it is off. This goes beyond A07, and the owner approved the result. A separate task, with its own approval, will check the API and design names in the architecture docs. See the [M41 owner review](milestone-41-consistency-cleanup-review.md#owner-review-f06).
 
+- 2026-11-30 — Owner — Requested [P1-M48](phase-1.md#p1-m48-owner-requested-gui-enhancements) as a theme for upcoming GUI enhancements. Details will follow as the owner requests them.
+
+- 2026-11-30 — Owner — Moved Activities window scrolling from M42 to [P1-M44](milestone-44-activities-scrolling-overview.md). The current order is M41, M43, M44, then M64 closure.
+
+- 2026-11-30 — Owner — Requested a [P1-M42 plan](milestone-44-activities-scrolling-overview.md) for independently scrollable Activities lists and automatic scrolling to the latest completion in Finished.
+
 - 2026-11-30 — Owner, M41 A07 — Approved the terms, exact text changes, rename list and a version check for Candidate review only. P1-M43 will cover `ai.activity.open` and `status_line.review_ready`; its plan needs separate approval. See the [M41 review](milestone-41-consistency-cleanup-review.md#owner-approval-a07).
 
 - 2026-11-30 — Owner and Agent, M41 start — The owner approved implementation. The agent recorded the baseline and corrected F16: client boundary checks already exist, so C03 extends them. The agent also added B05, because a rename could make a proxy security test pass without checking anything. See the [M41 evidence](milestone-41-consistency-cleanup-evidence.md).
@@ -91,6 +97,8 @@ This log records Phase 1 decisions and material plan changes. Research recommend
 - Hardened the delivered export contract: persist intent/reserve before remote observation, return concurrent duplicate confirmation admissions without repeating writes, and reject paused-operation previews/confirmations against a changed destination root. See the [review checklist](../archive/milestones/p1-m25/milestone-25-export-review-overview.md) for regression evidence.
 
 ## Entries
+
+- 2026-11-30 — Owner — Added the Activities window launch position to [P1-M48](milestone-48-gui-enhancements-overview.md). New Activities windows open at the top-left of the main window's display work area.
 
 - 2026-11-16 — Agent, M38 completion — Shared agent/image queues and durable Illustrated photo candidates/picker accepted with all seven gate commands, scaffold-smoke lint/tests and five synthetic smokes. The expanded image smoke proves overflow top-up, agent/image independence, publish/discard and restart. Plans and [evidence](../archive/milestones/p1-m38/milestone-38-job-lanes-evidence.md) are archived. Optional real inference was not run; M32 remains Active.
 
