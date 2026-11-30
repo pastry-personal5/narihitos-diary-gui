@@ -185,6 +185,9 @@ export function CandidateEditor({
   }, [messages, status, severity]);
   if (!job || !slot) return null;
   const mine = !!reviewing.view?.candidate_id.startsWith(`${job.job.id}-`);
+  // A disabled button may never show its tooltip. Review controls may already show the message.
+  const showMismatch =
+    !reviewing.supported && reviewing.error !== "version_mismatch";
   return (
     <section
       className="candidate-region"
@@ -192,6 +195,9 @@ export function CandidateEditor({
     >
       {review && slot.status === "ready" && candidate && (
         <button
+          aria-describedby={
+            showMismatch ? "candidate-review-mismatch" : undefined
+          }
           disabled={
             !reviewing.supported ||
             job.stale_baseline ||
@@ -215,6 +221,11 @@ export function CandidateEditor({
         >
           Review candidate {index}
         </button>
+      )}
+      {review && slot.status === "ready" && candidate && showMismatch && (
+        <span id="candidate-review-mismatch">
+          {CANDIDATE_REVIEW_MESSAGE.version_mismatch}
+        </span>
       )}
       {!["running", "queued"].includes(job.job.state) && (
         <button

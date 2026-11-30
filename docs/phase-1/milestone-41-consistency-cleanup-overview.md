@@ -1,6 +1,6 @@
 # P1-M41: Consistency cleanup overview
 
-Status: Active
+Status: Done
 
 Make the UX docs, the canonical terms and the code agree, then clean up the code and its module boundaries. The docs and terms come first, because the code renames use them as their target. Details are in the [work plan](milestone-41-consistency-cleanup-architecture.md).
 
@@ -132,10 +132,10 @@ There are no open questions. The owner approved implementation on 2026-11-30 (R0
 
 ### Stage F - proof and close
 
-- [ ] F01 - Test names and counts match A01, except for listed renames, approved text changes and new tests. No test is dropped and no assertion is weakened.
-- [ ] F02 - `scaffold-smoke` clippy and tests pass, as do the synthetic smokes for the affected areas, which the work plan lists. Anything not run is recorded as not run.
-- [ ] F03 - Check the built app: both review workflows, Activities (open, close, focus), the Explorer tabs, Settings and Trash Recovery, with keyboard and accessible names. Record what was observed and any gaps.
-- [ ] F04 - Review the final diff for behavior changes, changes to saved names and leftover old names.
-- [ ] F05 - `scripts/gate.sh` passes all seven lanes. The M64 ledger lists the evidence M41 affects as outstanding, to be refreshed once after M42 and M43 (Q6).
-- [ ] F06 - Owner review (Q11): the owner checks the results, the list of text changes and the built app.
-- [ ] F07 - Update this checklist with evidence, and update the M41 status in the phase plan, roadmap, changelog and docs index.
+- [x] F01 - Test names and counts match A01, except for listed renames, approved text changes and new tests. No test is dropped and no assertion is weakened. See the [stage F evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30).
+- [x] F02 - `scaffold-smoke` clippy and tests pass, as do the synthetic smokes for the affected areas, which the work plan lists. Anything not run is recorded as not run. See the [stage F evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30).
+- [x] F03 - Check the built app: both review workflows, Activities (open, close, focus), the Explorer tabs, Settings and Trash Recovery, with keyboard and accessible names. Record what was observed and any gaps. See the [built app evidence](milestone-41-consistency-cleanup-evidence.md#built-app-f03).
+- [x] F04 - Review the final diff for behavior changes, changes to saved names and leftover old names. See the [stage F evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30).
+- [x] F05 - `scripts/gate.sh` passes all seven lanes. The M64 ledger lists the evidence M41 affects as outstanding, to be refreshed once after M42 and M43 (Q6). See the [stage F evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30).
+- [x] F06 - Owner review (Q11): the owner checks the results, the list of text changes and the built app. Approved on 2026-11-30; see the [owner review](milestone-41-consistency-cleanup-review.md#owner-review-f06).
+- [x] F07 - Update this checklist with evidence, and update the M41 status in the phase plan, roadmap, changelog and docs index. Done on 2026-11-30.

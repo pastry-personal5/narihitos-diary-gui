@@ -283,9 +283,18 @@ describe("generation interaction", () => {
     expect(button().title).toBe(
       "Candidate review needs matching versions of the Diary app and server. Update both, then restart them.",
     );
+    // Shown as text too, because a disabled button may never show its tooltip.
+    const reason = screen.getByText(button().title);
+    expect(button().getAttribute("aria-describedby")).toBe(reason.id);
+    // Review controls already show the message after a failed start, so it is not repeated.
+    await act(async () => {
+      await review.start("2026-11-06", "j-1");
+    });
+    expect(screen.queryByText(button().title)).toBeNull();
     act(() => review.setServerCapabilities(["candidate_review"]));
     expect(button().disabled).toBe(false);
     expect(button().title).toBe("");
+    expect(button().hasAttribute("aria-describedby")).toBe(false);
   });
 
   it("announces completion once, labels stale results and provides keyboard cancellation", async () => {

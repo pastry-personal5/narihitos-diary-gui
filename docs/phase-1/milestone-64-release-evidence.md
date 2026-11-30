@@ -55,6 +55,25 @@ startup, rechecks old watcher reads and ends/reloads reviews after obsolete
 lost-reply decisions. Rejection stays transient; no durable diary write is added.
 The dated results below record the validated revision and subsequent review follow-up.
 
+## P1-M41 evidence impact (2026-11-30)
+
+P1-M41 changed module names, client structure, some text and accessible names, and
+the Candidate review API. It also added a version check. The earlier results below
+are for older builds, so they do not prove this one works. **Outstanding:** refresh
+these once, after the milestones scheduled before M64 closes (see the
+[phase plan](phase-1.md)):
+
+- The final gate, Python tests and affected synthetic smokes.
+- The release app and server builds, their hashes, and the artifact, notice and fixture-exclusion checks.
+- The copied-server and AI Agent smokes on the release builds.
+- The packaged native checks: startup, keyboard, window close, the Activities window, and the changed text and accessible names. The packaged smoke now looks for "Connection status".
+- Candidate review in the packaged app.
+
+Provider arguments, prompts, dependencies and saved formats are unchanged, so M41
+does not affect the earlier live-provider results. The
+[M41 evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30)
+lists what passed during M41. It does not replace this refresh.
+
 ## Delegated results (2026-11-10)
 
 These are the pre-hardening build results; the final results below supersede artifact identity after runtime fixes.

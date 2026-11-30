@@ -1,6 +1,6 @@
 # P1-M41: Consistency cleanup owner review
 
-Status: Active
+Status: Done
 
 What the owner approves before any code changes (A07): the terms, text changes, renames and version check. It also lists the saved names for P1-M43, which the owner can decide later. The terms are in [UX terms](../ux-terms.md), and the findings are in the [evidence](milestone-41-consistency-cleanup-evidence.md).
 
@@ -185,3 +185,11 @@ Approved by the owner on 2026-11-30:
 - **Renames:** section 2 and the rename map, as written.
 - **Version check:** the recommended check that affects only Candidate review, and its message (section 3).
 - **Saved names:** P1-M43 will plan changes to `ai.activity.open` (to `activities.open`) and `status_line.review_ready` (to `status_line.paragraph_review_ready`). All other saved names stay. The P1-M43 plan needs its own approval before any data changes.
+
+## Owner review (F06)
+
+On 2026-11-30, the owner:
+
+- **Approved M41** and accepted the gaps listed in the [evidence](milestone-41-consistency-cleanup-evidence.md#built-app-f03).
+- **Asked for the version message to be visible** beside Review candidate when it is off, because its tooltip may not appear. This goes beyond A07. The owner approved the result the same day, without a check in the running app.
+- **Asked for a separate plan** to check the API and design names in the architecture docs against the code and the owner's decisions. It starts after M41 and needs its own approval.

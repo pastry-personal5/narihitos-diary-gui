@@ -1,6 +1,6 @@
 # P1-M41: Consistency cleanup evidence
 
-Status: Active
+Status: Done
 
 Evidence for the [P1-M41 checklist](milestone-41-consistency-cleanup-overview.md#completion-checklist). It records what was run and checked; the checklist shows which items are done.
 
@@ -147,7 +147,7 @@ The first full run after the text changes had one failure: a test expected part 
 
 ### Version combinations
 
-No old build was run. The tests stand in for one.
+In stage D, no old build was run, so the tests stood in for one. F03 later tried the new app with a server built from `3e3a28a`.
 
 | App | Server | Evidence                                                                                                                                                                                                                        |
 | --- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -166,7 +166,7 @@ No old build was run. The tests stand in for one.
 | Clippy, default features                        | Passes                                                                              |
 | Synthetic smokes: Candidate review and AI Agent | Both pass. Each script built its own server and fake AI command line before it ran. |
 
-There are three new Rust tests: one for the status response, one for unknown capability names and one for the old route. **Not checked yet:** whether the built app shows the tooltip while Review candidate is off (F03).
+There are three new Rust tests: one for the status response, one for unknown capability names and one for the old route.
 
 ## Stage E: other docs (2026-11-30)
 
@@ -185,3 +185,76 @@ Before the fixes, the check of the real docs failed with three reports: the F11 
 ### Not changed
 
 Some API and design names in the architecture docs do not match the code, such as `generate_candidates` (the command is `start_generation`), `get_transient_result`, `agent_delta` and `AuthenticId`. The 19 that were checked were not in the code at `3e3a28a` either, so M41 did not cause this. E01 covers module tables and paths, not these contracts. Updating them means deciding, for each one, whether the design or the code is right. This is for the owner to decide (F06).
+
+## Stage F: proof (2026-11-30)
+
+Run on the code at `8328c15`. Uncommitted doc changes for later milestones (M44 and M48) were present. They are not part of M41.
+
+### Tests compared with A01 (F01)
+
+The comparison used each Rust test's binary and name, and each Vitest test's file and full name, counting repeats.
+
+| Tests  | Before         | Now            | Difference                                                                                                    |
+| ------ | -------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
+| Rust   | 911            | 914            | 4 added; 1 removed with the unused `ProtocolVersion`. The list is the same with `scaffold-smoke`.             |
+| Vitest | 559 (73 files) | 590 (76 files) | 32 added: 10 version-check, 10 parser, 6 boundary and 6 docs tests. 1 removed with the unused scratch editor. |
+
+Every other name missing from the new lists is a rename: modules, test files, Candidate review and Paragraph Review group names, and milestone labels removed from names. No skipped tests or lint suppressions were added. Changed expectations use the approved text and names, and the exact boundary errors (see stage C).
+
+### Results (F02 and F05)
+
+| Check                                           | Result                                                                                                                                                                                                                                                               |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/gate.sh`                               | G01 to G07 pass; each exit code is 0                                                                                                                                                                                                                                 |
+| Rust tests, default (gate) and `scaffold-smoke` | 897 passed, 17 ignored, 0 failed in each. The totals come from the logs, because the test runner's report gave the wrong ignored count.                                                                                                                              |
+| `scaffold-smoke` Clippy                         | Passes                                                                                                                                                                                                                                                               |
+| Vitest                                          | 590 passed in 76 files, with no unhandled errors                                                                                                                                                                                                                     |
+| Python script tests                             | 30 passed                                                                                                                                                                                                                                                            |
+| Synthetic smokes (11 runs)                      | Server, Authentic, Candidate review, imports, export, AI Agent, image engines, Illustrated, Illustrated Notion (fake server), and Trash (both modes). Each log shows success, and the test runner reported exit code 0 for each; the logs do not include exit codes. |
+
+Not run: live-provider and live-Notion scripts, which need separate approval; Qwen live tests, which are exempt; and producer smokes, which are not in the M41 plan. The packaged-app checks are part of F03.
+
+### Final review (F04)
+
+This was the author's own review, with no separate reviewer. It used the reviews of each stage, a full read of the stage D changes outside the tests, and searches of the whole change since `3e3a28a`.
+
+- **Behavior:** the planned change is the version check. Stage B also made the proxy test stricter, which does not affect the app. Dependencies are unchanged; the one `Cargo.toml` change is a comment.
+- **Saved names:** unchanged (D03).
+- **Old names:** a search for the main old names in the code and current docs found none. The old API route is used only in the test that checks it is gone.
+
+The [M64 ledger](milestone-64-release-evidence.md#p1-m41-evidence-impact-2026-11-30) lists the evidence to refresh once, after the milestones scheduled before M64 closes (see the [phase plan](phase-1.md)).
+
+### Built app (F03)
+
+The owner approved the packaged smoke, and asked the agent to check the running app. Both used only made-up data.
+
+- **Builds and CSS:** the debug app and server build with and without `scaffold-smoke`. After applying the three planned class prefix changes to the `3e3a28a` stylesheet, it matches the current one exactly, ignoring comments and spacing. None of the 13 new class names appeared in the old client code.
+- **Packaged smoke (`make smoke`):** passes with exit code 0. It covers app and server communication, sessions, real typing in the editor, and closing the window. Nothing was left running.
+
+For the remaining checks, the ordinary debug app ran with the fake AI Agent, a temporary workspace and a temporary home folder. The app's settings were saved there, and the owner's real settings file had the same hash before and after. Controls were read and pressed through macOS Accessibility, and key presses were sent only to the app.
+
+| Area                  | What was seen                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Activities            | The toolbar button and Shift+Command+A open it in its own window, with focus on Close Activities. Escape and the Close button close it. After Tab moved focus to a toolbar button, opening it with the shortcut and pressing Escape returned focus to that button.                                                                                                                                           |
+| Explorer and Settings | All five Explorer tabs open. Every Settings section was opened, though Status only after a partial name match. Go back closes Settings. The AI Agent check reports ready.                                                                                                                                                                                                                                    |
+| Accessible names (F6) | All five new names are present: Settings sidebar, Connection status, Server configuration, Current situation and Move to Trash.                                                                                                                                                                                                                                                                              |
+| Trash Recovery        | Opens with focus on Close Trash Recovery. Escape returns focus to its toolbar button. The list was empty, and no recovery was run in the app.                                                                                                                                                                                                                                                                |
+| Candidate review      | Starting it pauses editing and saves nothing. Accept saved exactly the suggested text as revision 1. End review resumes editing. In a screenshot of a second review, the margin marker, removed and added text, and button styles display correctly.                                                                                                                                                         |
+| Paragraph Review      | With the caret in a paragraph, it shows its own suggestion with Accept and Reject. Accept was saved as revision 2. The chat label says "Authentic on 2026-11-30".                                                                                                                                                                                                                                            |
+| New app, old server   | The server was built from `3e3a28a`. With a review open, the test server was stopped and the old one was started on the same workspace. The app reconnected, closed the review, showed the approved message and reloaded the saved text. The saved file did not change. New candidates were generated. Review candidate was off and gave the approved message as its help text, and pressing it did nothing. |
+| Closing               | Closing the window quit the app and left the server running, as designed. The test server was then stopped.                                                                                                                                                                                                                                                                                                  |
+
+**Gaps:**
+
+- The tooltip on the turned-off Review candidate button was not seen by pointing at it, and WebKit may not show tooltips on disabled buttons. The owner asked for the reason to be visible as well (see below). That text has not been checked in the running app.
+- Reject, Dismiss in Activities, moving a file to Trash and VoiceOver speech were not checked in the running app.
+- The inline Activities panel appears only if its window cannot open. Only automated tests cover it.
+- An old app with the new server was not run. The tests in stage D cover it.
+- The Paragraph Review toolbar icon looks very small. M41 did not change the image, so it was left alone.
+- After Paragraph Review changed the saved text, Review candidate stayed on for an earlier candidate. That button was not pressed. The server's `stale_baseline` check should refuse such a review, and automated tests cover that check.
+
+### Visible reason (after F06, 2026-11-30)
+
+After the F03 checks, the owner asked for the version message to be visible. The approved message now appears beside Review candidate when the server does not support Candidate review, and it is linked to the button for screen readers. It is hidden while Review controls shows the same message. The tooltip is unchanged, and there is no CSS change.
+
+The test for this first failed because the text was not on screen, and passes now. The full gate was run again after the change: G01 to G07 pass, with 590 Vitest tests in 76 files, and 897 Rust tests passed and 17 ignored. The existing test was extended, so the totals are unchanged. `scaffold-smoke`, the synthetic smokes and the packaged smoke were not run again, because only the Candidate tab's display and its test changed.

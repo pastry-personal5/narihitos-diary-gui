@@ -1,6 +1,6 @@
 # P1-M41: Consistency cleanup work plan
 
-Status: Active
+Status: Done
 
 Approach, document ownership, rename rules, target boundaries and order of work for the [P1-M41 overview](milestone-41-consistency-cleanup-overview.md). App behavior does not change, apart from the text, accessible names and version check approved in A07.
 

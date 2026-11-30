@@ -4,6 +4,8 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-11-30 — Owner, M41 F06 — Approved M41, which is Done, and accepted the listed gaps. The message about mismatched app and server versions is now also visible beside Review candidate when it is off. This goes beyond A07, and the owner approved the result. A separate task, with its own approval, will check the API and design names in the architecture docs. See the [M41 owner review](milestone-41-consistency-cleanup-review.md#owner-review-f06).
+
 - 2026-11-30 — Owner, M41 A07 — Approved the terms, exact text changes, rename list and a version check for Candidate review only. P1-M43 will cover `ai.activity.open` and `status_line.review_ready`; its plan needs separate approval. See the [M41 review](milestone-41-consistency-cleanup-review.md#owner-approval-a07).
 
 - 2026-11-30 — Owner and Agent, M41 start — The owner approved implementation. The agent recorded the baseline and corrected F16: client boundary checks already exist, so C03 extends them. The agent also added B05, because a rename could make a proxy security test pass without checking anything. See the [M41 evidence](milestone-41-consistency-cleanup-evidence.md).

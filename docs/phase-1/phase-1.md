@@ -289,10 +289,10 @@ Notes: Owner request and interview 2026-11-16. AI Activities becomes Activities 
 
 ### P1-M41: Consistency cleanup
 
-Status: Active
+Status: Done
 Goal: Make the UX docs, canonical terms and code agree, then clean up the code and its module boundaries without changing app behavior beyond approved text.
 Plan: [overview/checklist](milestone-41-consistency-cleanup-overview.md), [work plan](milestone-41-consistency-cleanup-architecture.md), [evidence](milestone-41-consistency-cleanup-evidence.md).
-Notes: Owner request and interview 2026-11-30; Q1 to Q12 are decided. Order: M41, M42, M43, then closing M64. The owner approved implementation on 2026-11-30. The owner approved the stage A review on 2026-11-30, so code changes can start.
+Notes: Owner request and interview 2026-11-30; Q1 to Q12 are decided. Order: M41, M42, M43, then closing M64. The owner approved implementation on 2026-11-30. The owner approved the stage A review and the final result on 2026-11-30. See the [owner review](milestone-41-consistency-cleanup-review.md#owner-review-f06).
 
 ### P1-M43: Saved-name migration
 

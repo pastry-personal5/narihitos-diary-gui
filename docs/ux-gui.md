@@ -69,7 +69,7 @@ The [background AI experience](architecture/ai-job-experience.md) uses Activitie
 
 Export uses a selected saved revision and reports its own pending/succeeded/conflict/uncertain status. Replacing externally changed iCloud/Notion output requires a fresh explicit Export preview and confirmation; another remote change invalidates that confirmation. A local iCloud write does not claim cloud upload completion. Structural/ambiguous Notion conflicts require inspection rather than an automatic re-sort.
 
-If the server does not support Candidate review, **Review candidate** is off and its tooltip says: "Candidate review needs matching versions of the Diary app and server. Update both, then restart them." If the app reconnects to such a server during a review, the review closes, shows that message, and reloads the saved text. Everything else still works.
+If the server does not support Candidate review, **Review candidate** is off. Its tooltip and the text beside it say: "Candidate review needs matching versions of the Diary app and server. Update both, then restart them." The text beside it is hidden while Review controls shows the same message. If the app reconnects to such a server during a review, the review closes, shows that message, and reloads the saved text. Everything else still works.
 
 ## Paragraph Review
 
