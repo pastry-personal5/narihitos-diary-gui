@@ -1,6 +1,7 @@
 //! Atomic Trash admission: ledger intent, first step, reservations, immutable plan,
 //! member rows and authorization consumption share one SQLite transaction.
 use super::{MAX_AUDIO_BYTES, PairPlan, native::Receipt};
+use crate::hex;
 use crate::{
     ledger::{admit_tx, hash_input},
     source::{
@@ -107,7 +108,7 @@ impl StoredPlan {
             && normalize(&self.audio_rel, self.insensitive).is_ok()
     }
     pub fn hash(&self) -> Result<String, StoreError> {
-        Ok(hex(&Sha256::digest(self.encoded()?.as_bytes())))
+        Ok(hex::encode(&Sha256::digest(self.encoded()?.as_bytes())))
     }
     pub fn resources(&self) -> Result<Vec<ResourceKey>, StoreError> {
         if !self.valid() {
@@ -143,14 +144,6 @@ impl StoredPlan {
             ],
         ))
     }
-}
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-fn fingerprint_ok(s: &str) -> bool {
-    s.len() == 64
-        && s.bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -221,7 +214,7 @@ impl Db {
             || step.expected_checkpoint != 0
             || step.state.is_some()
             || keys != plan.resources()?
-            || !fingerprint_ok(fingerprint)
+            || !hex::is_sha256(fingerprint)
         {
             return Err(StoreError::Invalid);
         }

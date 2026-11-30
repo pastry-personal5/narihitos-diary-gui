@@ -1,15 +1,15 @@
-//! Paragraph review sessions: a fixed baseline, a validated candidate and serialized accepts.
+//! Candidate review sessions: a fixed baseline, a validated candidate and serialized accepts.
 //!
 //! Reviews are transient and session-owned. An accept is one durable `review_accept` save through
 //! the Authentic store; memory changes only after the store acknowledges it, and a lost reply is
 //! resolved by the original operation ID (also after a restart, when the review is gone).
 use crate::{
-    authentic::{AuthenticStore, Loaded, ReviewSave, StoreError},
+    authentic::{AuthenticStore, CandidateReviewSave, Loaded, StoreError},
     operations::{OperationId, OperationState},
 };
 use diary_domain::{
     authentic::{AuthenticRevision, DiaryDate},
-    review::{self, Hasher, Hunk, Pending, ReviewError},
+    candidate_review::{self, CandidateReviewError, Hasher, Hunk, Pending},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -36,18 +36,18 @@ pub enum Error {
     Failed(String),
     Store(StoreError),
 }
-impl From<ReviewError> for Error {
-    fn from(e: ReviewError) -> Self {
+impl From<CandidateReviewError> for Error {
+    fn from(e: CandidateReviewError) -> Self {
         match e {
-            ReviewError::Unsupported => Self::Unsupported,
-            ReviewError::Limit => Self::Limit,
+            CandidateReviewError::Unsupported => Self::Unsupported,
+            CandidateReviewError::Limit => Self::Limit,
         }
     }
 }
 
-pub const KIND_REVIEW: &str = "review_accept";
+pub const KIND_CANDIDATE_REVIEW: &str = "review_accept";
 
-struct Review {
+struct CandidateReview {
     session: String,
     date: DiaryDate,
     candidate_id: String,
@@ -109,18 +109,19 @@ pub struct Start<'a> {
 }
 
 #[derive(Default)]
-pub struct Reviews {
-    inner: Mutex<BTreeMap<String, Review>>,
+pub struct CandidateReviews {
+    inner: Mutex<BTreeMap<String, CandidateReview>>,
 }
 
-fn view_of(id: &str, r: &Review, h: &dyn Hasher) -> View {
-    let (body, pending) = review::view(&r.base, &r.cand, &r.hunks, &r.accepted, &r.rejected);
+fn view_of(id: &str, r: &CandidateReview, h: &dyn Hasher) -> View {
+    let (body, pending) =
+        candidate_review::view(&r.base, &r.cand, &r.hunks, &r.accepted, &r.rejected);
     View {
         review_id: id.to_owned(),
         date: r.date,
         candidate_id: r.candidate_id.clone(),
         revision: r.revision.clone(),
-        set_digest: review::set_digest(h, &r.accepted),
+        set_digest: candidate_review::set_digest(h, &r.accepted),
         body,
         pending,
     }
@@ -150,8 +151,8 @@ fn parse_receipt(result: &str) -> Option<Receipt> {
     parts.next().is_none().then_some(receipt)
 }
 
-impl Reviews {
-    fn lock(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Review>> {
+impl CandidateReviews {
+    fn lock(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, CandidateReview>> {
         self.inner.lock().expect("reviews poisoned")
     }
 
@@ -168,7 +169,7 @@ impl Reviews {
         if revision != s.baseline {
             return Err(Error::StaleBaseline);
         }
-        let hunks = review::align(h, &base, s.candidate_body)?;
+        let hunks = candidate_review::align(h, &base, s.candidate_body)?;
         let mut reviews = self.lock();
         if let Some(existing) = reviews.get(s.review_id) {
             return if existing.session == s.session {
@@ -189,11 +190,11 @@ impl Reviews {
         for (id, _) in old {
             reviews.remove(&id);
         }
-        let review = Review {
+        let review = CandidateReview {
             session: s.session.to_owned(),
             date: s.date,
             candidate_id: s.candidate_id.to_owned(),
-            candidate_digest: review::text_digest(h, s.candidate_body),
+            candidate_digest: candidate_review::text_digest(h, s.candidate_body),
             base,
             cand: s.candidate_body.to_owned(),
             hunks,
@@ -220,7 +221,7 @@ impl Reviews {
         if d.accept {
             // A known operation answers before any review-existence or staleness check.
             if let Some(record) = store.operation(&d.operation_id).map_err(Error::Store)? {
-                if record.kind != KIND_REVIEW {
+                if record.kind != KIND_CANDIDATE_REVIEW {
                     return Err(Error::Store(StoreError::Mismatch));
                 }
                 match record.state {
@@ -279,7 +280,7 @@ impl Reviews {
             if d.expected != r.revision {
                 return Err(Error::StaleRevision);
             }
-            let before = review::set_digest(h, &r.accepted);
+            let before = candidate_review::set_digest(h, &r.accepted);
             if d.set_digest != before {
                 return Err(Error::SetMismatch);
             }
@@ -297,20 +298,20 @@ impl Reviews {
             }
             let mut after_set = r.accepted.clone();
             after_set.insert(d.hunk.clone());
-            let save = ReviewSave {
+            let save = CandidateReviewSave {
                 operation_id: d.operation_id.clone(),
                 date: r.date,
                 expected: r.revision.clone(),
-                body: review::compose(&r.base, &r.cand, &r.hunks, &after_set),
+                body: candidate_review::compose(&r.base, &r.cand, &r.hunks, &after_set),
                 candidate_digest: r.candidate_digest.clone(),
                 hunk: d.hunk.clone(),
                 before,
-                after: review::set_digest(h, &after_set),
+                after: candidate_review::set_digest(h, &after_set),
             };
             r.busy = Some(d.operation_id.clone());
             save
         };
-        let result = store.save_review(save.clone());
+        let result = store.save_candidate_review(save.clone());
         let mut reviews = self.lock();
         let Some(r) = reviews.get_mut(review_id) else {
             // Ended meanwhile (lease loss): the durable result stays recoverable by ID.
@@ -362,7 +363,7 @@ impl Reviews {
             .map(|r| {
                 if r.busy.is_none()
                     && !r.accepted.contains(&receipt.hunk)
-                    && review::set_digest(h, &r.accepted) == receipt.before
+                    && candidate_review::set_digest(h, &r.accepted) == receipt.before
                 {
                     r.accepted.insert(receipt.hunk.clone());
                     r.revision = Some(receipt.revision.clone());

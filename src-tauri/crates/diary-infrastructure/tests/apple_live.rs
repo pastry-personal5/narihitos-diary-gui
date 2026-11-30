@@ -1,5 +1,5 @@
-//! Live proof against the real `apple-fm` helper embedded in this build and Apple's on-device model
-//! (P1-M20 C18). Ignored by default; run by the agent, never a human gate:
+//! Live proof against the real `apple-fm` helper embedded in this build and Apple's on-device model.
+//! Ignored by default; run by the agent, never a human gate:
 //!
 //! `DIARY_APPLE_LIVE=1 cargo test -p diary-infrastructure --test apple_live -- --ignored \
 //!    --nocapture --test-threads=1`

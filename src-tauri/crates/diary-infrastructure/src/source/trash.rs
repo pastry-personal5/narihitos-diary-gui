@@ -23,8 +23,8 @@ pub mod store;
 
 pub const MAX_AUDIO_BYTES: u64 = 64 * 1024 * 1024;
 /// Independent evidence gate. Neither source-save verification nor test fault flags
-/// can enable ordinary binaries. T11 native/producer matrix passed 2026-11-06; see
-/// the P1-M15 completion record and scripts/smoke/trash.py.
+/// can enable ordinary binaries. The native/producer matrix passed on
+/// 2026-11-06; see scripts/smoke/trash.py.
 pub const TRASH_PAIR_VERIFIED: bool = true;
 const MAX_ENTRIES: usize = 100_000;
 const MAX_CANDIDATES: usize = 10_000;
@@ -110,7 +110,7 @@ pub fn prepare_pair(
         normalize(&audio_rel, root.insensitive).map_err(|_| PreparationError::UnsafePath)?;
     let audio = optional_audio(root, &audio_path, &stop)?;
     if let (Some(expected), Some(observed)) = (&checked.audio_sha256, &audio) {
-        let digest: String = observed.sha256.iter().map(|b| format!("{b:02x}")).collect();
+        let digest = crate::hex::encode(&observed.sha256);
         if expected != &digest {
             return Err(PreparationError::Changed);
         }

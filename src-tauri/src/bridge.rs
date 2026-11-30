@@ -8,9 +8,9 @@ mod images;
 pub use images::{ImageEngine, ImageEngines};
 mod imports;
 pub use illustrated::{IllustratedEntry, IllustratedInput, IllustratedList};
+mod candidate_review;
 mod profiles;
 mod progress;
-mod review;
 mod source_trash;
 mod stream;
 mod types;
@@ -24,6 +24,10 @@ pub use authentic::{
     AuthenticError, AuthenticFile, AuthenticList, OperationState, RefreshReport, Revision, SaveAck,
 };
 pub use calendar::{Calendar, CalendarAction};
+pub use candidate_review::{
+    CandidateReviewDecision, CandidateReviewView, DecideCandidateReviewInput,
+    StartCandidateReviewInput,
+};
 pub use chat::{ChatDocument, ChatOpened, ChatView, TurnAccepted};
 use diary_application::diagnostics::{
     Component, ErrorTag, EventCode, Fault, Level, Record, TraceId,
@@ -37,7 +41,6 @@ pub use generation::{CandidateView, GenerationInput, GenerationView};
 pub use imports::{ImportAck, ImportPage, ResolutionAck, SourceBody, SourceSaved, TimeAuthority};
 pub use profiles::{ProfileList, ProfileStatus};
 use reqwest::{Client, Method};
-pub use review::{DecideReviewInput, ReviewDecision, ReviewView, StartReviewInput};
 use serde::{Deserialize, Serialize};
 pub use source_trash::{
     TrashAcknowledged, TrashConfirmRequest, TrashPage, TrashPreview, TrashPreviewRequest,

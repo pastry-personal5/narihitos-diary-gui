@@ -102,11 +102,11 @@ There are no open questions. The owner approved implementation on 2026-11-30 (R0
 
 ### Stage B - Rust
 
-- [ ] B01 - Split `diary-application/src/lib.rs` by responsibility, as in the work plan. Review the moves on their own before other changes (see the work plan rules).
-- [ ] B02 - Rename `authentic_fs` for its shared role, and apply the Rust Tier 1 names from A04.
-- [ ] B03 - Merge the three `hex` copies and any other helpers shown to behave the same. Record the ones kept separate and why.
-- [ ] B04 - Review each Rust crate and the Tauri client for unused code, unclear ownership and stale comments. Fix each finding or record why it stays. Cargo dependency directions are unchanged.
-- [ ] B05 - The proxy test fails if its child process does not run exactly one test, shown with a filter that matches nothing. Search for other test filters or source paths written as text, and update them with each rename.
+- [x] B01 - Split `diary-application/src/lib.rs` by responsibility, as in the work plan. Review the moves on their own before other changes (see the work plan rules). See the [stage B evidence](milestone-41-consistency-cleanup-evidence.md#stage-b-rust-2026-11-30).
+- [x] B02 - Rename `authentic_fs` for its shared role, and apply the Rust Tier 1 names from A04. See the [stage B evidence](milestone-41-consistency-cleanup-evidence.md#stage-b-rust-2026-11-30).
+- [x] B03 - Merge the three `hex` copies and any other helpers shown to behave the same. Record the ones kept separate and why. See the [stage B evidence](milestone-41-consistency-cleanup-evidence.md#stage-b-rust-2026-11-30).
+- [x] B04 - Review each Rust crate and the Tauri client for unused code, unclear ownership and stale comments. Fix each finding or record why it stays. Cargo dependency directions are unchanged. See the [stage B evidence](milestone-41-consistency-cleanup-evidence.md#stage-b-rust-2026-11-30).
+- [x] B05 - The proxy test fails if its child process does not run exactly one test, shown with a filter that matches nothing. Search for other test filters or source paths written as text, and update them with each rename. See the [stage B evidence](milestone-41-consistency-cleanup-evidence.md#stage-b-rust-2026-11-30).
 
 ### Stage C - TypeScript client
 

@@ -2,25 +2,25 @@
 //! durable saves and recovery. One process-wide write lock serializes mutations; the OS
 //! workspace lock keeps other processes out, and `NSFileCoordinator` serializes cooperating
 //! external writers around every read-before-write and publication.
+use crate::hex;
 mod catalog;
 mod save;
 
 use crate::{
-    authentic_fs::{self as fs, Observed},
     coordination,
+    durable_fs::{self as fs, Observed},
     sqlite::Db,
 };
 use diary_application::{
     authentic::{
-        AuthenticStore, CreateRequest, Loaded, PAGE_LIMIT, Page, RebuildReport, ReviewSave,
-        SaveOutcome, SaveRequest, StoreError,
+        AuthenticStore, CandidateReviewSave, CreateRequest, Loaded, PAGE_LIMIT, Page,
+        RebuildReport, SaveOutcome, SaveRequest, StoreError,
     },
     operations::{Identity, LedgerError, OperationId, OperationLedger, Record},
 };
 use diary_domain::authentic::{
     AuthenticHeader, AuthenticRevision, DiaryDate, MAX_BODY_BYTES, parse, valid_label,
 };
-use sha2::{Digest, Sha256};
 use std::{
     io,
     path::{Path, PathBuf},
@@ -31,7 +31,7 @@ use std::{
 pub(crate) const MAX_FILE: u64 = (MAX_BODY_BYTES + 32 * 1024) as u64;
 pub const KIND_SAVE: &str = "authentic_save";
 pub const KIND_CREATE: &str = "authentic_create";
-pub use diary_application::review::KIND_REVIEW;
+pub use diary_application::candidate_review::KIND_CANDIDATE_REVIEW;
 
 /// Durable boundaries of one save, in order. Tests inject a fault before or after any of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,18 +168,11 @@ impl AuthenticStore for ReadOnlyStore {
     }
 }
 
-pub fn sha_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
-/// SHA-256 for paragraph review digests, injected into the domain and application (O2).
+/// SHA-256 for Candidate review digests, injected into the domain and application.
 pub struct Sha256Hasher;
-impl diary_domain::review::Hasher for Sha256Hasher {
+impl diary_domain::candidate_review::Hasher for Sha256Hasher {
     fn sha256_hex(&self, bytes: &[u8]) -> String {
-        sha_hex(bytes)
+        hex::sha256(bytes)
     }
 }
 
@@ -369,7 +362,7 @@ fn system_zone() -> (String, String) {
 pub(crate) fn revision_of(bytes: &[u8], header: &AuthenticHeader) -> AuthenticRevision {
     AuthenticRevision {
         sequence: header.revision,
-        sha256: sha_hex(bytes),
+        sha256: hex::sha256(bytes),
     }
 }
 
@@ -420,7 +413,7 @@ impl AuthenticStore for Store {
         .map_err(StoreError::from)
     }
 
-    fn save_review(&self, r: ReviewSave) -> Result<SaveOutcome, StoreError> {
+    fn save_candidate_review(&self, r: CandidateReviewSave) -> Result<SaveOutcome, StoreError> {
         let _guard = self.write_lock.lock().map_err(|_| StoreError::Storage)?;
         let extra = save::Extra {
             fields: vec![
@@ -431,7 +424,7 @@ impl AuthenticStore for Store {
             receipt: format!("{},{},{}", r.hunk, r.before, r.after),
         };
         self.execute(
-            KIND_REVIEW,
+            KIND_CANDIDATE_REVIEW,
             r.operation_id,
             r.date,
             r.expected,

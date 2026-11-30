@@ -258,7 +258,7 @@ async fn run() -> Result<(), &'static str> {
     let watched_store = authentic.clone();
     if let Some(store) = authentic {
         diary_api::ServerState::set_authentic(&mut state, store);
-        diary_api::ServerState::set_review_hasher(
+        diary_api::ServerState::set_candidate_review_hasher(
             &mut state,
             Arc::new(diary_infrastructure::authentic::Sha256Hasher),
         );
@@ -327,7 +327,7 @@ async fn run() -> Result<(), &'static str> {
         &mut state,
         config.observe_startup(&launch_path, &launch_cwd),
     );
-    // Profile status is read-only; chat turns (P1-M21) are the only run-starting route.
+    // Remove run directories left by an earlier server before any AI run can start.
     diary_infrastructure::agent::host::sweep_stale_runs(&config.paths.runtime_root);
     diary_infrastructure::image::prepare(&config).map_err(|_| "image staging unavailable")?;
     let images = Arc::new(diary_application::image::Registry::default());

@@ -454,7 +454,7 @@ mod tests {
         let e = entry(OLD);
         (t, s, e)
     }
-    // M40 B03: a cancelled render (completed without an image) is not owed again, so the
+    // A cancelled render (completed without an image) is not owed again, so the
     // top-up never re-admits it; the set's remaining owed renders still come next.
     #[test]
     fn a_cancelled_render_is_never_handed_out_again() {

@@ -1,5 +1,6 @@
 //! OS lock, bounded loopback listener and private ephemeral discovery.
 use crate::config::{ConfigError, open_private};
+use crate::hex;
 use diary_logging::private_fs::{FsError, PrivateDir};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -41,18 +42,18 @@ pub fn random_uuid() -> Result<String, LifecycleError> {
     b[8] = (b[8] & 0x3f) | 0x80;
     Ok(format!(
         "{}-{}-{}-{}-{}",
-        hex(&b[..4]),
-        hex(&b[4..6]),
-        hex(&b[6..8]),
-        hex(&b[8..10]),
-        hex(&b[10..])
+        hex::encode(&b[..4]),
+        hex::encode(&b[4..6]),
+        hex::encode(&b[6..8]),
+        hex::encode(&b[8..10]),
+        hex::encode(&b[10..])
     ))
 }
 
 /// Stable workspace identifier: SHA-256 of the canonical entries-root path.
 pub fn workspace_key(canonical: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
-    hex(&Sha256::digest(canonical.as_os_str().as_bytes()))
+    hex::encode(&Sha256::digest(canonical.as_os_str().as_bytes()))
 }
 
 pub struct WorkspaceLock {
@@ -139,11 +140,11 @@ impl Discovery {
         bytes[8] = (bytes[8] & 0x3f) | 0x80;
         let instance_id = format!(
             "{}-{}-{}-{}-{}",
-            hex(&bytes[..4]),
-            hex(&bytes[4..6]),
-            hex(&bytes[6..8]),
-            hex(&bytes[8..10]),
-            hex(&bytes[10..16])
+            hex::encode(&bytes[..4]),
+            hex::encode(&bytes[4..6]),
+            hex::encode(&bytes[6..8]),
+            hex::encode(&bytes[8..10]),
+            hex::encode(&bytes[10..16])
         );
         let record = Self {
             schema_version: 1,
@@ -152,7 +153,7 @@ impl Discovery {
             workspace_key: workspace_key.into(),
             api_version: 1,
             origin: format!("http://127.0.0.1:{port}"),
-            token: hex(&bytes[16..]),
+            token: hex::encode(&bytes[16..]),
         };
         record.validate()?;
         Ok(record)
@@ -278,10 +279,6 @@ impl Drop for PublishedDiscovery {
         }
         let _ = self.directory.sync();
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 impl From<diary_logging::private_fs::FsError> for LifecycleError {

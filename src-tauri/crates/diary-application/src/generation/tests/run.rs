@@ -108,7 +108,13 @@ fn queue_between_candidates_and_cancel_between_candidates() {
                 c.admit(
                     "s",
                     0,
-                    crate::Admission::new("other", DIGEST, "other", 0, crate::JobKind::Chat)
+                    crate::jobs::Admission::new(
+                        "other",
+                        DIGEST,
+                        "other",
+                        0,
+                        crate::jobs::JobKind::Chat
+                    )
                 )
                 .unwrap()
                 .state,
@@ -222,9 +228,12 @@ fn discard_releases_content_bytes() {
     terminal(&s, &mut c, &g);
     assert_eq!(
         c.settle_result("s", 0, "j", MAX_STORE_BYTES),
-        Err(crate::Error::Limit)
+        Err(crate::jobs::Error::Limit)
     );
     s.discard(&mut c, "s", 0, "j").unwrap();
-    assert_eq!(c.settle_result("s", 0, "j", 1), Err(crate::Error::Limit));
+    assert_eq!(
+        c.settle_result("s", 0, "j", 1),
+        Err(crate::jobs::Error::Limit)
+    );
     assert!(c.get("s", 0, "j").is_ok());
 }

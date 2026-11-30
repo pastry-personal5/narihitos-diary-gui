@@ -8,7 +8,6 @@ use diary_application::{
     operations::*,
 };
 use diary_domain::authentic::{DiaryDate, render};
-use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     sync::{
@@ -33,12 +32,6 @@ pub mod store;
 
 const MAX_PREVIEWS: usize = 64;
 
-pub(crate) fn hex_sha(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
 fn monotonic() -> u64 {
     let mut value = std::mem::MaybeUninit::<libc::timespec>::uninit();
     // SAFETY: successful clock_gettime initializes the timespec; failure expires work.

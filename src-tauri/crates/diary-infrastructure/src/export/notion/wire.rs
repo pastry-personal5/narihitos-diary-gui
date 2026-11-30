@@ -1,7 +1,7 @@
 //! JSON shapes for the Notion API: request bodies from projected blocks and remote responses
 //! back into comparable blocks. Remote text is never logged.
 use super::client::Error;
-use crate::export::hex_sha;
+use crate::hex;
 use diary_domain::{
     authentic::DiaryDate,
     notion::{Block, Kind, canonical, split_rich},
@@ -296,11 +296,11 @@ impl Section {
         }
     }
     pub fn digest(&self) -> String {
-        hex_sha(canonical(&self.blocks).as_bytes())
+        hex::sha256(canonical(&self.blocks).as_bytes())
     }
     /// Changes when any child's identity, type, text or order changes.
     pub fn fingerprint(&self, heading_id: &str) -> String {
-        hex_sha(format!("{heading_id}\n{}", self.lines).as_bytes())
+        hex::sha256(format!("{heading_id}\n{}", self.lines).as_bytes())
     }
 }
 pub fn to_block(r: &Remote, children: Vec<Block>) -> Block {

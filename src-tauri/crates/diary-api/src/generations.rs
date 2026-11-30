@@ -37,7 +37,7 @@ fn error(e: generation::Error) -> Response {
         DiscardRequired => failure(StatusCode::CONFLICT, "discard_required"),
         NotFound => failure(StatusCode::NOT_FOUND, "result_unavailable"),
         Busy => failure(StatusCode::CONFLICT, "busy"),
-        ReviewActive => failure(StatusCode::CONFLICT, "review_active"),
+        CandidateReviewActive => failure(StatusCode::CONFLICT, "review_active"),
     }
 }
 /// Cancels a generation; `None` when the store no longer holds it (generic path).
@@ -98,9 +98,9 @@ fn progress_locked(
 }
 fn publish(s: &ServerState, c: &mut Coordinator, session: &str, job: &Job, ready: bool) {
     let kind = if ready {
-        diary_application::EventKind::CandidateReady
+        diary_application::jobs::EventKind::CandidateReady
     } else {
-        diary_application::EventKind::JobChanged
+        diary_application::jobs::EventKind::JobChanged
     };
     let bytes=serde_json::to_vec(&json!({"instance_id":s.instance_id,"session_id":session,"event_id":u64::MAX,"job_id":job.id,"job_sequence":job.sequence,"kind":kind.as_str(),"payload":JobDto::from(job.clone())})).expect("fixed DTO").len();
     let _ = c.publish_kind(session, s.now(), &job.id, bytes, kind);
@@ -149,7 +149,7 @@ pub(super) async fn start(
     {
         let mut c = s.coordinator.lock().expect("coordinator poisoned");
         let store = s.generations.lock().expect("generations poisoned");
-        match request.preflight(&mut c, &store, &s.reviews, &session, s.now()) {
+        match request.preflight(&mut c, &store, &s.candidate_reviews, &session, s.now()) {
             Ok(Some(job)) => {
                 return (StatusCode::ACCEPTED, Json(json!({"job":JobDto::from(job)})))
                     .into_response();
@@ -260,7 +260,7 @@ pub(super) async fn start(
                     != diary_application::agent::ProfileStatus::Ready
                 {
                     Some("profile_unavailable")
-                } else if s.reviews.has_date(&session, &date) {
+                } else if s.candidate_reviews.has_date(&session, &date) {
                     Some("review_active")
                 } else if changed {
                     Some("input_changed")
@@ -320,7 +320,7 @@ pub(super) async fn start(
         }),
     );
     drop(c);
-    super::jobs::advance(&s, &worker_session, diary_application::Lane::Agent);
+    super::jobs::advance(&s, &worker_session, diary_application::jobs::Lane::Agent);
     (StatusCode::ACCEPTED, Json(response)).into_response()
 }
 fn log_finished(s: &ServerState, session: &str, job: &Job, g: &generation::Shared) {
@@ -425,7 +425,7 @@ pub(super) async fn discard(
         Ok(id) => id,
         Err(r) => return r,
     };
-    if s.reviews.uses_job(&session, &id) {
+    if s.candidate_reviews.uses_job(&session, &id) {
         return failure(StatusCode::CONFLICT, "review_active");
     }
     let mut c = s.coordinator.lock().expect("coordinator poisoned");

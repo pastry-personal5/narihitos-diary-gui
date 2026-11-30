@@ -2,9 +2,9 @@
 use super::*;
 use axum::extract::rejection::JsonRejection;
 use diary_application::{
-    Lane,
     agent::CancelToken,
     illustrated::{Error as CandidateError, RenderTask},
+    jobs::Lane,
 };
 use diary_domain::authentic::DiaryDate;
 pub(super) struct RenderJob {
@@ -92,7 +92,7 @@ pub(super) fn top_up(s: &Arc<ServerState>, session: &str) {
         let job = match c.admit(
             session,
             s.now(),
-            diary_application::Admission::new(
+            diary_application::jobs::Admission::new(
                 &id,
                 &"a".repeat(64),
                 &id,

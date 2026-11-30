@@ -1,4 +1,4 @@
-//! Job list/get/cancel routes and the server-sent event stream.
+//! Job list/get/cancel routes, the job DTO and lane scheduling.
 use super::*;
 
 #[derive(Serialize)]
@@ -24,8 +24,8 @@ impl From<Job> for JobDto {
     fn from(job: Job) -> Self {
         Self {
             lane: job.kind.lane().map(|l| match l {
-                diary_application::Lane::Agent => "agent",
-                diary_application::Lane::Image => "image",
+                diary_application::jobs::Lane::Agent => "agent",
+                diary_application::jobs::Lane::Image => "image",
             }),
             kind: match job.kind {
                 JobKind::Chat => "chat",
@@ -61,7 +61,7 @@ pub(crate) fn job_value(s: &ServerState, session: &str, job: Job) -> Value {
         JobKind::Generation => generations::progress(s, session, &job),
         JobKind::Chat => chats::progress(s, session, &job),
         JobKind::Illustrated => illustrated::progress(s, session, &job.id),
-        JobKind::ParagraphReview => chats::review_progress(s, session, &job),
+        JobKind::ParagraphReview => chats::paragraph_review_progress(s, session, &job),
         JobKind::IllustratedRender => {
             super::illustrated_candidates::render_progress(s, session, &job.id)
         }
@@ -78,8 +78,8 @@ fn queue_positions(
     session: &str,
 ) -> std::collections::BTreeMap<String, usize> {
     [
-        diary_application::Lane::Agent,
-        diary_application::Lane::Image,
+        diary_application::jobs::Lane::Agent,
+        diary_application::jobs::Lane::Image,
     ]
     .into_iter()
     .flat_map(|lane| {
@@ -254,7 +254,7 @@ pub(crate) async fn cancel_job(
         && let Some(lane) = current.kind.lane()
     {
         advance(&s, id, lane);
-        if lane == diary_application::Lane::Image {
+        if lane == diary_application::jobs::Lane::Image {
             super::illustrated_candidates::schedule(&s, id);
         }
     }
@@ -292,104 +292,6 @@ fn cancel_generic(
         }
         Err(e) => app_error(e),
     }
-}
-pub(crate) async fn events(State(s): State<Arc<ServerState>>, headers: HeaderMap) -> Response {
-    let id = match session(&headers) {
-        Ok(id) => id.to_owned(),
-        Err(e) => return app_error(e),
-    };
-    let after = match header(&headers, "last-event-id") {
-        Some(v) => match v.parse::<u64>() {
-            Ok(n) => n,
-            Err(_) => return failure(StatusCode::BAD_REQUEST, "invalid_cursor"),
-        },
-        None => 0,
-    };
-    let instance = header(&headers, "x-diary-instance")
-        .unwrap_or(&s.instance_id)
-        .to_owned();
-    if let Err(e) = s
-        .coordinator
-        .lock()
-        .expect("coordinator poisoned")
-        .list(&id, s.now(), None, 1)
-    {
-        return app_error(e);
-    }
-    let permit = match s.sse_slots.clone().try_acquire_owned() {
-        Ok(permit) => permit,
-        Err(_) => return failure(StatusCode::TOO_MANY_REQUESTS, "stream_limit"),
-    };
-    let reconcile = header(&headers, "x-diary-reconcile") == Some("1");
-    let start = s.authentic_epoch.load(std::sync::atomic::Ordering::SeqCst);
-    let stream = futures_util::stream::unfold(
-        (s, id, instance, after, false, permit, start, !reconcile),
-        |(s, id, instance, mut after, done, permit, mut seen, ready)| async move {
-            if done {
-                return None;
-            }
-            loop {
-                let epoch = s.authentic_epoch.load(std::sync::atomic::Ordering::SeqCst);
-                if epoch != seen {
-                    seen = epoch;
-                    // No id, no path, no content: the receiver always rescans.
-                    return Some((
-                        Ok::<_, Infallible>(
-                            SseEvent::default().event("authentic_changed").data("{}"),
-                        ),
-                        (s, id, instance, after, false, permit, seen, ready),
-                    ));
-                }
-                let replay = s
-                    .coordinator
-                    .lock()
-                    .expect("coordinator poisoned")
-                    .next_event(&id, s.now(), &instance, after);
-                match replay {
-                    Err(_) => return None,
-                    Ok(Replay::ResyncRequired) => {
-                        return Some((
-                            Ok::<_, Infallible>(
-                                SseEvent::default().event("resync_required").data("{}"),
-                            ),
-                            (s, id, instance, after, true, permit, seen, ready),
-                        ));
-                    }
-                    Ok(Replay::Events(events)) => {
-                        if let Some(event) = events.first() {
-                            after = event.event_id;
-                            let data = json!({"instance_id":event.instance_id,"session_id":event.session_id,"event_id":event.event_id,"job_id":event.job.id,"job_sequence":event.job.sequence,"kind":event.kind.as_str(),"payload":JobDto::from(event.job.clone())});
-                            let item = SseEvent::default()
-                                .id(after.to_string())
-                                .event(event.kind.as_str())
-                                .json_data(data)
-                                .expect("fixed DTO");
-                            return Some((
-                                Ok(item),
-                                (s, id, instance, after, false, permit, seen, ready),
-                            ));
-                        }
-                        if !ready {
-                            return Some((
-                                Ok(SseEvent::default().event("replay_complete").data("{}")),
-                                (s, id, instance, after, false, permit, seen, true),
-                            ));
-                        }
-                    }
-                }
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
-        },
-    );
-    let mut response = Sse::new(stream)
-        .keep_alive(KeepAlive::new().interval(Duration::from_secs(10)))
-        .into_response();
-    if reconcile {
-        response
-            .headers_mut()
-            .insert("x-diary-reconcile", "1".parse().expect("fixed header"));
-    }
-    response
 }
 
 #[cfg(test)]
@@ -484,7 +386,7 @@ mod dto_tests {
         j.id = id.clone();
         let envelope = json!({"instance_id":id,"session_id":id,"event_id":u64::MAX,"job_id":id,"job_sequence":u64::MAX,"kind":"job_changed","payload":JobDto::from(j)});
         let bytes = serde_json::to_vec(&envelope).unwrap().len();
-        assert!(bytes < diary_application::MAX_EVENT_BYTES);
+        assert!(bytes < diary_application::jobs::MAX_EVENT_BYTES);
     }
 }
 
@@ -493,7 +395,7 @@ pub(crate) fn register(s: &ServerState, job: &Job, starter: Box<dyn FnOnce() + S
     let old = s.starters.lock().unwrap().insert(job.id.clone(), starter);
     assert!(old.is_none(), "one starter per admission");
 }
-pub(crate) fn advance(s: &Arc<ServerState>, session: &str, lane: diary_application::Lane) {
+pub(crate) fn advance(s: &Arc<ServerState>, session: &str, lane: diary_application::jobs::Lane) {
     let starter = {
         let mut c = s.coordinator.lock().unwrap();
         let Ok(Some(job)) = c.start_next(session, s.now(), lane) else {
@@ -524,7 +426,7 @@ pub(crate) fn finish(s: &Arc<ServerState>, session: &str, id: &str, state: JobSt
 #[cfg(test)]
 mod lane_tests {
     use super::*;
-    use diary_application::{Admission, Lane};
+    use diary_application::jobs::{Admission, Lane};
     use std::sync::atomic::{AtomicUsize, Ordering};
     const SESSION: &str = "07249746-e280-4d51-a86a-cbcb198ee101";
     #[test]

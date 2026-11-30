@@ -1,4 +1,4 @@
-"""P1-M22 env-gated live workflow proof against the built diary-server binary.
+"""Env-gated live workflow proof against the built diary-server binary.
 
 DIARY_GENERATION_LIVE=codex|claude|qwen|apple
 DIARY_GENERATION_LIVE_HOME=<approved profile_home>  # required for CLIs

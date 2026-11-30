@@ -61,3 +61,38 @@ The UX docs and `user-guide.md`, `product-behavior.md`, `README.md`, `ai-job-exp
 - The packaged-app smoke test uses the accessible name "Server connection status", so both must change together. The gate does not run that test.
 - `review_active` is also written to logs, so it stays.
 - Nothing in the app uses `ProtocolVersion` in `diary-domain`; only its own test does. B04 decides whether to remove it.
+
+## Stage B: Rust (2026-11-30)
+
+### Changes
+
+- **B01:** `diary-application/src/lib.rs` now only lists modules. Job coordination, its limits and its `Error` type moved to `jobs.rs`, and reload and startup types moved to `config.rs`. A comparison of every non-blank line found no lost code; only one doc comment link changed. Event replay stays with `Coordinator`, because moving it would expose private session data.
+- **B02:** `authentic_fs` became `durable_fs`, and the approved Candidate review names were applied. The rename script changed only whole names, not quoted text. A before-and-after comparison of all quoted text in the Rust code found no changes, so saved values and routes stayed the same. Reading the diff found one comment where the script had confused the two reviews; it and the other affected comments were fixed. `review_progress` in `chats.rs` belongs to Paragraph Review, so it is now `paragraph_review_progress`. Tauri commands and routes wait for stage D.
+- **B03:** in `diary-infrastructure`, a private `hex` module replaces the three `hex` functions, the inline copies in non-test code, two identical SHA-256 functions and three identical format checks. A new test fixes their output, because these values are saved.
+- **B04:** the review searched every Rust crate for public items with no other use in non-test code, and for stale comments. It also looked at how eight of the largest files are organized; it did not read every line.
+  - Removed `ProtocolVersion` and its only test, because nothing else used it.
+  - Moved the event stream from `diary-api/src/jobs.rs` to `events.rs`.
+  - The server's status and session responses now use the `jobs` constants. All eight values are unchanged.
+  - Removed milestone numbers and decision labels from Rust and script comments. One comment wrongly said that only chat could start an AI run; it is corrected.
+- **B05:** the proxy test now requires its child process to run exactly one test. With a filter that matches nothing, it fails with "running 0 tests"; with the correct filter, it passes. The test file was restored with the same SHA-256.
+
+### Kept as they are
+
+- **Other hex checks:** some also accept uppercase, so merging them would change what the app accepts.
+- **Other hex code:** `diary-api` and the Tauri client cannot depend on `diary-infrastructure`. Two tests keep their own copies so that they can catch mistakes in the shared code.
+- **Test-only helpers:** for example, `recover_trash` calls `recover_trash_with_proof`, which the Trash service uses for recovery. The fake Notion server and the functions that cause test failures also stay.
+- **Large files with one job:** these include the Trash service, source writes, image engine, configuration and server startup. The fixture READMEs also keep their milestone numbers, because they record how the test data was captured.
+
+### Results
+
+Clippy passes with `-D warnings`, with and without `scaffold-smoke`.
+
+| Check                                                                                                                                                              | Result                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Rust tests after B01 and B05, default and `scaffold-smoke`                                                                                                         | 894 passed, 17 ignored, 0 failed in each                                |
+| Rust tests at the end of stage B, default and `scaffold-smoke`                                                                                                     | 894 passed, 17 ignored, 0 failed in each                                |
+| Architecture, boundary and native-smoke checks in Vitest                                                                                                           | 16 passed                                                               |
+| Python script tests                                                                                                                                                | 30 passed                                                               |
+| Synthetic smokes: server, Authentic, Candidate review, imports, export, agent, image engines, Illustrated, Illustrated Notion (fake server) and Trash (both modes) | All passed. Each log shows success; the logs do not include exit codes. |
+
+There are still 911 Rust tests. `hex::tests::stored_text_forms_are_fixed` was added, and `incompatible_peers_cannot_pass_handshake` was removed with `ProtocolVersion`. The job tests moved from `tests::` to `jobs::tests::`, the Candidate review tests moved with their modules, and `queued_generation_rejects_a_new_draft_review_without_another_agent_call` now says `candidate_review` instead of `draft_review`.

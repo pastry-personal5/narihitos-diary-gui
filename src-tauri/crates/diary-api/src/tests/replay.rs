@@ -11,12 +11,12 @@ async fn insertion_behind_job_page_cursor_is_discovered_by_first_watermark_repla
             c.admit(
                 SESSION,
                 0,
-                diary_application::Admission::new(
+                diary_application::jobs::Admission::new(
                     &format!("request-{i}"),
                     &"a".repeat(64),
                     &id,
                     100,
-                    diary_application::JobKind::Import,
+                    diary_application::jobs::JobKind::Import,
                 ),
             )
             .unwrap();
@@ -38,12 +38,12 @@ async fn insertion_behind_job_page_cursor_is_discovered_by_first_watermark_repla
         c.admit(
             SESSION,
             0,
-            diary_application::Admission::new(
+            diary_application::jobs::Admission::new(
                 "late-request",
                 &"a".repeat(64),
                 "job-000a",
                 100,
-                diary_application::JobKind::Import,
+                diary_application::jobs::JobKind::Import,
             ),
         )
         .unwrap();
@@ -91,8 +91,13 @@ async fn negotiated_replay_boundary_follows_events_and_overflow_never_claims_com
             let mut c = s.coordinator.lock().unwrap();
             c.publish(SESSION, 0, "job", 400).unwrap();
             if overflow {
-                c.transition(SESSION, 0, "job", diary_application::JobState::Running)
-                    .unwrap();
+                c.transition(
+                    SESSION,
+                    0,
+                    "job",
+                    diary_application::jobs::JobState::Running,
+                )
+                .unwrap();
                 c.publish(SESSION, 0, "job", 400).unwrap();
                 c.cancel(SESSION, 0, "job").unwrap();
                 c.publish(SESSION, 0, "job", 400).unwrap();

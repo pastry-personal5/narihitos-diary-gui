@@ -4,10 +4,10 @@ mod workflow;
 pub use workflow::{CaptureServices, StartRequest, StartedGeneration};
 
 use crate::{
-    Coordinator, Job, JobState,
     agent::*,
     authentic::{AuthenticStore, Loaded},
     imports::ImportStore,
+    jobs::{Coordinator, Job, JobState},
 };
 use diary_domain::{
     authentic::{AuthenticRevision, DiaryDate},
@@ -25,7 +25,7 @@ const HEADER_BYTES: usize = 4096;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
     EmptySelection,
-    ReviewActive,
+    CandidateReviewActive,
     ChangedSource,
     InvalidInput,
     Context,
@@ -34,10 +34,10 @@ pub enum Error {
     DiscardRequired,
     NotFound,
     Busy,
-    Coordination(crate::Error),
+    Coordination(crate::jobs::Error),
 }
-impl From<crate::Error> for Error {
-    fn from(e: crate::Error) -> Self {
+impl From<crate::jobs::Error> for Error {
+    fn from(e: crate::jobs::Error) -> Self {
         Self::Coordination(e)
     }
 }
@@ -382,14 +382,14 @@ impl Store {
         let job = coordinator.admit(
             a.session,
             a.now,
-            crate::Admission::new(
+            crate::jobs::Admission::new(
                 a.request_id,
                 a.digest,
                 a.job_id,
                 reservation,
-                crate::JobKind::Generation,
+                crate::jobs::JobKind::Generation,
             )
-            .origin(crate::JobOrigin::Date(frozen.date())),
+            .origin(crate::jobs::JobOrigin::Date(frozen.date())),
         )?;
         let g = Arc::new(Mutex::new(Generation {
             job_id: job.id.clone(),

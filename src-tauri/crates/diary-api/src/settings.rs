@@ -1,8 +1,8 @@
 //! Read-only settings and the configuration reload route.
 use super::*;
 
-pub(crate) fn availability_dto(items: &[diary_application::Availability]) -> Vec<Value> {
-    use diary_application::UnavailableReason as Reason;
+pub(crate) fn availability_dto(items: &[diary_application::config::Availability]) -> Vec<Value> {
+    use diary_application::config::UnavailableReason as Reason;
     items.iter().map(|item|json!({"alias":item.alias,"available":item.reason.is_none(),"reason":match item.reason {
         None=>"ready",Some(Reason::SourceRootMissing)=>"source_root_missing",Some(Reason::SourceRootDenied)=>"source_root_denied",Some(Reason::ProfileHomeMissing)=>"profile_home_missing",Some(Reason::ProfileHomeDenied)=>"profile_home_denied",Some(Reason::ExecutableMissing)=>"executable_missing",Some(Reason::AgentAdapterUnverified)=>"agent_adapter_unverified",Some(Reason::NativeAdapterUnverified)=>"native_adapter_unverified",
     }})).collect()
@@ -59,13 +59,13 @@ pub(crate) async fn reload_settings(
     let Some(reloader) = s.reloader.clone() else {
         return failure(StatusCode::SERVICE_UNAVAILABLE, "unavailable");
     };
-    let issues = |list: &[diary_application::ReloadIssue]| -> Vec<Value> {
+    let issues = |list: &[diary_application::config::ReloadIssue]| -> Vec<Value> {
         list.iter()
             .map(|i| json!({"path":i.path,"code":i.code}))
             .collect()
     };
     let result = match tokio::task::spawn_blocking(move || reloader.reload(busy)).await {
-        Ok(diary_application::ReloadOutcome::Applied(summary)) => {
+        Ok(diary_application::config::ReloadOutcome::Applied(summary)) => {
             *s.startup.lock().expect("startup state poisoned") = summary;
             let generation = s
                 .config_generation
@@ -73,13 +73,13 @@ pub(crate) async fn reload_settings(
                 + 1;
             json!({"outcome":"applied","config_generation":generation})
         }
-        Ok(diary_application::ReloadOutcome::RestartRequired(list)) => {
+        Ok(diary_application::config::ReloadOutcome::RestartRequired(list)) => {
             json!({"outcome":"restart_required","issues":issues(&list)})
         }
-        Ok(diary_application::ReloadOutcome::Rejected(list)) => {
+        Ok(diary_application::config::ReloadOutcome::Rejected(list)) => {
             json!({"outcome":"rejected","issues":issues(&list)})
         }
-        Ok(diary_application::ReloadOutcome::Busy) => json!({"outcome":"busy"}),
+        Ok(diary_application::config::ReloadOutcome::Busy) => json!({"outcome":"busy"}),
         Err(_) => return failure(StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
     };
     *s.last_reload.lock().expect("reload state poisoned") = result.clone();

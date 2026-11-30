@@ -1,4 +1,4 @@
-"""P1-M27 live Notion round trip against a DEDICATED THROWAWAY root page (owner O1/O6).
+"""Live Notion round trip against a DEDICATED THROWAWAY root page.
 
 Env-gated: DIARY_NOTION_LIVE=1, DIARY_NOTION_LIVE_TOKEN=<integration token>,
 DIARY_NOTION_LIVE_ROOT=<throwaway root page id shared with the integration>.

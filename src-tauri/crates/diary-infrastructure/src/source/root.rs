@@ -98,10 +98,7 @@ pub fn source_id(root: &ResolvedRoot, path: &SourcePath) -> String {
         h.update((p.len() as u64).to_be_bytes());
         h.update(p.as_bytes());
     }
-    h.finalize()[..16]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    crate::hex::encode(&h.finalize()[..16])
 }
 
 /// A public ID is only an index. Compare the full namespace/path tuple before

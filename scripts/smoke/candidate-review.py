@@ -1,4 +1,4 @@
-"""P1-M24 paragraph review on the built diary-server: start, reject, durable accept, restart
+"""Candidate review on the built diary-server: start, reject, durable accept, restart
 recovery by operation ID, invalidation and the discard/regeneration guards.
 Only the fake CLI runs inference-shaped fixtures; uses synthetic data and a private scratch dir."""
 from isolation import server_configuration

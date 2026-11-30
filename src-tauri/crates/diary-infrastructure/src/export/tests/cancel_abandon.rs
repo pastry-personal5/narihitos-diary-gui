@@ -159,4 +159,4 @@ fn abandon_needs_a_one_use_confirmation_and_releases_the_block() {
         .unwrap();
 }
 
-// P1-M27: the service with a Notion adapter beside the iCloud one.
+// The service with a Notion adapter beside the iCloud one.

@@ -4,7 +4,7 @@ use crate::agent::{
     AgentKind, AgentRequest, AgentRunner, Capability, Mode, PreparedAgentRun, ProfileDirectory,
     ProfileStatus, PromptSelection,
 };
-use crate::{Coordinator, Job, JobState};
+use crate::jobs::{Coordinator, Job, JobState};
 use std::hash::{Hash, Hasher};
 
 #[derive(Debug)]
@@ -13,7 +13,7 @@ pub enum Error {
     ProfileNotReady,
     Packet(AgentError),
     Preparation { kind: AgentKind, error: AgentError },
-    Coordination(crate::Error),
+    Coordination(crate::jobs::Error),
 }
 
 pub fn open(
@@ -156,38 +156,38 @@ impl PreparedTurn {
             return Ok(job);
         }
         let kind = match super::conversations::Purpose::of(&self.input.chat_id) {
-            super::conversations::Purpose::Chat => crate::JobKind::Chat,
-            super::conversations::Purpose::ParagraphReview => crate::JobKind::ParagraphReview,
+            super::conversations::Purpose::Chat => crate::jobs::JobKind::Chat,
+            super::conversations::Purpose::ParagraphReview => crate::jobs::JobKind::ParagraphReview,
         };
         if coordinator
             .active_for(
                 session,
                 now,
                 kind,
-                &crate::JobOrigin::Chat(self.input.chat_id.clone()),
+                &crate::jobs::JobOrigin::Chat(self.input.chat_id.clone()),
             )
             .map_err(Error::Coordination)?
             .is_some()
         {
-            return Err(Error::Coordination(crate::Error::Busy));
+            return Err(Error::Coordination(crate::jobs::Error::Busy));
         }
         coordinator
             .admit(
                 session,
                 now,
-                crate::Admission::new(
+                crate::jobs::Admission::new(
                     &self.input.request_id,
                     &self.digest,
                     job_id,
                     self.reserved,
                     match super::conversations::Purpose::of(&self.input.chat_id) {
-                        super::conversations::Purpose::Chat => crate::JobKind::Chat,
+                        super::conversations::Purpose::Chat => crate::jobs::JobKind::Chat,
                         super::conversations::Purpose::ParagraphReview => {
-                            crate::JobKind::ParagraphReview
+                            crate::jobs::JobKind::ParagraphReview
                         }
                     },
                 )
-                .origin(crate::JobOrigin::Chat(self.input.chat_id.clone())),
+                .origin(crate::jobs::JobOrigin::Chat(self.input.chat_id.clone())),
             )
             .map_err(Error::Coordination)
     }
@@ -252,7 +252,7 @@ pub fn finish(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Limits, agent::*};
+    use crate::{agent::*, jobs::Limits};
     struct Profiles;
     impl ProfileDirectory for Profiles {
         fn list(&self) -> Vec<ProfileView> {
@@ -359,7 +359,7 @@ mod tests {
         let first = prepared(&chats);
         let _job = first.admit(&mut c, "session", 0, "job").unwrap();
         let job = c
-            .start_next("session", 0, crate::Lane::Agent)
+            .start_next("session", 0, crate::jobs::Lane::Agent)
             .unwrap()
             .unwrap();
         let StartOutcome::Running(started) = first.start(&mut c, &mut chats, "session", 0, &job)
@@ -377,17 +377,17 @@ mod tests {
             c.admit(
                 "session",
                 0,
-                crate::Admission::new(
+                crate::jobs::Admission::new(
                     "other-request",
                     &"b".repeat(64),
                     "other-job",
                     0,
-                    crate::JobKind::Chat
+                    crate::jobs::JobKind::Chat
                 )
             )
             .unwrap()
             .state,
-            crate::JobState::Queued
+            crate::jobs::JobState::Queued
         );
         let result = crate::run::execute(
             &Runner,
@@ -416,7 +416,7 @@ mod tests {
         close(&mut chats, "session", "chat");
         let _job = turn.admit(&mut c, "session", 0, "job").unwrap();
         let job = c
-            .start_next("session", 0, crate::Lane::Agent)
+            .start_next("session", 0, crate::jobs::Lane::Agent)
             .unwrap()
             .unwrap();
         let StartOutcome::Closed(Some(cancelled)) =
@@ -430,8 +430,8 @@ mod tests {
             c.active_for(
                 "session",
                 0,
-                crate::JobKind::Chat,
-                &crate::JobOrigin::Chat("chat".into())
+                crate::jobs::JobKind::Chat,
+                &crate::jobs::JobOrigin::Chat("chat".into())
             )
             .unwrap()
             .is_none()
@@ -443,7 +443,7 @@ mod tests {
         let turn = prepared(&chats);
         let _job = turn.admit(&mut c, "session", 0, "job").unwrap();
         let job = c
-            .start_next("session", 0, crate::Lane::Agent)
+            .start_next("session", 0, crate::jobs::Lane::Agent)
             .unwrap()
             .unwrap();
         let StartOutcome::Running(started) = turn.start(&mut c, &mut chats, "session", 0, &job)
@@ -468,7 +468,7 @@ mod tests {
         next.input.request_id = "next-request".into();
         assert!(matches!(
             next.admit(&mut c, "session", 0, "next-job"),
-            Err(Error::Coordination(crate::Error::Busy))
+            Err(Error::Coordination(crate::jobs::Error::Busy))
         ));
     }
 }

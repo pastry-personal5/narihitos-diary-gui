@@ -102,7 +102,7 @@ fn shared_transient_cap_charges_generation_and_preserves_metadata() {
     };
     assert!(matches!(
         store.admit(&mut c, a, frozen(1)),
-        Err(Error::Coordination(crate::Error::Limit))
+        Err(Error::Coordination(crate::jobs::Error::Limit))
     ));
     assert!(store.get("s", "j").is_none());
     assert!(c.lookup_request("s", 0, "j", DIGEST).unwrap().is_none());
@@ -110,7 +110,7 @@ fn shared_transient_cap_charges_generation_and_preserves_metadata() {
     let g = admit(&mut store, &mut c, "j", frozen(1));
     assert_eq!(
         c.settle_result("s", 0, "j", 0),
-        Err(crate::Error::InvalidTransition)
+        Err(crate::jobs::Error::InvalidTransition)
     );
     execute(&g, &Fake::new(vec![candidate()]), &|| 0, &mut || {});
     terminal(&store, &mut c, &g);
@@ -120,14 +120,14 @@ fn shared_transient_cap_charges_generation_and_preserves_metadata() {
         c.admit(
             "s",
             0,
-            crate::Admission::new(
+            crate::jobs::Admission::new(
                 "x",
                 DIGEST,
                 "x",
-                crate::MAX_TRANSIENT_BYTES,
-                crate::JobKind::Import
+                crate::jobs::MAX_TRANSIENT_BYTES,
+                crate::jobs::JobKind::Import
             )
         ),
-        Err(crate::Error::Limit)
+        Err(crate::jobs::Error::Limit)
     );
 }

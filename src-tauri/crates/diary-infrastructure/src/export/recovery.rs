@@ -1,5 +1,6 @@
 //! Abandoning uncertain exports and crash recovery.
 use super::*;
+use crate::hex;
 
 impl ExportCoordinatorState {
     /// A read-back equal to the saved revision proves the write and resolves the export;
@@ -115,7 +116,7 @@ impl ExportCoordinatorState {
             .confirm_export(
                 &request.operation_id,
                 &step,
-                &hex_sha(request.token.as_bytes()),
+                &hex::sha256(request.token.as_bytes()),
             )
             .map_err(stored)?;
         if let Ok(mut previews) = self.previews.lock() {

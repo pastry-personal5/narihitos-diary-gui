@@ -24,7 +24,7 @@ pub struct SaveRequest {
 /// One reviewed hunk accepted as a save. The body is derived from the review, so it is not part
 /// of the operation's business input; the hunk, candidate and prior accepted set are.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReviewSave {
+pub struct CandidateReviewSave {
     pub operation_id: OperationId,
     pub date: DiaryDate,
     pub expected: Option<AuthenticRevision>,
@@ -124,7 +124,10 @@ pub trait AuthenticStore: Send + Sync {
     fn create_empty(&self, request: CreateRequest) -> Result<SaveOutcome, StoreError>;
     /// A save whose ledger result also carries the review receipt `hunk before after`,
     /// committed in the same transaction. Stores without review support refuse it.
-    fn save_review(&self, _request: ReviewSave) -> Result<SaveOutcome, StoreError> {
+    fn save_candidate_review(
+        &self,
+        _request: CandidateReviewSave,
+    ) -> Result<SaveOutcome, StoreError> {
         Err(StoreError::Unavailable)
     }
     /// Rescans the Authentic tree and rebuilds the catalog; never touches operations.

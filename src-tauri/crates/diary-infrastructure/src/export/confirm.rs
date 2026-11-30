@@ -1,5 +1,6 @@
 //! External-change confirmation and success recording.
 use super::*;
+use crate::hex;
 
 impl ExportCoordinatorState {
     pub(super) fn confirm(
@@ -82,7 +83,7 @@ impl ExportCoordinatorState {
             outcome: format!("admitted:{}", request.expected_checkpoint + 1),
             state: Some(OperationState::Running),
         };
-        let fingerprint = hex_sha(request.token.as_bytes());
+        let fingerprint = hex::sha256(request.token.as_bytes());
         let admission = self
             .db
             .confirm_export(&request.operation_id, &step, &fingerprint)

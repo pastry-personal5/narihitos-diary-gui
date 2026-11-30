@@ -1,4 +1,4 @@
-"""P1-M14 producer round trip: GUI-saved files must decode as supported by the pinned mobile codec.
+"""Producer round trip: GUI-saved files must decode as supported by the pinned mobile codec.
 
 Builds the real diary-server and a Swift program
 from the pinned codec files (swiftc, no dependency). Proves file format only: not the phone app's

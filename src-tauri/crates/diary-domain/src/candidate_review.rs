@@ -14,7 +14,7 @@ pub trait Hasher: Send + Sync {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReviewError {
+pub enum CandidateReviewError {
     /// Exact source spans cannot be preserved; never fall back to whole-file replacement.
     Unsupported,
     Limit,
@@ -115,7 +115,7 @@ fn skippable(gap: &str) -> bool {
 
 /// Split into byte-exact units: a whitespace/definition prefix unit, then one unit per
 /// top-level block (list items individually), each owning the separator after it.
-pub fn units(text: &str) -> Result<Vec<Unit>, ReviewError> {
+pub fn units(text: &str) -> Result<Vec<Unit>, CandidateReviewError> {
     let mut blocks: Vec<(UnitKind, Range<usize>)> = Vec::new();
     let mut depth = 0usize;
     let mut top_list = false;
@@ -137,7 +137,9 @@ pub fn units(text: &str) -> Result<Vec<Unit>, ReviewError> {
                 depth += 1;
             }
             Event::End(_) => {
-                depth = depth.checked_sub(1).ok_or(ReviewError::Unsupported)?;
+                depth = depth
+                    .checked_sub(1)
+                    .ok_or(CandidateReviewError::Unsupported)?;
                 if depth == 0 {
                     top_list = false;
                 }
@@ -150,11 +152,13 @@ pub fn units(text: &str) -> Result<Vec<Unit>, ReviewError> {
     let mut pos = 0usize;
     for (kind, r) in blocks {
         if r.start < pos || r.end > text.len() || r.start >= r.end {
-            return Err(ReviewError::Unsupported);
+            return Err(CandidateReviewError::Unsupported);
         }
-        let gap = text.get(pos..r.start).ok_or(ReviewError::Unsupported)?;
+        let gap = text
+            .get(pos..r.start)
+            .ok_or(CandidateReviewError::Unsupported)?;
         if !skippable(gap) {
-            return Err(ReviewError::Unsupported);
+            return Err(CandidateReviewError::Unsupported);
         }
         match out.last_mut() {
             Some(last) => last.range.end = r.start,
@@ -170,9 +174,9 @@ pub fn units(text: &str) -> Result<Vec<Unit>, ReviewError> {
         });
         pos = r.end;
     }
-    let tail = text.get(pos..).ok_or(ReviewError::Unsupported)?;
+    let tail = text.get(pos..).ok_or(CandidateReviewError::Unsupported)?;
     if !skippable(tail) {
-        return Err(ReviewError::Unsupported);
+        return Err(CandidateReviewError::Unsupported);
     }
     match out.last_mut() {
         Some(last) => last.range.end = text.len(),
@@ -187,21 +191,21 @@ pub fn units(text: &str) -> Result<Vec<Unit>, ReviewError> {
 }
 
 /// Units must tile the text with no hole or overlap and sit on char boundaries.
-pub fn verify(text: &str, units: &[Unit]) -> Result<(), ReviewError> {
+pub fn verify(text: &str, units: &[Unit]) -> Result<(), CandidateReviewError> {
     let mut pos = 0;
     for u in units {
         if u.range.start != pos
             || u.range.end <= u.range.start
             || !text.is_char_boundary(u.range.end)
         {
-            return Err(ReviewError::Unsupported);
+            return Err(CandidateReviewError::Unsupported);
         }
         pos = u.range.end;
     }
     if pos == text.len() {
         Ok(())
     } else {
-        Err(ReviewError::Unsupported)
+        Err(CandidateReviewError::Unsupported)
     }
 }
 
@@ -225,11 +229,15 @@ pub fn text_digest(h: &dyn Hasher, text: &str) -> String {
 
 /// Longest common subsequence of byte-exact unit text; ties take the earliest baseline then
 /// earliest candidate unit. Unchanged units anchor; each differing region pairs units by order.
-pub fn align(h: &dyn Hasher, b_text: &str, c_text: &str) -> Result<Vec<Hunk>, ReviewError> {
+pub fn align(
+    h: &dyn Hasher,
+    b_text: &str,
+    c_text: &str,
+) -> Result<Vec<Hunk>, CandidateReviewError> {
     let bu = units(b_text)?;
     let cu = units(c_text)?;
     if bu.len() + cu.len() > MAX_UNITS || bu.len().saturating_mul(cu.len()) > MAX_COMPARISONS {
-        return Err(ReviewError::Limit);
+        return Err(CandidateReviewError::Limit);
     }
     let (m, n) = (bu.len(), cu.len());
     let same = |i: usize, j: usize| {

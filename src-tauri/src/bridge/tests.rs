@@ -89,7 +89,7 @@ async fn redirects_wrong_media_and_oversize_are_rejected() {
 }
 #[test]
 fn hostile_proxy_environment_cannot_redirect_loopback_handshake() {
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
             "bridge::tests::real_handshake_is_authenticated_and_bound_to_discovery",
@@ -101,9 +101,15 @@ fn hostile_proxy_environment_cannot_redirect_loopback_handshake() {
         .env("all_proxy", "http://127.0.0.1:1")
         .env("NO_PROXY", "")
         .env("no_proxy", "")
-        .status()
+        .output()
         .unwrap();
-    assert!(status.success());
+    assert!(output.status.success());
+    // A filter that matches nothing also succeeds, so require the one named test to have run.
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("test result: ok. 1 passed;"),
+        "the child must run exactly the handshake test: {stdout}"
+    );
 }
 
 #[tokio::test]

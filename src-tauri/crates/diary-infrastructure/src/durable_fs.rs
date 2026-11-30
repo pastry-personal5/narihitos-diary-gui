@@ -1,4 +1,4 @@
-//! Durable, symlink-refusing file primitives for the Authentic tree on macOS. Directory and
+//! Durable, symlink-refusing file primitives on macOS, shared by Authentic, Illustrated and source writes. Directory and
 //! file permissions are private (0700 / 0600). Syncs use `F_FULLFSYNC`, which asks the drive to
 //! flush its cache; plain `fsync` on macOS does not.
 use std::{

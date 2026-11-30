@@ -373,7 +373,7 @@ fn validate_yaml_events(bytes: &[u8]) -> Result<(), ConfigError> {
 }
 
 /// Resolve against canonical existing parents, preserving missing leaves. Never
-/// create a workspace here: durable initialization belongs to P1-M5.
+/// create a workspace here: durable initialization belongs to `workspace`.
 fn canonical_proposed(path: &Path) -> Result<PathBuf, ConfigError> {
     use std::os::unix::ffi::OsStrExt;
     use std::path::Component;
@@ -509,8 +509,10 @@ impl Config {
         &self,
         launch_path: &std::ffi::OsStr,
         launch_cwd: &Path,
-    ) -> diary_application::StartupSummary {
-        use diary_application::{Availability, StartupSummary, UnavailableReason as Reason};
+    ) -> diary_application::config::StartupSummary {
+        use diary_application::config::{
+            Availability, StartupSummary, UnavailableReason as Reason,
+        };
         let sources = self
             .sources
             .iter()

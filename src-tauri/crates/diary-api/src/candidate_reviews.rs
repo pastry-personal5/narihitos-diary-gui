@@ -1,11 +1,11 @@
-//! Paragraph review routes: start against a captured candidate, serialized per-hunk decisions
+//! Candidate review routes: start against a captured candidate, serialized per-hunk decisions
 //! and end. The view carries the saved text and located pending hunks (UTF-16 offsets), never
 //! paths. Store work runs off the async executor.
 use super::*;
 use axum::extract::rejection::JsonRejection;
 use diary_application::{
+    candidate_review::{Decide, Decision, Error as CandidateReviewFail, Start, View},
     operations::OperationId,
-    review::{Decide, Decision, Error as ReviewFail, Start, View},
 };
 use diary_domain::authentic::{AuthenticRevision, DiaryDate};
 
@@ -78,8 +78,8 @@ fn decision_json(d: &Decision) -> Value {
     })
 }
 
-fn error(e: ReviewFail) -> Response {
-    use ReviewFail::*;
+fn error(e: CandidateReviewFail) -> Response {
+    use CandidateReviewFail::*;
     match e {
         NotFound => failure(StatusCode::NOT_FOUND, "not_found"),
         Busy => failure(StatusCode::CONFLICT, "busy"),
@@ -98,10 +98,10 @@ fn error(e: ReviewFail) -> Response {
 
 type Ports = (
     Arc<dyn diary_application::authentic::AuthenticStore>,
-    Arc<dyn diary_domain::review::Hasher>,
+    Arc<dyn diary_domain::candidate_review::Hasher>,
 );
 fn ports(s: &ServerState) -> Result<Ports, Response> {
-    match (s.authentic.clone(), s.review_hasher.clone()) {
+    match (s.authentic.clone(), s.candidate_review_hasher.clone()) {
         (Some(store), Some(hasher)) => Ok((store, hasher)),
         _ => Err(failure(StatusCode::SERVICE_UNAVAILABLE, "unavailable")),
     }
@@ -158,7 +158,7 @@ pub(super) async fn start(
     };
     let s2 = s.clone();
     let result = tokio::task::spawn_blocking(move || {
-        s2.reviews.start(
+        s2.candidate_reviews.start(
             &*store,
             &*hasher,
             Start {
@@ -220,7 +220,8 @@ pub(super) async fn decide(
     };
     let s2 = s.clone();
     let result = tokio::task::spawn_blocking(move || {
-        s2.reviews.decide(&*store, &*hasher, &session, &id, request)
+        s2.candidate_reviews
+            .decide(&*store, &*hasher, &session, &id, request)
     })
     .await;
     match result {
@@ -239,7 +240,7 @@ pub(super) async fn end(
         Ok(id) => id,
         Err(r) => return r,
     };
-    match s.reviews.end(&session, &id) {
+    match s.candidate_reviews.end(&session, &id) {
         Ok(()) => Json(json!({})).into_response(),
         Err(e) => error(e),
     }

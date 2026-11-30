@@ -527,7 +527,7 @@ async fn chat_cancel_returns_bare_job_and_terminal_cancel_is_unchanged() {
     assert!(v.get("progress").is_none(), "{v}");
 }
 
-/// Chat and paragraph-review turns are admitted with their own kinds and conversation origin.
+/// Chat and Paragraph Review turns are admitted with their own kinds and conversation origin.
 #[tokio::test]
 async fn chat_and_paragraph_turns_have_their_own_kinds() {
     let s = setup(Mode_::Block);
@@ -543,8 +543,8 @@ async fn chat_and_paragraph_turns_have_their_own_kinds() {
     assert_eq!(
         (admitted.kind, admitted.origin),
         (
-            diary_application::JobKind::Chat,
-            diary_application::JobOrigin::Chat(user.clone())
+            diary_application::jobs::JobKind::Chat,
+            diary_application::jobs::JobOrigin::Chat(user.clone())
         )
     );
     call(&s, "POST", &format!("/api/v1/jobs/{job}/cancel"), None).await;
@@ -565,8 +565,11 @@ async fn chat_and_paragraph_turns_have_their_own_kinds() {
         .unwrap()
         .get(SESSION, s.now(), job)
         .unwrap();
-    assert_eq!(admitted.kind, diary_application::JobKind::ParagraphReview);
-    // Review progress has its own kind, so user-chat discovery never adopts it.
+    assert_eq!(
+        admitted.kind,
+        diary_application::jobs::JobKind::ParagraphReview
+    );
+    // Paragraph Review progress has its own kind, so user-chat discovery never adopts it.
     let (_, read) = call(&s, "GET", &format!("/api/v1/jobs/{job}"), None).await;
     assert_eq!(
         (read["kind"].as_str(), read["progress"]["kind"].as_str()),

@@ -9,9 +9,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use diary_application::{
-    Error, JobState,
     diagnostics::{EventCode, ExportDetail, Level, OpaqueId, Record},
     export::*,
+    jobs::{Error, JobState},
     operations::{OperationId, StepId},
 };
 use diary_domain::authentic::{AuthenticRevision, DiaryDate};
@@ -241,21 +241,21 @@ pub(super) fn sync(s: &ServerState, session: &str, r: &ExportResult) {
         Err(Error::NotFound) => match c.admit(
             session,
             now,
-            diary_application::Admission::new(
+            diary_application::jobs::Admission::new(
                 id,
                 &r.input_hash,
                 id,
                 4096,
                 match r.target {
                     diary_application::export::Target::Icloud => {
-                        diary_application::JobKind::IcloudExport
+                        diary_application::jobs::JobKind::IcloudExport
                     }
                     diary_application::export::Target::Notion => {
-                        diary_application::JobKind::NotionExport
+                        diary_application::jobs::JobKind::NotionExport
                     }
                 },
             )
-            .origin(diary_application::JobOrigin::Operation(id.to_owned())),
+            .origin(diary_application::jobs::JobOrigin::Operation(id.to_owned())),
         ) {
             Ok(job) => job,
             Err(_) => return,

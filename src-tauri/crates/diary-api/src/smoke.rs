@@ -1,15 +1,15 @@
 //! Native harness composition only: deterministic in-memory jobs through application ports.
-use diary_application::{Coordinator, Error, JobState};
+use diary_application::jobs::{Coordinator, Error, JobState};
 pub fn admit(coordinator: &mut Coordinator, session: &str, now: u64) -> Result<(), Error> {
     let job = coordinator.admit(
         session,
         now,
-        diary_application::Admission::new(
+        diary_application::jobs::Admission::new(
             "scaffold-fake-request",
             &"a".repeat(64),
             "scaffold-fake-job",
             0,
-            diary_application::JobKind::Harness,
+            diary_application::jobs::JobKind::Harness,
         ),
     )?;
     // Reopening the same lease returns the admitted job, including a terminal state.

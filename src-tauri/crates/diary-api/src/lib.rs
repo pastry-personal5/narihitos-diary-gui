@@ -5,7 +5,9 @@
 #![allow(clippy::result_large_err)]
 mod authentic;
 mod calendar;
+mod candidate_reviews;
 mod chats;
+mod events;
 mod exports;
 mod generations;
 mod guard;
@@ -15,7 +17,6 @@ mod images;
 mod imports;
 mod jobs;
 mod profiles;
-mod reviews;
 mod sessions;
 mod settings;
 #[cfg(feature = "scaffold-smoke")]
@@ -36,7 +37,9 @@ use axum::{
 use diary_application::diagnostics::{
     Diagnostics, ErrorTag, EventCode, Level, NullDiagnostics, OpaqueId, Record, TraceId,
 };
-use diary_application::{Coordinator, Error, Job, JobKind, JobOrigin, JobState, Limits, Replay};
+use diary_application::jobs::{
+    Coordinator, Error, Job, JobKind, JobOrigin, JobState, Limits, Replay,
+};
 use guard::*;
 use jobs::*;
 use serde::{Deserialize, Serialize};
@@ -62,9 +65,9 @@ pub struct ServerState {
     instance_id: String,
     workspace_key: String,
     development: bool,
-    startup: Mutex<diary_application::StartupSummary>,
+    startup: Mutex<diary_application::config::StartupSummary>,
     configuration_folder: Option<std::path::PathBuf>,
-    reloader: Option<Arc<dyn diary_application::ConfigReloader>>,
+    reloader: Option<Arc<dyn diary_application::config::ConfigReloader>>,
     config_generation: std::sync::atomic::AtomicU64,
     last_reload: Mutex<Value>,
     storage_ready: bool,
@@ -89,8 +92,8 @@ pub struct ServerState {
     agent_runner: Option<Arc<dyn diary_application::agent::AgentRunner + Send + Sync>>,
     conversations: diary_application::chat::conversations::Conversations,
     generations: Mutex<diary_application::generation::Store>,
-    reviews: diary_application::review::Reviews,
-    review_hasher: Option<Arc<dyn diary_domain::review::Hasher>>,
+    candidate_reviews: diary_application::candidate_review::CandidateReviews,
+    candidate_review_hasher: Option<Arc<dyn diary_domain::candidate_review::Hasher>>,
     lease_ended: Option<Arc<dyn Fn() + Send + Sync>>,
     source_slots: Arc<tokio::sync::Semaphore>,
     sse_slots: Arc<tokio::sync::Semaphore>,
@@ -117,7 +120,7 @@ impl ServerState {
             instance_id,
             workspace_key,
             development,
-            startup: Mutex::new(diary_application::StartupSummary::default()),
+            startup: Mutex::new(diary_application::config::StartupSummary::default()),
             configuration_folder: None,
             reloader: None,
             config_generation: std::sync::atomic::AtomicU64::new(1),
@@ -140,8 +143,8 @@ impl ServerState {
             agent_runner: None,
             conversations: Default::default(),
             generations: Mutex::new(Default::default()),
-            reviews: Default::default(),
-            review_hasher: None,
+            candidate_reviews: Default::default(),
+            candidate_review_hasher: None,
             lease_ended: None,
             source_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             authentic_epoch: std::sync::atomic::AtomicU64::new(0),
@@ -184,11 +187,14 @@ impl ServerState {
             .expect("startup precedes shared use")
             .authentic = Some(store);
     }
-    /// Enables paragraph review; digests come from infrastructure (SHA-256).
-    pub fn set_review_hasher(state: &mut Arc<Self>, hasher: Arc<dyn diary_domain::review::Hasher>) {
+    /// Enables Candidate review; digests come from infrastructure (SHA-256).
+    pub fn set_candidate_review_hasher(
+        state: &mut Arc<Self>,
+        hasher: Arc<dyn diary_domain::candidate_review::Hasher>,
+    ) {
         Arc::get_mut(state)
             .expect("startup precedes shared use")
-            .review_hasher = Some(hasher);
+            .candidate_review_hasher = Some(hasher);
     }
     pub fn set_imports(
         state: &mut Arc<Self>,
@@ -269,7 +275,7 @@ impl ServerState {
             !job.terminal
         });
         self.conversations.clear();
-        self.reviews.clear();
+        self.candidate_reviews.clear();
         self.generations
             .lock()
             .expect("generations poisoned")
@@ -330,7 +336,7 @@ impl ServerState {
             .expect("startup precedes shared use")
             .profiles = Some(profiles);
     }
-    pub fn set_startup(state: &mut Arc<Self>, summary: diary_application::StartupSummary) {
+    pub fn set_startup(state: &mut Arc<Self>, summary: diary_application::config::StartupSummary) {
         *Arc::get_mut(state)
             .expect("startup precedes shared use")
             .startup
@@ -346,7 +352,7 @@ impl ServerState {
     /// Enables `POST /settings/reload`; without it the route answers `unavailable`.
     pub fn set_reloader(
         state: &mut Arc<Self>,
-        reloader: Arc<dyn diary_application::ConfigReloader>,
+        reloader: Arc<dyn diary_application::config::ConfigReloader>,
     ) {
         Arc::get_mut(state)
             .expect("startup precedes shared use")
@@ -411,7 +417,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/v1/jobs", get(list_jobs))
         .route("/api/v1/jobs/{id}", get(get_job))
         .route("/api/v1/jobs/{id}/cancel", post(cancel_job))
-        .route("/api/v1/events", get(events))
+        .route("/api/v1/events", get(events::events))
         .route(
             "/api/v1/imports",
             post(imports::create).layer(DefaultBodyLimit::max(4096)),
@@ -440,13 +446,15 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/v1/candidates/{id}", get(generations::candidate))
         .route(
             "/api/v1/reviews",
-            post(reviews::start).layer(DefaultBodyLimit::max(reviews::BODY_LIMIT)),
+            post(candidate_reviews::start)
+                .layer(DefaultBodyLimit::max(candidate_reviews::BODY_LIMIT)),
         )
         .route(
             "/api/v1/reviews/{id}/decisions",
-            post(reviews::decide).layer(DefaultBodyLimit::max(reviews::BODY_LIMIT)),
+            post(candidate_reviews::decide)
+                .layer(DefaultBodyLimit::max(candidate_reviews::BODY_LIMIT)),
         )
-        .route("/api/v1/reviews/{id}", delete(reviews::end))
+        .route("/api/v1/reviews/{id}", delete(candidate_reviews::end))
         .route("/api/v1/illustrated", get(illustrated::list))
         .route(
             "/api/v1/illustrated/{date}",

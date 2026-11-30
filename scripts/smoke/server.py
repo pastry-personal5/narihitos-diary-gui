@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix='diary-server-smoke-') as temporary:
         except urllib.error.URLError:
             return 0, None
     try:
-        # P1-M5: a non-empty folder without .diary is refused untouched (before any initialization).
+        # A non-empty folder without .diary is refused untouched (before any initialization).
         occupied = base / 'occupied'
         occupied.mkdir(mode=0o700)
         (occupied / 'notes.md').write_text('existing notes')
@@ -177,7 +177,7 @@ with tempfile.TemporaryDirectory(prefix='diary-server-smoke-') as temporary:
         restarted.send_signal(signal.SIGINT)
         restarted.wait(timeout=3)
         assert restarted.returncode == 0 and not discovery.exists()
-        # P1-M5: private workspace tree, stable identity across restarts, no credential in it.
+        # Private workspace tree, stable identity across restarts, no credential in it.
         mode = lambda path: path.stat().st_mode & 0o7777
         assert mode(workspace / '.diary') == 0o700
         for name in ['workspace.json', 'workspace.lock', 'state.sqlite3']:
@@ -185,7 +185,7 @@ with tempfile.TemporaryDirectory(prefix='diary-server-smoke-') as temporary:
         assert (workspace / '.diary/workspace.json').read_bytes() == marker_bytes
         assert not any(token.encode() in marker_bytes for token in tokens)
         assert not (workspace / '.diary/workspace.json.tmp').exists()
-        # P1-M5 recovery: a lost database starts read-only and is never recreated.
+        # Recovery: a lost database starts read-only and is never recreated.
         for name in ['state.sqlite3', 'state.sqlite3-wal', 'state.sqlite3-shm']:
             (workspace / '.diary' / name).unlink(missing_ok=True)
         lost, lost_discovery, lost_record = start()
@@ -196,7 +196,7 @@ with tempfile.TemporaryDirectory(prefix='diary-server-smoke-') as temporary:
         lost.send_signal(signal.SIGINT)
         lost.wait(timeout=3)
         assert lost.returncode == 0 and not lost_discovery.exists()
-        # P1-M4 diagnostics: private logs, no seeded secret in any log or trace, redacted trace.
+        # Diagnostics: private logs, no seeded secret in any log or trace, redacted trace.
         server_logs = list(runtime.glob('*/logs/server'))
         assert len(server_logs) == 1, 'missing server log directory'
         assert mode(server_logs[0].parent) == 0o700 and mode(server_logs[0]) == 0o700

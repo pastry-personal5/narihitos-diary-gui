@@ -127,12 +127,12 @@ async fn repeated_cancel_emits_job_finished_only_once() {
     c.admit(
         SESSION,
         0,
-        diary_application::Admission::new(
+        diary_application::jobs::Admission::new(
             "request",
             &"a".repeat(64),
             JOB,
             100,
-            diary_application::JobKind::Import,
+            diary_application::jobs::JobKind::Import,
         ),
     )
     .unwrap();
@@ -164,12 +164,12 @@ async fn cancel_emits_job_finished_with_the_job_id() {
     c.admit(
         SESSION,
         0,
-        diary_application::Admission::new(
+        diary_application::jobs::Admission::new(
             "request",
             &"a".repeat(64),
             JOB,
             100,
-            diary_application::JobKind::Import,
+            diary_application::jobs::JobKind::Import,
         ),
     )
     .unwrap();

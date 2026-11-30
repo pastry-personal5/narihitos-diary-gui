@@ -3,7 +3,6 @@
 //! callers on an async executor must use `spawn_blocking`.
 use diary_logging::private_fs::PrivateDir;
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
-use sha2::{Digest, Sha256};
 use std::{path::Path, sync::Mutex};
 
 pub const DB_FILE: &str = "state.sqlite3";
@@ -59,10 +58,7 @@ pub struct Db {
 }
 
 fn checksum(sql: &str) -> String {
-    Sha256::digest(sql.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    crate::hex::sha256(sql.as_bytes())
 }
 
 impl Db {

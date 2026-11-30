@@ -1,6 +1,6 @@
 //! Journaled pair publication under the workspace's existing process lock.
 mod candidates;
-use crate::authentic_fs as fs;
+use crate::durable_fs as fs;
 use diary_application::{
     agent::CancelToken,
     illustrated::{Error, Store as Port},

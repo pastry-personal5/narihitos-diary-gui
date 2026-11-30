@@ -1,7 +1,7 @@
 //! Qwen Code adapter for the `0.26.x` family: status check (`--version` only; no auth probe exists,
 //! so `ready` means installed and supported), fixed-argv one-shot run on stdin, stream-json parsing
 //! and error mapping. No diary or chat text reaches argv, logs or `AgentError`. Output is accepted
-//! only through the M16 validators. The CLI silently falls back to the profile's configured model
+//! only through the shared output validators. The CLI silently falls back to the profile's configured model
 //! when `--model` is unknown, so the `system.init` record must report the asset's model.
 use super::{
     engine::{Adapter, AgentProtocolContext, Collected, Invocation, Protocol, Stream, probe_fault},

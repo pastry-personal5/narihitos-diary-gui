@@ -1,6 +1,6 @@
 //! Claude Code adapter for the `2.1.x` family: status check (`--version`, `auth status`; no model
 //! turn), fixed-argv one-shot run on stdin, stream-json parsing and error mapping. No diary or chat
-//! text reaches argv, logs or `AgentError`. Output is accepted only through the M16 validators.
+//! text reaches argv, logs or `AgentError`. Output is accepted only through the shared output validators.
 use super::{
     engine::{
         Adapter, AgentProtocolContext, Collected, Invocation, Protocol, Stream, auth_failed,

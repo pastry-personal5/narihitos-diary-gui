@@ -342,14 +342,14 @@ pub async fn create(
     let job = match c.admit(
         &session,
         s.now(),
-        diary_application::Admission::new(
+        diary_application::jobs::Admission::new(
             &b.request_id,
             &digest,
             &id,
             4096,
-            diary_application::JobKind::Illustrated,
+            diary_application::jobs::JobKind::Illustrated,
         )
-        .origin(diary_application::JobOrigin::Date(d)),
+        .origin(diary_application::jobs::JobOrigin::Date(d)),
     ) {
         Ok(v) => v,
         Err(e) => return app_error(e),
@@ -401,7 +401,7 @@ pub async fn create(
                         let _ = c.fail(&session, s.now(), &id, "input_changed");
                     }
                     Err(Error::Stale)
-                } else if s.reviews.has_date(&session, &d) {
+                } else if s.candidate_reviews.has_date(&session, &d) {
                     {
                         let mut c = s.coordinator.lock().unwrap();
                         let _ = c.fail(&session, s.now(), &id, "review_active");
@@ -473,7 +473,7 @@ pub async fn create(
         }),
     );
     drop(c);
-    super::jobs::advance(&s, &worker_session, diary_application::Lane::Agent);
+    super::jobs::advance(&s, &worker_session, diary_application::jobs::Lane::Agent);
     response
 }
 
@@ -550,16 +550,16 @@ mod tests {
         c.admit(
             SESSION,
             s.now(),
-            diary_application::Admission::new(
+            diary_application::jobs::Admission::new(
                 "create",
                 &"a".repeat(64),
                 JOB,
                 4096,
-                diary_application::JobKind::Illustrated,
+                diary_application::jobs::JobKind::Illustrated,
             ),
         )
         .unwrap();
-        c.start_next(SESSION, s.now(), diary_application::Lane::Agent)
+        c.start_next(SESSION, s.now(), diary_application::jobs::Lane::Agent)
             .unwrap();
         s.illustrated_jobs.lock().unwrap().insert(
             JOB.into(),

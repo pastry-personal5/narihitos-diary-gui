@@ -1,6 +1,6 @@
 //! Explicit, atomic config reload: validate a complete new snapshot, then adopt it.
 use super::{Config, ConfigError, Profile, SourceKind, load};
-use diary_application::{ConfigReloader, ReloadIssue, ReloadOutcome};
+use diary_application::config::{ConfigReloader, ReloadIssue, ReloadOutcome};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},

@@ -1,4 +1,4 @@
-"""P1-M6/P1-M7 native smoke: create, save, restart, reload, watcher event and recover a killed save
+"""Authentic persistence smoke: create, save, restart, reload, watcher event and recover a killed save
 through the real diary-server binary. Builds a separate fault-injection binary; synthetic content only."""
 from isolation import server_configuration
 import json

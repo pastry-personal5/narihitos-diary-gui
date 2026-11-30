@@ -1,4 +1,5 @@
 use super::*;
+use crate::hex;
 use std::sync::atomic::AtomicBool;
 
 fn d() -> DiaryDate {
@@ -33,7 +34,7 @@ fn creates_exact_bytes_under_year_and_month() {
         .join("2026/11/2026-11-05.md");
     assert_eq!(std::fs::read(&p).unwrap(), b"hello\n");
     let back = a.read_back(&d());
-    assert!(back.present && back.digest == hex_sha(b"hello\n"));
+    assert!(back.present && back.digest == hex::sha256(b"hello\n"));
     assert_eq!(back.ids, "2026/11/2026-11-05.md");
     assert!(!Icloud::stage(&p).exists());
 }

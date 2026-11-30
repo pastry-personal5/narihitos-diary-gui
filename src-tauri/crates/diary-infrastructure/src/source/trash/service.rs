@@ -61,10 +61,7 @@ fn now() -> u64 {
         .saturating_add(value.tv_nsec as u64 / 1_000_000)
 }
 fn fingerprint(token: &str) -> String {
-    Sha256::digest(token.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    crate::hex::sha256(token.as_bytes())
 }
 fn prep(e: PreparationError) -> DeleteError {
     match e {

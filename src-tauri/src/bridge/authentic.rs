@@ -62,7 +62,7 @@ pub struct OperationState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub export: Option<super::export::ExportResult>,
 }
-/// `current_revision` is part of the contract but P1-M6 conflicts do not carry it, so clients
+/// `current_revision` is part of the contract but conflicts do not carry it yet, so clients
 /// reload after a conflict.
 #[derive(Serialize, Debug, PartialEq)]
 pub struct AuthenticError {

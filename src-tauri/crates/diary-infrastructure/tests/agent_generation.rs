@@ -1,5 +1,5 @@
 //! Shared generation fixtures: `ok-*.json` must validate, `bad-*.json` must fail `invalid_output`.
-//! Adapter conformance tests (P1-M17 onward) reuse these files.
+//! Adapter conformance tests reuse these files.
 use diary_application::agent::AgentErrorCode;
 use diary_infrastructure::agent::output::validate_generation;
 use std::fs;

@@ -1,5 +1,6 @@
 //! Export start: admission, step tokens and re-preview.
 use super::*;
+use crate::hex;
 
 impl ExportCoordinatorState {
     /// A new step on an existing operation; the input hash is the operation's.
@@ -73,7 +74,7 @@ impl ExportCoordinatorState {
             target: Target::Notion,
             expected: diary_domain::authentic::AuthenticRevision {
                 sequence: 0,
-                sha256: hex_sha(version.as_bytes()),
+                sha256: hex::sha256(version.as_bytes()),
             },
         };
         self.start_inner(session, generation, input, Some(version))

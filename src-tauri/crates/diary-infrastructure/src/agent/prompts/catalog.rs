@@ -111,11 +111,7 @@ impl PromptResolver for EmbeddedPromptCatalog {
                 None => hash.update([0]),
             }
         }
-        let revision = hash
-            .finalize()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>();
+        let revision = crate::hex::encode(&hash.finalize());
         let provenance = PromptProvenance {
             id: PromptId::parse(&format!("{}.{}", selection.provider.asset_dir(), name))?,
             revision: PromptRevision::parse(&revision)?,

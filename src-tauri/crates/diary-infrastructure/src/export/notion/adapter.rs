@@ -10,7 +10,7 @@ use super::{
     steps::Steps,
     wire::{self, Section},
 };
-use crate::{export::hex_sha, sqlite::Db};
+use crate::{hex, sqlite::Db};
 use diary_application::export::{Applied, ExportAdapter, Observation, Target, Unavailable, Write};
 use diary_domain::{
     authentic::DiaryDate,
@@ -28,7 +28,7 @@ const CHUNK_BYTES: usize = 400_000;
 pub struct Notion {
     client: Arc<Client>,
     root_page: String,
-    /// Notion's `bot.workspace_id`, fetched on first use (O9).
+    /// Notion's `bot.workspace_id`, fetched on first use.
     workspace: OnceLock<String>,
     pub(super) steps: Steps,
     lock: Mutex<()>,
@@ -135,7 +135,7 @@ impl Notion {
     }
     pub fn shared(client: Arc<Client>, root_page_id: &str, db: Arc<Db>) -> Option<Self> {
         let root_page = normalize_page_id(root_page_id)?;
-        let destination = hex_sha(format!("notion:{root_page}").as_bytes());
+        let destination = hex::sha256(format!("notion:{root_page}").as_bytes());
         Some(Self {
             client,
             root_page,
@@ -192,7 +192,7 @@ impl Notion {
         Ok(first)
     }
     /// Section content, or a structural conflict for any block outside the projection's output
-    /// set (O12): a nested page or database must never be trashed by a replace.
+    /// set: a nested page or database must never be trashed by a replace.
     fn read_blocks(&self, id: &str, depth: usize, strict: bool) -> Result<Section, Fail> {
         self.section_of(&self.list(id)?, depth, strict)
     }
@@ -416,7 +416,7 @@ impl Run<'_> {
             .call(Method::Post, "/v1/pages", Some(&wire::page(parent, title)));
         self.after(seq, r, |v| v["id"].as_str().map(str::to_string))
     }
-    /// Inserts the day heading. A replace puts it right after the old day's last block (O10).
+    /// Inserts the day heading. A replace puts it right after the old day's last block.
     fn heading(
         &mut self,
         month: &str,
@@ -445,7 +445,7 @@ impl Run<'_> {
     }
     /// Appends one chunk to the month page after `after` and returns the chunk's last block.
     fn append(&mut self, month: &str, chunk: &[Block], after: &str) -> Result<String, Stop> {
-        let digest = hex_sha(canonical(chunk).as_bytes());
+        let digest = hex::sha256(canonical(chunk).as_bytes());
         let seq = self.begin("append", month, &digest)?;
         let body = wire::append(chunk.iter().map(wire::block).collect(), Some(after), false);
         let r = self.n.client.call(
@@ -627,7 +627,7 @@ impl ExportAdapter for Notion {
             return Applied::Failed;
         };
         let projected = projection::project(body);
-        let want = hex_sha(canonical(&projected.blocks).as_bytes());
+        let want = hex::sha256(canonical(&projected.blocks).as_bytes());
         let Ok(loc) = self.look(date) else {
             return Applied::Failed;
         };
@@ -669,7 +669,7 @@ impl ExportAdapter for Notion {
     }
     fn digest_of(&self, snapshot: &[u8]) -> Option<String> {
         let projected = projection::project(body_of(snapshot)?);
-        Some(hex_sha(canonical(&projected.blocks).as_bytes()))
+        Some(hex::sha256(canonical(&projected.blocks).as_bytes()))
     }
     fn warnings(&self, snapshot: &[u8]) -> u32 {
         body_of(snapshot).map_or(0, |b| projection::project(b).warnings)

@@ -254,7 +254,7 @@ pub enum Applied {
     Unknown,
 }
 
-/// The destination port. A real adapter (P1-M26/M27) supplies availability evidence; the
+/// The destination port. A real adapter supplies availability evidence; the
 /// fake in `diary-infrastructure` exists only for tests and the fault-injection build.
 pub trait ExportAdapter: Send + Sync {
     fn progress(&self, _date: &DiaryDate) -> Option<ExportProgress> {

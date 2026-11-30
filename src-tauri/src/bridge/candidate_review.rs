@@ -1,4 +1,4 @@
-//! Paragraph review commands: fixed routes, closed inputs and a validated view. The view carries
+//! Candidate review commands: fixed routes, closed inputs and a validated view. The view carries
 //! the saved text and located pending hunks; the client never computes offsets itself.
 use super::validate::{invalid, sha256, uuid};
 use super::{AuthenticError, Bridge, Revision};
@@ -11,14 +11,14 @@ const MAX_HUNKS: usize = 4_000;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StartReviewInput {
+pub struct StartCandidateReviewInput {
     pub review_id: String,
     pub date: String,
     pub candidate_id: String,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DecideReviewInput {
+pub struct DecideCandidateReviewInput {
     pub review_id: String,
     pub operation_id: String,
     pub hunk_id: String,
@@ -27,7 +27,7 @@ pub struct DecideReviewInput {
     pub expected_set_digest: String,
 }
 #[derive(Serialize, Deserialize)]
-pub struct ReviewHunk {
+pub struct CandidateReviewHunk {
     pub id: String,
     pub kind: String,
     pub label: Option<String>,
@@ -38,27 +38,27 @@ pub struct ReviewHunk {
     pub text: String,
 }
 #[derive(Serialize, Deserialize)]
-pub struct ReviewView {
+pub struct CandidateReviewView {
     pub review_id: String,
     pub date: String,
     pub candidate_id: String,
     pub revision: Option<Revision>,
     pub set_digest: String,
     pub body: String,
-    pub hunks: Vec<ReviewHunk>,
+    pub hunks: Vec<CandidateReviewHunk>,
 }
 #[derive(Serialize, Deserialize)]
-pub struct ReviewReceipt {
+pub struct CandidateReviewReceipt {
     pub hunk: String,
     pub revision: Revision,
     pub before: String,
     pub after: String,
 }
 #[derive(Serialize, Deserialize)]
-pub struct ReviewDecision {
-    pub receipt: Option<ReviewReceipt>,
+pub struct CandidateReviewDecision {
+    pub receipt: Option<CandidateReviewReceipt>,
     /// Absent when the review no longer exists (a replay after restart).
-    pub view: Option<ReviewView>,
+    pub view: Option<CandidateReviewView>,
 }
 
 fn opaque(s: &str) -> bool {
@@ -71,7 +71,7 @@ fn revision(r: &Option<Revision>) -> bool {
     r.as_ref()
         .is_none_or(|r| r.sequence > 0 && sha256(&r.sha256))
 }
-fn sound(v: &ReviewView) -> bool {
+fn sound(v: &CandidateReviewView) -> bool {
     let units = v.body.encode_utf16().count();
     let mut last = 0;
     opaque(&v.review_id)
@@ -97,15 +97,15 @@ fn sound(v: &ReviewView) -> bool {
 impl Bridge {
     pub async fn start_review(
         &self,
-        input: StartReviewInput,
-    ) -> Result<ReviewView, AuthenticError> {
+        input: StartCandidateReviewInput,
+    ) -> Result<CandidateReviewView, AuthenticError> {
         if !uuid(&input.review_id)
             || !opaque(&input.candidate_id)
             || !super::validate::date_shape(&input.date)
         {
             return Err(invalid());
         }
-        let view: ReviewView = self
+        let view: CandidateReviewView = self
             .authentic(Method::POST, "/reviews", Some(json!(input)))
             .await?;
         if !sound(&view) || view.review_id != input.review_id {
@@ -116,8 +116,8 @@ impl Bridge {
 
     pub async fn decide_review(
         &self,
-        input: DecideReviewInput,
-    ) -> Result<ReviewDecision, AuthenticError> {
+        input: DecideCandidateReviewInput,
+    ) -> Result<CandidateReviewDecision, AuthenticError> {
         if !uuid(&input.review_id)
             || !uuid(&input.operation_id)
             || !opaque(&input.hunk_id)
@@ -135,7 +135,8 @@ impl Bridge {
             "expected_revision": input.expected_revision,
             "expected_set_digest": input.expected_set_digest,
         });
-        let decision: ReviewDecision = self.authentic(Method::POST, &path, Some(body)).await?;
+        let decision: CandidateReviewDecision =
+            self.authentic(Method::POST, &path, Some(body)).await?;
         let receipt_ok = decision.receipt.as_ref().is_none_or(|r| {
             opaque(&r.hunk) && sha256(&r.revision.sha256) && sha256(&r.before) && sha256(&r.after)
         });

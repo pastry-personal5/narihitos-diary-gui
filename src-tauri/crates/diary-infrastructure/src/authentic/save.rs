@@ -5,9 +5,10 @@
 //! with a coordinated no-clobber create or atomic replace, sync, verify by read-back, then commit
 //! the catalog row and the operation result in one SQLite transaction. Only then is it
 //! acknowledged. Reconciliation after a crash or an ambiguous failure judges by current bytes.
-use super::{Fail, MAX_FILE, Step, Store, When, catalog, io_err, ledger_err, revision_of, sha_hex};
+use super::{Fail, MAX_FILE, Step, Store, When, catalog, io_err, ledger_err, revision_of};
+use crate::hex;
 use crate::{
-    authentic_fs as fs, coordination,
+    coordination, durable_fs as fs,
     ledger::{finish_tx, hash_input},
     lifecycle::random_uuid,
     workspace::utc,
@@ -28,7 +29,7 @@ struct Prepared {
     old: Option<String>,
     new: String,
     seq: u64,
-    /// Review receipt `hunk,before,after` (no spaces), committed with the save result.
+    /// Candidate review receipt `hunk,before,after` (no spaces), committed with the save result.
     receipt: Option<String>,
 }
 
@@ -74,7 +75,7 @@ fn decode(text: &str) -> Option<Prepared> {
 
 /// A deterministic step identity per operation and label, so recovery can find it again.
 fn step_id(op: &OperationId, label: &str) -> StepId {
-    let digest = sha_hex(format!("authentic:{label}:{}", op.as_str()).as_bytes());
+    let digest = hex::sha256(format!("authentic:{label}:{}", op.as_str()).as_bytes());
     let id = format!(
         "{}-{}-{}-{}-{}",
         &digest[..8],
@@ -116,7 +117,7 @@ impl Store {
             || "absent".to_owned(),
             |r| format!("{}:{}", r.sequence, r.sha256),
         );
-        let (date_text, body_digest) = (date.to_string(), sha_hex(body.as_bytes()));
+        let (date_text, body_digest) = (date.to_string(), hex::sha256(body.as_bytes()));
         let mut fields = vec![
             ("date", date_text.as_str()),
             ("expected", expected_text.as_str()),
@@ -183,8 +184,8 @@ impl Store {
         let bytes = render(&header, &body).map_err(StoreError::Format)?;
         let prepared = Prepared {
             date,
-            old: seen.as_ref().map(|o| sha_hex(&o.bytes)),
-            new: sha_hex(&bytes),
+            old: seen.as_ref().map(|o| hex::sha256(&o.bytes)),
+            new: hex::sha256(&bytes),
             seq: header.revision,
             receipt: extra.map(|x| x.receipt),
         };
@@ -279,7 +280,7 @@ impl Store {
         let old = p.old.clone();
         let outcome = coordination::write(&path, || -> io::Result<bool> {
             // Recheck the observation inside the coordinated access, right before publishing.
-            let current = fs::read_bounded(&path, MAX_FILE)?.map(|o| sha_hex(&o.bytes));
+            let current = fs::read_bounded(&path, MAX_FILE)?.map(|o| hex::sha256(&o.bytes));
             if current != old {
                 return Ok(false);
             }
@@ -331,7 +332,7 @@ impl Store {
         self.hit(Step::DirSync, When::After)?;
         self.hit(Step::Verify, When::Before)?;
         let seen = self.observe(path)?.ok_or(StoreError::Storage)?;
-        if sha_hex(&seen.bytes) != p.new {
+        if hex::sha256(&seen.bytes) != p.new {
             return Err(StoreError::Conflict(ConflictKind::External).into());
         }
         self.hit(Step::Verify, When::After)?;
@@ -461,7 +462,7 @@ impl Store {
         let Ok(current) = self.observe(&path) else {
             return fresh(); // cannot judge; stays unfinished
         };
-        let current_digest = current.as_ref().map(|o| sha_hex(&o.bytes));
+        let current_digest = current.as_ref().map(|o| hex::sha256(&o.bytes));
         let unresolved = |result: Result<(), Fail>| -> Result<Record, Fail> {
             match result {
                 Err(Fail::Crash) => Err(Fail::Crash),
@@ -474,7 +475,7 @@ impl Store {
         }
         if current_digest == p.old {
             let staged = fs::read_bounded(&stage, MAX_FILE).ok().flatten();
-            let Some(staged) = staged.filter(|s| sha_hex(&s.bytes) == p.new) else {
+            let Some(staged) = staged.filter(|s| hex::sha256(&s.bytes) == p.new) else {
                 self.finish_failed(op, &p, "stage_missing", &stage, false)?;
                 return fresh();
             };

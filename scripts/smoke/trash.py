@@ -1,4 +1,4 @@
-"""P1-M15 synthetic native Trash process faults + pinned producer catalog/reopen.
+"""Synthetic native Trash process faults + pinned producer catalog/reopen.
 
 Runs outside the gate on macOS. Only freshly generated fixture members may move.
 Cleans only native-returned receipts whose full original identity/digest still match.

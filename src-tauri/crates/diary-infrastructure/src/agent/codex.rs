@@ -1,6 +1,6 @@
 //! Codex adapter for stable `codex-cli >= 0.167.0`: status check, fixed-argv one-shot run, NDJSON event
 //! parsing and error mapping. Every flag lives in `argv`; no diary or chat text ever reaches argv,
-//! logs or `AgentError`. Output is accepted only through the M16 validators and `Run`.
+//! logs or `AgentError`. Output is accepted only through the shared output validators and `Run`.
 use super::{
     engine::{
         Adapter, AgentProtocolContext, Collected, Invocation, Protocol, Stream, auth_failed,

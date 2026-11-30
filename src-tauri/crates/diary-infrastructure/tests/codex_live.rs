@@ -1,4 +1,4 @@
-//! Live Codex proof (P1-M17 C10). Ignored by default and spends account usage; run by the agent:
+//! Live Codex proof. Ignored by default and spends account usage; run by the agent:
 //!
 //! `DIARY_CODEX_LIVE=1 DIARY_CODEX_LIVE_HOME=<profile_home> cargo test -p diary-infrastructure \
 //!    --test codex_live -- --ignored --nocapture --test-threads=1`

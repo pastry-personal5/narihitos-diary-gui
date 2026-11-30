@@ -81,9 +81,12 @@ fn t01_unverifiable_spans_are_unsupported() {
         vec![p(0..3), p(2..5)],
         vec![p(0..4)],
     ] {
-        assert_eq!(verify(text, &bad), Err(ReviewError::Unsupported));
+        assert_eq!(verify(text, &bad), Err(CandidateReviewError::Unsupported));
     }
-    assert_eq!(verify("é", &[p(0..1)]), Err(ReviewError::Unsupported));
+    assert_eq!(
+        verify("é", &[p(0..1)]),
+        Err(CandidateReviewError::Unsupported)
+    );
 }
 
 #[test]
@@ -119,7 +122,7 @@ fn t02_contract_examples_and_ties() {
 #[test]
 fn t02_limits() {
     let big = "p\n\n".repeat(4001);
-    assert_eq!(align(&Fnv, &big, "x\n"), Err(ReviewError::Limit));
+    assert_eq!(align(&Fnv, &big, "x\n"), Err(CandidateReviewError::Limit));
     let half = (0..1000).map(|i| format!("p{i}\n\n")).collect::<String>();
     assert!(align(&Fnv, &half, &half).is_ok());
 }

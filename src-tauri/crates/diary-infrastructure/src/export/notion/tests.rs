@@ -246,7 +246,7 @@ fn replace_inserts_a_new_range_after_the_old_one_then_removes_the_old_one() {
     e.put("2026-11-07", "one\n\ntwo\n");
     let old = e.heading_id("2026-11-07");
     assert_eq!(e.put("2026-11-07", "three\n"), Applied::Done);
-    // Exactly one day remains, with a new heading ID (O10).
+    // Exactly one day remains, with a new heading ID.
     assert_eq!(e.days(), ["2026-11-07 (SAT)"]);
     assert_ne!(e.heading_id("2026-11-07"), old);
     assert!(!e.fake.children(&e.month()).contains(&old));

@@ -116,8 +116,8 @@ pub async fn discard_generation(
 pub async fn start_review(
     window: WebviewWindow,
     state: State<'_, Bridge>,
-    input: bridge::StartReviewInput,
-) -> Result<bridge::ReviewView, bridge::AuthenticError> {
+    input: bridge::StartCandidateReviewInput,
+) -> Result<bridge::CandidateReviewView, bridge::AuthenticError> {
     main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
     state.start_review(input).await
 }
@@ -125,8 +125,8 @@ pub async fn start_review(
 pub async fn decide_review(
     window: WebviewWindow,
     state: State<'_, Bridge>,
-    input: bridge::DecideReviewInput,
-) -> Result<bridge::ReviewDecision, bridge::AuthenticError> {
+    input: bridge::DecideCandidateReviewInput,
+) -> Result<bridge::CandidateReviewDecision, bridge::AuthenticError> {
     main_window(&window).map_err(|_| bridge::AuthenticError::denied())?;
     state.decide_review(input).await
 }

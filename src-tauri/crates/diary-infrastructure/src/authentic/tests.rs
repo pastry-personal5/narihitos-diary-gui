@@ -1,4 +1,5 @@
 use super::*;
+use crate::hex;
 use crate::{lifecycle::WorkspaceLock, workspace::Workspace};
 use diary_application::{
     authentic::{ConflictKind, CreateRequest, SaveRequest},
@@ -112,7 +113,7 @@ fn create_empty_makes_revision_one_with_an_empty_body_and_survives_restart() {
     let file = bytes(&e.root, "2026-11-05");
     let (header, body) = parse(&file, &d("2026-11-05")).unwrap();
     assert_eq!((header.revision, body.as_str()), (1, ""));
-    assert_eq!(out.revision.sha256, sha_hex(&file));
+    assert_eq!(out.revision.sha256, hex::sha256(&file));
     assert!(!header.timezone.is_empty() && !header.timezone_database.is_empty());
     drop(o);
     let o = open(&e.root);
@@ -171,7 +172,7 @@ fn saves_are_guarded_by_the_exact_revision() {
     // ABA: same sequence, different bytes.
     let wrong = AuthenticRevision {
         sequence: 2,
-        sha256: sha_hex(b"other"),
+        sha256: hex::sha256(b"other"),
     };
     assert_eq!(
         o.store.save(save(op(5), "2026-11-05", Some(&wrong), "x")),
@@ -456,7 +457,7 @@ fn a_quarantined_operation_blocks_only_its_own_date() {
         id: op(50),
         kind: "other_kind".into(),
         hash_version: 1,
-        input_hash: sha_hex(b"x"),
+        input_hash: hex::sha256(b"x"),
         resources: vec![ResourceKey::parse("authentic:2026-11-04").unwrap()],
         identity: o.ws.identity.clone(),
         first_step: None,
@@ -633,8 +634,8 @@ fn review_save(
     date: &str,
     expected: Option<&AuthenticRevision>,
     body: &str,
-) -> diary_application::authentic::ReviewSave {
-    diary_application::authentic::ReviewSave {
+) -> diary_application::authentic::CandidateReviewSave {
+    diary_application::authentic::CandidateReviewSave {
         operation_id: op,
         date: d(date),
         expected: expected.cloned(),
@@ -658,10 +659,10 @@ fn review_accept_commits_its_receipt_with_the_save_and_replays_by_id() {
     let base = o.store.save(save(op(1), date, None, "one")).unwrap();
     let out = o
         .store
-        .save_review(review_save(op(2), date, Some(&base.revision), "two"))
+        .save_candidate_review(review_save(op(2), date, Some(&base.revision), "two"))
         .unwrap();
     let record = o.store.operation(&op(2)).unwrap().unwrap();
-    assert_eq!(record.kind, KIND_REVIEW);
+    assert_eq!(record.kind, KIND_CANDIDATE_REVIEW);
     assert_eq!(
         record.result.unwrap(),
         format!(
@@ -674,12 +675,15 @@ fn review_accept_commits_its_receipt_with_the_save_and_replays_by_id() {
     // Same ID and inputs replay; a different hunk under the same ID is a mismatch.
     let again = o
         .store
-        .save_review(review_save(op(2), date, Some(&base.revision), "two"))
+        .save_candidate_review(review_save(op(2), date, Some(&base.revision), "two"))
         .unwrap();
     assert_eq!(again.revision, out.revision);
     let mut other = review_save(op(2), date, Some(&base.revision), "two");
     other.hunk = "x".repeat(64);
-    assert_eq!(o.store.save_review(other), Err(StoreError::Mismatch));
+    assert_eq!(
+        o.store.save_candidate_review(other),
+        Err(StoreError::Mismatch)
+    );
     // A manual save of the same body under a review ID never matches the review hash.
     assert_eq!(
         o.store.save(save(op(2), date, Some(&base.revision), "two")),
@@ -725,14 +729,14 @@ fn review_accept_reconciles_at_every_crash_boundary() {
             });
             assert!(
                 o.store
-                    .save_review(review_save(op(2), date, Some(&base.revision), "two"))
+                    .save_candidate_review(review_save(op(2), date, Some(&base.revision), "two"))
                     .is_err()
             );
             drop(o);
             let o = open(&e.root);
             let out = o
                 .store
-                .save_review(review_save(op(2), date, Some(&base.revision), "two"))
+                .save_candidate_review(review_save(op(2), date, Some(&base.revision), "two"))
                 .unwrap_or_else(|x| panic!("{step:?} {when:?}: {x:?}"));
             let result = o.store.operation(&op(2)).unwrap().unwrap().result.unwrap();
             assert_eq!(
@@ -930,7 +934,7 @@ fn illustrated_creation_freezes_source_and_engine_settings_and_preserves_on_fail
         vec!["tag tea", "tag walk"]
     );
     assert!(entry.photos.iter().all(|p| p.seed == 7));
-    assert_eq!(entry.source_sha256, sha_hex(&original));
+    assert_eq!(entry.source_sha256, hex::sha256(&original));
     assert_eq!(o.store.list(None, 200).unwrap().rows.len(), 1);
     engine.fail.store(4, Ordering::SeqCst);
     assert_eq!(

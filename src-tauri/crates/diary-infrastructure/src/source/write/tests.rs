@@ -1,4 +1,5 @@
 use super::*;
+use crate::hex;
 use crate::{
     authentic::{Fault, FaultKind},
     lifecycle::WorkspaceLock,
@@ -59,7 +60,7 @@ impl Env {
         fs::read(self.file()).unwrap()
     }
     fn digest(&self) -> String {
-        sha_hex(&self.bytes())
+        hex::sha256(&self.bytes())
     }
     fn req(&self, n: u8, base: &str, body: &str) -> SourceSaveRequest {
         SourceSaveRequest {

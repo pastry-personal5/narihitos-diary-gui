@@ -2,7 +2,7 @@
 //! date, so state survives a server restart and a script can change or delete it. The
 //! fingerprint is the content digest. Faults come from `DIARY_FAULT` (`export:lose_reply`,
 //! `export:fail_apply`, `export:unavailable`) or the setters.
-use super::hex_sha;
+use crate::hex;
 use diary_application::export::{Applied, ExportAdapter, Observation, Target, Unavailable, Write};
 use diary_domain::authentic::DiaryDate;
 use std::{
@@ -48,7 +48,7 @@ impl Fake {
         }
         match std::fs::read(self.path(date)) {
             Ok(bytes) => {
-                let digest = hex_sha(&bytes);
+                let digest = hex::sha256(&bytes);
                 Observation {
                     present: true,
                     available: true,

@@ -1,6 +1,7 @@
 //! Checkpoint/authorization and per-member progress transactions. Native calls and
 //! hashing happen outside these transactions under the shared source coordinator.
 use super::*;
+use crate::hex;
 use crate::ledger::{advance_tx, fetch, finish_tx};
 use diary_application::operations::{NewStep, OperationId, OperationState, StepId, StepOutcome};
 
@@ -111,7 +112,7 @@ impl Db {
         ordinals: &[u8],
         fingerprint: &str,
     ) -> Result<StepOutcome, StoreError> {
-        if !fingerprint_ok(fingerprint)
+        if !hex::is_sha256(fingerprint)
             || step.expected_checkpoint > i64::MAX as u64 - 1
             || step.state != Some(OperationState::Running)
             || step.input_hash

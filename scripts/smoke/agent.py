@@ -1,4 +1,4 @@
-"""P1-M17..P1-M23: embedded assets, profile status and generation on the built server.
+"""Embedded assets, profile status and generation on the built server.
 Only fake CLIs run inference-shaped fixtures; Apple is checked without inference."""
 from isolation import server_configuration
 import json
@@ -161,7 +161,7 @@ esac
         assert call('/profiles/nope/check', 'POST', session)[0] == 404
         code, settings = call('/settings', session=session)
         assert settings['agents_available'] is True, settings  # a runner is wired and a profile is configured
-        # Chat routes (P1-M21): refusals and open/close only; no turn is sent, so no model runs.
+        # Chat routes: refusals and open/close only; no turn is sent, so no model runs.
         code, refused = call('/chats', 'POST', session, body={'profile': 'gone', 'locale': 'en-US'})
         assert code == 409 and refused['error']['code'] == 'profile_not_ready', (code, refused)
         assert call('/chats', 'POST', session, body={'profile': 'nope', 'locale': 'en-US'})[0] == 404

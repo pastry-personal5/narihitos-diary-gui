@@ -3,7 +3,7 @@ use crate::agent::{
     AgentErrorCode, AgentKind, AgentRequest, ChatPacket, Locale, Mode, ProfileCheck, ProfileHandle,
     PromptResolver, PromptSelection, ResolvedPrompt,
 };
-use crate::{Coordinator, Error, JobState, Limits};
+use crate::jobs::{Coordinator, Error, JobState, Limits};
 use std::cell::Cell;
 
 fn request() -> PreparedAgentRun {
@@ -152,14 +152,14 @@ fn second_run_queues() {
     c.admit(
         "client",
         0,
-        crate::Admission::new("r1", DIGEST, "j1", 10, crate::JobKind::Chat),
+        crate::jobs::Admission::new("r1", DIGEST, "j1", 10, crate::jobs::JobKind::Chat),
     )
     .unwrap();
     assert_eq!(
         c.admit(
             "client",
             0,
-            crate::Admission::new("r2", OTHER, "j2", 10, crate::JobKind::Chat)
+            crate::jobs::Admission::new("r2", OTHER, "j2", 10, crate::jobs::JobKind::Chat)
         )
         .unwrap()
         .state,
@@ -169,15 +169,15 @@ fn second_run_queues() {
     c.admit(
         "client",
         0,
-        crate::Admission::new("r3", OTHER, "j3", 10, crate::JobKind::Import),
+        crate::jobs::Admission::new("r3", OTHER, "j3", 10, crate::jobs::JobKind::Import),
     )
     .unwrap();
-    c.start_next("client", 0, crate::Lane::Agent).unwrap();
+    c.start_next("client", 0, crate::jobs::Lane::Agent).unwrap();
     assert_eq!(
         c.admit(
             "client",
             0,
-            crate::Admission::new("r4", OTHER, "j4", 10, crate::JobKind::Chat)
+            crate::jobs::Admission::new("r4", OTHER, "j4", 10, crate::jobs::JobKind::Chat)
         )
         .unwrap()
         .state,
@@ -188,7 +188,7 @@ fn second_run_queues() {
     c.admit(
         "client",
         0,
-        crate::Admission::new("r5", OTHER, "j5", 10, crate::JobKind::Chat),
+        crate::jobs::Admission::new("r5", OTHER, "j5", 10, crate::jobs::JobKind::Chat),
     )
     .unwrap();
 }
@@ -200,7 +200,7 @@ fn retry_returns_same_job() {
         .admit(
             "client",
             0,
-            crate::Admission::new("r1", DIGEST, "j1", 10, crate::JobKind::Chat),
+            crate::jobs::Admission::new("r1", DIGEST, "j1", 10, crate::jobs::JobKind::Chat),
         )
         .unwrap();
     // The busy check never hides a lost reply.
@@ -208,7 +208,7 @@ fn retry_returns_same_job() {
         c.admit(
             "client",
             0,
-            crate::Admission::new("r1", DIGEST, "j9", 10, crate::JobKind::Chat)
+            crate::jobs::Admission::new("r1", DIGEST, "j9", 10, crate::jobs::JobKind::Chat)
         ),
         Ok(a)
     );
@@ -220,14 +220,14 @@ fn changed_payload_is_mismatch() {
     c.admit(
         "client",
         0,
-        crate::Admission::new("r1", DIGEST, "j1", 10, crate::JobKind::Chat),
+        crate::jobs::Admission::new("r1", DIGEST, "j1", 10, crate::jobs::JobKind::Chat),
     )
     .unwrap();
     assert_eq!(
         c.admit(
             "client",
             0,
-            crate::Admission::new("r1", OTHER, "j2", 10, crate::JobKind::Chat)
+            crate::jobs::Admission::new("r1", OTHER, "j2", 10, crate::jobs::JobKind::Chat)
         ),
         Err(Error::RequestMismatch)
     );
@@ -239,7 +239,7 @@ fn touch_bumps_sequence_until_terminal() {
     c.admit(
         "client",
         0,
-        crate::Admission::new("r1", DIGEST, "j1", 10, crate::JobKind::Chat),
+        crate::jobs::Admission::new("r1", DIGEST, "j1", 10, crate::jobs::JobKind::Chat),
     )
     .unwrap();
     assert_eq!(c.touch("client", 0, "j1").unwrap().sequence, 2);

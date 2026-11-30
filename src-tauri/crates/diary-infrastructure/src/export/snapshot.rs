@@ -1,5 +1,6 @@
 //! Saved-revision snapshot and session-bound preview issuing.
 use super::*;
+use crate::hex;
 
 impl ExportCoordinatorState {
     pub(super) fn snapshot(&self, request: &StartRequest) -> Result<Snapshot, ExportError> {
@@ -16,7 +17,7 @@ impl ExportCoordinatorState {
                 if bytes.len() > MAX_SNAPSHOT_BYTES {
                     return Err(ExportError::Limit);
                 }
-                if hex_sha(&bytes) != revision.sha256 {
+                if hex::sha256(&bytes) != revision.sha256 {
                     return Err(ExportError::Storage);
                 }
                 Ok(Snapshot {

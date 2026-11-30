@@ -4,10 +4,11 @@ compile_error!("Diary targets macOS only: coordinated file access needs NSFileCo
 
 pub mod agent;
 pub mod authentic;
-pub mod authentic_fs;
 pub mod config;
 pub mod coordination;
+pub mod durable_fs;
 pub mod export;
+mod hex;
 pub mod ledger;
 pub mod lifecycle;
 pub mod sqlite;

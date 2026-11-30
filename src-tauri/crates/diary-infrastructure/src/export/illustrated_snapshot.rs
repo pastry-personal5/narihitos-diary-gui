@@ -1,5 +1,6 @@
 //! Version-bound capture of published text and prepared JPEGs before remote mutation.
 use super::*;
+use crate::hex;
 use diary_domain::illustrated::{UploadPart, upload_parts};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -33,7 +34,7 @@ pub(crate) fn digest(nodes: &[Node]) -> String {
             } => json!({"image":sha256,"caption":caption}),
         })
         .collect();
-    hex_sha(&serde_json::to_vec(&semantic).expect("JSON nodes"))
+    hex::sha256(&serde_json::to_vec(&semantic).expect("JSON nodes"))
 }
 impl ExportCoordinatorState {
     pub(super) fn illustrated_snapshot(
@@ -60,7 +61,7 @@ impl ExportCoordinatorState {
         let mut source_hashes = Vec::new();
         for n in 1..=entry.photos.len() {
             let png = store.photo(date, version, n).map_err(map)?;
-            source_hashes.push(hex_sha(&png));
+            source_hashes.push(hex::sha256(&png));
             let jpeg = super::jpeg::convert(&png)?;
             total += jpeg.len();
             if total > 64 * 1024 * 1024 {
@@ -88,7 +89,7 @@ impl ExportCoordinatorState {
                 }
                 UploadPart::Photo { index, alt } => nodes.push(Node::Photo {
                     index,
-                    sha256: hex_sha(&photos[index]),
+                    sha256: hex::sha256(&photos[index]),
                     caption: alt,
                 }),
             }
@@ -108,7 +109,7 @@ impl ExportCoordinatorState {
             authentic_id: date.to_string(),
             date,
             // Legacy persistence columns represent a semantic snapshot hash for this kind.
-            revision: diary_domain::authentic::AuthenticRevision { sequence: 0, sha256: hex_sha(&serde_json::to_vec(&json!({"converter":1,"height":480,"quality":85,"version":version,"body":entry.body,"pngs":source_hashes})).expect("manifest")) },
+            revision: diary_domain::authentic::AuthenticRevision { sequence: 0, sha256: hex::sha256(&serde_json::to_vec(&json!({"converter":1,"height":480,"quality":85,"version":version,"body":entry.body,"pngs":source_hashes})).expect("manifest")) },
             bytes,
             photos,
         })

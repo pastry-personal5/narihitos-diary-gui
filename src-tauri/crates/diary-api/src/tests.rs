@@ -150,12 +150,12 @@ fn seeded() -> Arc<ServerState> {
     c.admit(
         SESSION,
         0,
-        diary_application::Admission::new(
+        diary_application::jobs::Admission::new(
             "request",
             &"a".repeat(64),
             "job",
             100,
-            diary_application::JobKind::Import,
+            diary_application::jobs::JobKind::Import,
         ),
     )
     .unwrap();
@@ -234,8 +234,13 @@ async fn lost_gap_notification_still_forces_resync_on_reconnection() {
     {
         let mut c = s.coordinator.lock().unwrap();
         c.publish(SESSION, 0, "job", 400).unwrap();
-        c.transition(SESSION, 0, "job", diary_application::JobState::Running)
-            .unwrap();
+        c.transition(
+            SESSION,
+            0,
+            "job",
+            diary_application::jobs::JobState::Running,
+        )
+        .unwrap();
         c.publish(SESSION, 0, "job", 400).unwrap();
         c.cancel(SESSION, 0, "job").unwrap();
         c.publish(SESSION, 0, "job", 400).unwrap();
@@ -314,20 +319,20 @@ async fn configured_unavailable_profiles_have_redacted_reasons() {
     let mut s = state();
     ServerState::set_startup(
         &mut s,
-        diary_application::StartupSummary {
+        diary_application::config::StartupSummary {
             sources: vec![
-                diary_application::Availability {
+                diary_application::config::Availability {
                     alias: "source".into(),
-                    reason: Some(diary_application::UnavailableReason::SourceRootMissing),
+                    reason: Some(diary_application::config::UnavailableReason::SourceRootMissing),
                 },
-                diary_application::Availability {
+                diary_application::config::Availability {
                     alias: "mobile".into(),
                     reason: None,
                 },
             ],
-            profiles: vec![diary_application::Availability {
+            profiles: vec![diary_application::config::Availability {
                 alias: "cli".into(),
-                reason: Some(diary_application::UnavailableReason::ExecutableMissing),
+                reason: Some(diary_application::config::UnavailableReason::ExecutableMissing),
             }],
         },
     );

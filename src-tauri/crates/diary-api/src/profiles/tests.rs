@@ -208,7 +208,7 @@ async fn lease_end_stops_agent_work_by_expiry_close_and_shutdown() {
     s.expire_leases(s.now());
     assert_eq!(count(), 0);
     // Expiry past the lease duration.
-    s.expire_leases(s.now() + diary_application::LEASE_DURATION_MS);
+    s.expire_leases(s.now() + diary_application::jobs::LEASE_DURATION_MS);
     assert_eq!(count(), 1);
     // Close.
     s.coordinator

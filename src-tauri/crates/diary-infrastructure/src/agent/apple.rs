@@ -89,7 +89,7 @@ impl Apple {
                     .create(&dir)
                     .map_err(|_| Reason::HelperFailed)?;
                 secure_dir(host, &dir)?;
-                let hex: String = want[..8].iter().map(|b| format!("{b:02x}")).collect();
+                let hex = crate::hex::encode(&want[..8]);
                 let path = dir.join(format!("apple-fm-{hex}"));
                 let tmp = dir.join(format!("apple-fm-{hex}.tmp"));
                 let _ = std::fs::remove_file(&tmp);

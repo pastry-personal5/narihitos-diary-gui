@@ -154,14 +154,14 @@ pub(super) async fn create(
     let job = match c.admit(
         &session,
         s.now(),
-        diary_application::Admission::new(
+        diary_application::jobs::Admission::new(
             &b.request_id,
             &key,
             &Uuid::new_v4().to_string(),
             4096,
-            diary_application::JobKind::Import,
+            diary_application::jobs::JobKind::Import,
         )
-        .origin(diary_application::JobOrigin::Date(date)),
+        .origin(diary_application::jobs::JobOrigin::Date(date)),
     ) {
         Ok(j) => j,
         Err(e) => return app_error(e),

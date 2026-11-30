@@ -3,8 +3,8 @@
 //! deadline; creation is no-clobber (`renamex_np(RENAME_EXCL)` from a staged same-directory
 //! file) and replacement re-checks the authorized observation inside the coordinated write.
 //! Coordination is cooperative, so a non-coordinating writer is detected, not prevented.
-use super::hex_sha;
 use crate::coordination;
+use crate::hex;
 use diary_application::export::{
     Applied, ExportAdapter, MAX_SNAPSHOT_BYTES, Observation, Target, Unavailable, Write,
 };
@@ -136,7 +136,7 @@ impl Icloud {
         };
         match read() {
             Ok(bytes) => {
-                let digest = hex_sha(&bytes);
+                let digest = hex::sha256(&bytes);
                 Observation {
                     present: true,
                     available: true,

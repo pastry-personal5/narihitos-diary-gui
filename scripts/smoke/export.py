@@ -1,4 +1,4 @@
-"""P1-M25/M26/M27 export coordination on the fault-injection diary-server binary. Legs 0-4 use the
+"""Export coordination on the fault-injection diary-server binary. Legs 0-4 use the
 directory-backed fake destination; leg 5 uses the real macOS iCloud adapter on a temp directory
 (no live iCloud), plus cancel and abandon; leg 6 uses the real Notion adapter over a file-backed
 in-memory fake service (no network). create, verified no-op, external-change confirmation, duplicate confirmation,

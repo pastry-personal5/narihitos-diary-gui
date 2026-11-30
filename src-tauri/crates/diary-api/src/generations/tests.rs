@@ -413,7 +413,7 @@ async fn manifest_has_no_bodies_progress_has_no_bodies_and_partial_candidates_su
         assert_eq!(
             events
                 .iter()
-                .filter(|e| e.kind == diary_application::EventKind::CandidateReady)
+                .filter(|e| e.kind == diary_application::jobs::EventKind::CandidateReady)
                 .count(),
             2
         );
@@ -572,7 +572,7 @@ async fn close_expiry_shutdown_clear_transient_generations() {
                 );
             }
             1 => {
-                f.s.expire_leases(f.s.now() + diary_application::LEASE_DURATION_MS);
+                f.s.expire_leases(f.s.now() + diary_application::jobs::LEASE_DURATION_MS);
             }
             2 => {
                 f.s.shutdown();
@@ -585,7 +585,7 @@ async fn close_expiry_shutdown_clear_transient_generations() {
                         .unwrap()
                         .get(
                             SESSION,
-                            f.s.now() + diary_application::LEASE_DURATION_MS,
+                            f.s.now() + diary_application::jobs::LEASE_DURATION_MS,
                             &id
                         )
                         .is_err()
@@ -700,7 +700,7 @@ async fn close_waits_for_ack_and_blocks_new_admissions() {
 }
 
 struct TestHash;
-impl diary_domain::review::Hasher for TestHash {
+impl diary_domain::candidate_review::Hasher for TestHash {
     fn sha256_hex(&self, bytes: &[u8]) -> String {
         format!(
             "{:064x}",
@@ -731,7 +731,7 @@ async fn review_start(f: &Fx, candidate: &str) -> (StatusCode, Value) {
 #[tokio::test]
 async fn t09_review_routes_validate_and_reject_writes_nothing() {
     let mut f = setup(AgentKind::Codex, false, false, false);
-    ServerState::set_review_hasher(&mut f.s, Arc::new(TestHash));
+    ServerState::set_candidate_review_hasher(&mut f.s, Arc::new(TestHash));
     let candidate = ready_candidate(&f).await;
     // Forged and malformed inputs.
     let (st, _) = call(
@@ -889,7 +889,7 @@ fn hold_agent_lane(s: &Arc<ServerState>) {
     c.admit(
         SESSION,
         s.now(),
-        diary_application::Admission::new(
+        diary_application::jobs::Admission::new(
             "blocker",
             &"b".repeat(64),
             "blocker",
@@ -898,7 +898,7 @@ fn hold_agent_lane(s: &Arc<ServerState>) {
         ),
     )
     .unwrap();
-    c.start_next(SESSION, s.now(), diary_application::Lane::Agent)
+    c.start_next(SESSION, s.now(), diary_application::jobs::Lane::Agent)
         .unwrap();
 }
 #[tokio::test]
@@ -952,9 +952,9 @@ async fn queued_paragraph_review_rechecks_saved_entry_before_any_agent_call() {
 }
 
 #[tokio::test]
-async fn queued_generation_rejects_a_new_draft_review_without_another_agent_call() {
+async fn queued_generation_rejects_a_new_candidate_review_without_another_agent_call() {
     let mut f = setup(AgentKind::Codex, false, false, false);
-    ServerState::set_review_hasher(&mut f.s, Arc::new(TestHash));
+    ServerState::set_candidate_review_hasher(&mut f.s, Arc::new(TestHash));
     let candidate = ready_candidate(&f).await;
     let calls = f.runner.calls.load(Ordering::SeqCst);
     hold_agent_lane(&f.s);

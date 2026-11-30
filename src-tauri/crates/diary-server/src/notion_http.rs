@@ -5,7 +5,7 @@ use diary_infrastructure::export::notion::http::{Failure, Http, Method, Request,
 use std::time::Duration;
 
 const BASE: &str = "https://api.notion.com";
-/// Compatibility target from the export contract; revalidated for P1-M27.
+/// Compatibility target from the export contract.
 const VERSION: &str = "2026-03-11";
 const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 

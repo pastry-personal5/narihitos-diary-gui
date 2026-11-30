@@ -1,4 +1,5 @@
 use super::*;
+use crate::hex;
 
 struct CheckedAdapter {
     fake: Arc<Fake>,
@@ -132,7 +133,7 @@ fn concurrent_duplicate_confirmation_records_one_step_and_writes_once() {
                     outcome: "unused".into(),
                     state: Some(OperationState::Running),
                 },
-                &hex_sha(p.token.as_bytes())
+                &hex::sha256(p.token.as_bytes())
             )
             .unwrap(),
         StepOutcome::Recorded { .. }

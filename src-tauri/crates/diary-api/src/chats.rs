@@ -11,7 +11,7 @@ use axum::{
 };
 use diary_application::agent::{AgentErrorCode, ChatDocument, DocumentKind, Locale, Phase, Role};
 use diary_application::chat::{Outcome, conversations::Purpose, workflow};
-use diary_application::{Coordinator, Job};
+use diary_application::jobs::{Coordinator, Job};
 use diary_domain::authentic::DiaryDate;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -369,7 +369,7 @@ pub(super) async fn turn(
         }),
     );
     drop(c);
-    super::jobs::advance(&s, &worker_session, diary_application::Lane::Agent);
+    super::jobs::advance(&s, &worker_session, diary_application::jobs::Lane::Agent);
     (StatusCode::ACCEPTED, Json(response)).into_response()
 }
 
@@ -400,7 +400,7 @@ pub(super) async fn get(
             Outcome::Running => (
                 if coordinator
                     .get(&session, s.now(), &t.job_id)
-                    .is_ok_and(|j| j.state == diary_application::JobState::Queued)
+                    .is_ok_and(|j| j.state == diary_application::jobs::JobState::Queued)
                 {
                     "queued"
                 } else {
@@ -442,15 +442,17 @@ pub(super) async fn close(
     };
     let mut c = s.coordinator.lock().unwrap();
     let kind = match diary_application::chat::conversations::Purpose::of(&chat_id) {
-        diary_application::chat::conversations::Purpose::Chat => diary_application::JobKind::Chat,
-        _ => diary_application::JobKind::ParagraphReview,
+        diary_application::chat::conversations::Purpose::Chat => {
+            diary_application::jobs::JobKind::Chat
+        }
+        _ => diary_application::jobs::JobKind::ParagraphReview,
     };
     if let Ok(Some(job)) = c.active_for(
         &session,
         s.now(),
         kind,
-        &diary_application::JobOrigin::Chat(chat_id.clone()),
-    ) && job.state == diary_application::JobState::Queued
+        &diary_application::jobs::JobOrigin::Chat(chat_id.clone()),
+    ) && job.state == diary_application::jobs::JobState::Queued
     {
         s.starters.lock().unwrap().remove(&job.id);
         if let Ok(j) = c.cancel(&session, s.now(), &job.id) {
@@ -502,16 +504,16 @@ pub(super) fn cancel(
 pub(super) fn progress(
     s: &ServerState,
     session: &str,
-    job: &diary_application::Job,
+    job: &diary_application::jobs::Job,
 ) -> Option<Value> {
-    // User-chat discovery must never adopt a paragraph-review conversation: review progress has
+    // User-chat discovery must never adopt a Paragraph Review conversation: its progress has
     // its own kind.
     purpose_progress(s, session, job, Purpose::Chat, "chat")
 }
-pub(super) fn review_progress(
+pub(super) fn paragraph_review_progress(
     s: &ServerState,
     session: &str,
-    job: &diary_application::Job,
+    job: &diary_application::jobs::Job,
 ) -> Option<Value> {
     purpose_progress(
         s,
@@ -524,7 +526,7 @@ pub(super) fn review_progress(
 fn purpose_progress(
     s: &ServerState,
     session: &str,
-    job: &diary_application::Job,
+    job: &diary_application::jobs::Job,
     purpose: Purpose,
     kind: &str,
 ) -> Option<Value> {
@@ -538,7 +540,7 @@ fn purpose_progress(
 fn conversation_progress(
     s: &ServerState,
     session: &str,
-    job: &diary_application::Job,
+    job: &diary_application::jobs::Job,
     chat: &diary_application::chat::Chat,
     kind: &str,
 ) -> Option<Value> {
@@ -558,7 +560,7 @@ fn conversation_progress(
         "instance_id":s.instance_id, "session_id":session, "chat_id":chat.id,
         "origin_date":turn.origin_date, "profile_id":chat.profile.alias,
         "locale":chat.locale.as_str(), "phase":phase(snap.phase),
-        "elapsed_ms":if job.state == diary_application::JobState::Queued { 0 } else { turn.finished_at.unwrap_or_else(||s.now()).saturating_sub(turn.started_at) },
+        "elapsed_ms":if job.state == diary_application::jobs::JobState::Queued { 0 } else { turn.finished_at.unwrap_or_else(||s.now()).saturating_sub(turn.started_at) },
         "last_agent_activity_at":snap.last_activity_at,
         "silence_ms":turn.finished_at.unwrap_or_else(||s.now()).saturating_sub(snap.last_activity_at.unwrap_or(turn.started_at)),
         "cancellation_requested":turn.run.token().is_cancelled(), "error_code":code

@@ -31,7 +31,7 @@ struct Fake {
     ops: StdMutex<HashMap<String, Record>>,
     fault: StdMutex<Fault>,
     saves: StdMutex<u32>,
-    /// Runs inside `save_review`, to probe serialization.
+    /// Runs inside `save_candidate_review`, to probe serialization.
     probe: StdMutex<Option<Box<dyn Fn() + Send>>>,
     load_probe: StdMutex<Option<Box<dyn Fn() + Send>>>,
 }
@@ -114,7 +114,7 @@ impl AuthenticStore for Fake {
     fn operation(&self, id: &OperationId) -> Result<Option<Record>, StoreError> {
         Ok(self.ops.lock().unwrap().get(id.as_str()).cloned())
     }
-    fn save_review(&self, r: ReviewSave) -> Result<SaveOutcome, StoreError> {
+    fn save_candidate_review(&self, r: CandidateReviewSave) -> Result<SaveOutcome, StoreError> {
         if let Some(probe) = self.probe.lock().unwrap().take() {
             probe();
         }
@@ -147,7 +147,7 @@ impl AuthenticStore for Fake {
             r.operation_id.as_str().to_owned(),
             Record {
                 id: r.operation_id.clone(),
-                kind: KIND_REVIEW.into(),
+                kind: KIND_CANDIDATE_REVIEW.into(),
                 hash_version: 1,
                 input_hash: String::new(),
                 state: OperationState::Succeeded,
@@ -180,7 +180,7 @@ const REVIEW: &str = "00000000-0000-4000-8000-0000000000aa";
 const BASE: &str = "A\n\nB\n\nC\n";
 const CAND: &str = "A\n\nB2\n\nX\n\nC\n";
 
-fn start(store: &Fake, reviews: &Reviews) -> View {
+fn start(store: &Fake, reviews: &CandidateReviews) -> View {
     reviews
         .start(
             store,
@@ -197,7 +197,13 @@ fn start(store: &Fake, reviews: &Reviews) -> View {
         .unwrap()
 }
 
-fn accept(store: &Fake, reviews: &Reviews, v: &View, n: u8, i: usize) -> Result<Decision, Error> {
+fn accept(
+    store: &Fake,
+    reviews: &CandidateReviews,
+    v: &View,
+    n: u8,
+    i: usize,
+) -> Result<Decision, Error> {
     reviews.decide(
         store,
         &Fnv,
@@ -216,7 +222,7 @@ fn accept(store: &Fake, reviews: &Reviews, v: &View, n: u8, i: usize) -> Result<
 #[test]
 fn t04_start_guards() {
     let store = Fake::new(Some(BASE));
-    let reviews = Reviews::default();
+    let reviews = CandidateReviews::default();
     let stale = reviews.start(
         &store,
         &Fnv,
@@ -235,7 +241,7 @@ fn t04_start_guards() {
     assert_eq!(v.body, BASE);
     // An absent baseline is a virtual empty body and writes no file.
     let empty = Fake::new(None);
-    let reviews = Reviews::default();
+    let reviews = CandidateReviews::default();
     let v = start(&empty, &reviews);
     assert_eq!((v.pending.len(), empty.body()), (4, None));
     assert_eq!(*empty.saves.lock().unwrap(), 0);
@@ -244,7 +250,7 @@ fn t04_start_guards() {
 #[test]
 fn t05_accept_is_durable_and_memory_follows() {
     let store = Fake::new(Some(BASE));
-    let reviews = Reviews::default();
+    let reviews = CandidateReviews::default();
     let v = start(&store, &reviews);
     // A failed accept keeps the saved set; retrying with the same ID works.
     *store.fault.lock().unwrap() = Fault::Reject;
@@ -271,7 +277,7 @@ fn t05_accept_is_durable_and_memory_follows() {
 #[test]
 fn t06_lost_reply_replay_and_restart() {
     let store = Fake::new(Some(BASE));
-    let reviews = Reviews::default();
+    let reviews = CandidateReviews::default();
     let v = start(&store, &reviews);
     *store.fault.lock().unwrap() = Fault::LostReply;
     assert_eq!(
@@ -297,7 +303,7 @@ fn t06_lost_reply_replay_and_restart() {
     assert_eq!(again.view.unwrap().body, both.body);
     assert_eq!(*store.saves.lock().unwrap(), 2);
     // After a restart the review is gone but the receipt is recoverable.
-    let restarted = Reviews::default();
+    let restarted = CandidateReviews::default();
     let d = accept(&store, &restarted, &v, 1, 1).unwrap();
     assert!(d.view.is_none() && d.receipt.is_some());
     assert_eq!(store.body().unwrap(), CAND);
@@ -306,7 +312,7 @@ fn t06_lost_reply_replay_and_restart() {
 #[test]
 fn t07_serialization_and_committed_hunks() {
     let store = std::sync::Arc::new(Fake::new(Some(BASE)));
-    let reviews = std::sync::Arc::new(Reviews::default());
+    let reviews = std::sync::Arc::new(CandidateReviews::default());
     let v = start(&store, &reviews);
     let (s2, r2, v2) = (store.clone(), reviews.clone(), v.clone());
     let seen = std::sync::Arc::new(StdMutex::new(Vec::new()));
@@ -332,7 +338,10 @@ fn t07_serialization_and_committed_hunks() {
                 hunk: v.pending[0].id.clone(),
                 accept: false,
                 expected: Some(store.current().unwrap()),
-                set_digest: review::set_digest(&Fnv, &BTreeSet::from([v.pending[1].id.clone()])),
+                set_digest: candidate_review::set_digest(
+                    &Fnv,
+                    &BTreeSet::from([v.pending[1].id.clone()]),
+                ),
             },
         )
         .unwrap();
@@ -349,7 +358,7 @@ fn t07_serialization_and_committed_hunks() {
 #[test]
 fn t08_external_change_invalidates_without_rebase() {
     let store = Fake::new(Some(BASE));
-    let reviews = Reviews::default();
+    let reviews = CandidateReviews::default();
     let v = start(&store, &reviews);
     let d = accept(&store, &reviews, &v, 1, 1).unwrap().view.unwrap();
     store.external("A\n\nB\n\nX\n\nC\n\nlate\n");
@@ -369,7 +378,7 @@ fn t08_external_change_invalidates_without_rebase() {
 #[test]
 fn guards_follow_the_candidate() {
     let store = Fake::new(Some(BASE));
-    let reviews = Reviews::default();
+    let reviews = CandidateReviews::default();
     start(&store, &reviews);
     assert!(reviews.uses_job("s", "job"));
     assert!(!reviews.uses_job("s", "other"));
@@ -382,7 +391,7 @@ fn guards_follow_the_candidate() {
 #[test]
 fn reject_load_does_not_hold_review_mutex() {
     let store = Fake::new(Some("A\n\nB\n\n"));
-    let reviews = std::sync::Arc::new(Reviews::default());
+    let reviews = std::sync::Arc::new(CandidateReviews::default());
     let v = start(&store, &reviews);
     let other = reviews.clone();
     *store.load_probe.lock().unwrap() = Some(Box::new(move || {

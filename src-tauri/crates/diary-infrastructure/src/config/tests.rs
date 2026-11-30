@@ -248,7 +248,7 @@ fn executable_selection_uses_launch_path_and_override_without_execution() {
 
 #[test]
 fn optional_availability_stays_unverified_and_never_reads_profile_files() {
-    use diary_application::UnavailableReason as Reason;
+    use diary_application::config::UnavailableReason as Reason;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     fs::create_dir(root.join("profile")).unwrap();
@@ -280,7 +280,7 @@ fn optional_availability_stays_unverified_and_never_reads_profile_files() {
 
 #[test]
 fn readable_source_roots_are_available_for_both_adapters_without_opt_in() {
-    use diary_application::UnavailableReason as Reason;
+    use diary_application::config::UnavailableReason as Reason;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     fs::create_dir(root.join("ayumi")).unwrap();
@@ -367,7 +367,7 @@ fn profile_alias_namespace_and_entire_optional_schema_are_validated() {
 
 #[test]
 fn denied_optional_folders_do_not_abort_schema_or_observation() {
-    use diary_application::UnavailableReason as Reason;
+    use diary_application::config::UnavailableReason as Reason;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     let denied = root.join("denied");
@@ -473,7 +473,7 @@ fn startup_selection_and_observation_never_execute_cli_files() {
 
 mod reload_tests {
     use super::*;
-    use diary_application::{ConfigReloader, ReloadOutcome};
+    use diary_application::config::{ConfigReloader, ReloadOutcome};
 
     struct Fx {
         _temp: tempfile::TempDir,

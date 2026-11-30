@@ -6,11 +6,9 @@ use super::{
     steps::Steps,
     wire,
 };
+use crate::hex;
 use crate::{
-    export::{
-        hex_sha,
-        illustrated_snapshot::{Manifest, Node, digest},
-    },
+    export::illustrated_snapshot::{Manifest, Node, digest},
     sqlite::Db,
 };
 use diary_application::export::*;
@@ -39,7 +37,7 @@ impl Illustrated {
         let root = normalize_page_id(root)?;
         Some(Self {
             client,
-            steps: Steps::new(db, hex_sha(format!("notion:{root}").as_bytes())),
+            steps: Steps::new(db, hex::sha256(format!("notion:{root}").as_bytes())),
             root,
             workspace: OnceLock::new(),
             lock: Mutex::new(()),
@@ -180,7 +178,7 @@ impl Illustrated {
                 }
                 nodes.push(Node::Photo {
                     index: 0,
-                    sha256: hex_sha(&image),
+                    sha256: hex::sha256(&image),
                     caption: wire::plain(&b[kind]["caption"]),
                 });
             } else {
@@ -217,7 +215,7 @@ impl Illustrated {
         Observation {
             present: true,
             available: true,
-            fingerprint: hex_sha(
+            fingerprint: hex::sha256(
                 format!("{page}:{semantic}:{}", body.evidence.join(":")).as_bytes(),
             ),
             digest: semantic,
@@ -271,7 +269,7 @@ impl Run<'_> {
             return Err(Error::Rejected);
         }
         let sha = body
-            .map(|b| hex_sha(&serde_json::to_vec(b).unwrap()))
+            .map(|b| hex::sha256(&serde_json::to_vec(b).unwrap()))
             .unwrap_or_default();
         let seq = self
             .adapter
@@ -353,7 +351,7 @@ impl Run<'_> {
         let seq = self
             .adapter
             .steps
-            .begin(&self.date, "send_upload", &id, &hex_sha(jpeg))
+            .begin(&self.date, "send_upload", &id, &hex::sha256(jpeg))
             .map_err(|_| Error::Rejected)?;
         let response = self.adapter.client.upload(&id, jpeg);
         self.finish(seq, &response)?;
@@ -420,7 +418,7 @@ impl Run<'_> {
                     let jpeg = snapshot
                         .photos
                         .get(*index)
-                        .filter(|b| hex_sha(b) == *sha256)
+                        .filter(|b| hex::sha256(b) == *sha256)
                         .ok_or(Error::Rejected)?;
                     let id = self.upload(jpeg)?;
                     json!({"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":id},"caption":wire::rich(caption)}})
@@ -554,7 +552,7 @@ impl ExportAdapter for Illustrated {
         let Ok(manifest) = serde_json::from_slice::<Manifest>(&snapshot.bytes) else {
             return Applied::Failed;
         };
-        if manifest.nodes.iter().any(|n| matches!(n, Node::Photo { index, sha256, .. } if snapshot.photos.get(*index).is_none_or(|p| hex_sha(p) != *sha256))) { return Applied::Failed; }
+        if manifest.nodes.iter().any(|n| matches!(n, Node::Photo { index, sha256, .. } if snapshot.photos.get(*index).is_none_or(|p| hex::sha256(p) != *sha256))) { return Applied::Failed; }
         if manifest.version != 1 || manifest.nodes.iter().any(|n| matches!(n, Node::Text { block } if serde_json::to_vec(block).map_or(true, |b| b.len() > 390_000))) { return Applied::Failed; }
         let now = self.observe_inner(&snapshot.date);
         if !now.available

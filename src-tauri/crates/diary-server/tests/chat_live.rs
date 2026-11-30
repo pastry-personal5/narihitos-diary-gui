@@ -1,4 +1,4 @@
-//! Live end-to-end chat proof (P1-M21 C15): the real `diary-api` router, job layer and chat service
+//! Live end-to-end chat proof: the real `diary-api` router, job layer and chat service
 //! over a real loopback socket, driving the real adapter for one kind. Ignored by default, spends
 //! account usage (Apple is on-device) and is run by the agent, never a human gate:
 //!

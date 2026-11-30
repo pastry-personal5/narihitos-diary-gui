@@ -41,7 +41,7 @@ fn workflow_replays_before_fresh_checks_and_does_not_execute_simultaneous_winner
     let mut store = Store::default();
     let request = workflow_request();
     let digest = request.fingerprint();
-    let reviews = crate::review::Reviews::default();
+    let reviews = crate::candidate_review::CandidateReviews::default();
     assert!(
         request
             .preflight(&mut c, &store, &reviews, "s", 0)
@@ -90,7 +90,7 @@ fn workflow_replays_before_fresh_checks_and_does_not_execute_simultaneous_winner
     changed.count = 2;
     assert!(matches!(
         changed.preflight(&mut c, &store, &reviews, "s", 0),
-        Err(Error::Coordination(crate::Error::RequestMismatch))
+        Err(Error::Coordination(crate::jobs::Error::RequestMismatch))
     ));
     changed.request_id = "other".into();
     assert!(
@@ -231,7 +231,7 @@ fn workflow_uses_same_capture_contract_with_an_alternative_provider() {
             context,
         )
         .unwrap();
-    c.start_next("s", 0, crate::Lane::Agent).unwrap();
+    c.start_next("s", 0, crate::jobs::Lane::Agent).unwrap();
     execute(&started.generation, &runner, &|| 0, &mut || {});
     assert_eq!(
         store
@@ -250,7 +250,13 @@ fn workflow_close_and_cancel_remain_authoritative_after_capture() {
     let digest = workflow_request().fingerprint();
     c.begin_close("s", 0).unwrap();
     assert!(matches!(
-        workflow_request().preflight(&mut c, &store, &crate::review::Reviews::default(), "s", 0),
+        workflow_request().preflight(
+            &mut c,
+            &store,
+            &crate::candidate_review::CandidateReviews::default(),
+            "s",
+            0
+        ),
         Err(Error::Busy)
     ));
     assert!(matches!(
@@ -265,7 +271,7 @@ fn workflow_close_and_cancel_remain_authoritative_after_capture() {
             },
             frozen(1)
         ),
-        Err(Error::Coordination(crate::Error::Busy))
+        Err(Error::Coordination(crate::jobs::Error::Busy))
     ));
     let mut c = coordinator();
     let started = store
@@ -283,7 +289,7 @@ fn workflow_close_and_cancel_remain_authoritative_after_capture() {
         .unwrap();
     assert!(store.cancel_job("s", "j"));
     let runner = Fake::new(vec![]);
-    c.start_next("s", 0, crate::Lane::Agent).unwrap();
+    c.start_next("s", 0, crate::jobs::Lane::Agent).unwrap();
     execute(&started.generation, &runner, &|| 0, &mut || {});
     assert_eq!(
         store

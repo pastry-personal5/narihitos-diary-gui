@@ -10,11 +10,11 @@ use super::{
     read::{Observation, ReadError, read_fresh},
     root::{ResolvedRoot, resolve_roots, source_id},
 };
+use crate::hex;
 use crate::{
-    authentic::{Step, When, sha_hex},
-    authentic_fs as fs,
+    authentic::{Step, When},
     config::{Source, SourceKind},
-    coordination,
+    coordination, durable_fs as fs,
     ledger::{finish_tx, hash_input},
     sqlite::Db,
 };
@@ -80,7 +80,7 @@ impl Prepared {
 }
 
 fn step_id(op: &OperationId, label: &str) -> StepId {
-    let d = sha_hex(format!("source:{label}:{}", op.as_str()).as_bytes());
+    let d = hex::sha256(format!("source:{label}:{}", op.as_str()).as_bytes());
     StepId::parse(&format!(
         "{}-{}-{}-{}-{}",
         &d[..8],
@@ -121,12 +121,6 @@ fn unwritable(e: Unwritable) -> SaveError {
         Unwritable::Format => SaveError::UnsupportedFormat,
         Unwritable::Body => SaveError::InvalidBody,
     }
-}
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-fn lower_hex64(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 struct Target {
@@ -238,7 +232,7 @@ impl Writer {
             &[
                 ("source", &req.source_id),
                 ("base", &req.base_digest),
-                ("body", &sha_hex(req.body.as_bytes())),
+                ("body", &hex::sha256(req.body.as_bytes())),
             ],
         );
         let _guard = self
@@ -259,12 +253,12 @@ impl Writer {
         if !self.enabled {
             return Err(SaveError::UnsupportedFormat.into());
         }
-        if !lower_hex64(&req.base_digest) {
+        if !hex::is_sha256(&req.base_digest) {
             return Err(SaveError::ExternalChange.into());
         }
         let (target, namespace) = self.target(&req.source_id)?;
         let obs = read_fresh(&target.root, &target.path).map_err(read_err)?;
-        let old = sha_hex(&obs.bytes);
+        let old = hex::sha256(&obs.bytes);
         if old != req.base_digest {
             return Err(SaveError::ExternalChange.into());
         }
@@ -283,10 +277,10 @@ impl Writer {
         }
         let prepared = Prepared {
             source_id: req.source_id,
-            namespace: hex(&namespace),
+            namespace: hex::encode(&namespace),
             key: target.path.key.clone(),
             old,
-            new: sha_hex(&bytes),
+            new: hex::sha256(&bytes),
         };
         let op = req.operation_id;
         let stage = self.pending().join(format!("{}.md", op.as_str()));
@@ -425,7 +419,7 @@ impl Writer {
         let outcome = coordination::write(&path, || -> Result<(), SaveError> {
             // Recheck inside the coordinated access, right before publishing.
             let seen = read_fresh(&target.root, &target.path).map_err(read_err)?;
-            if sha_hex(&seen.bytes) != old {
+            if hex::sha256(&seen.bytes) != old {
                 return Err(SaveError::ExternalChange);
             }
             if seen.nlink != 1 {
@@ -463,7 +457,7 @@ impl Writer {
         self.hit(Step::DirSync, When::After)?;
         self.hit(Step::Verify, When::Before)?;
         let seen: Observation = read_fresh(&target.root, &target.path).map_err(read_err)?;
-        if sha_hex(&seen.bytes) != p.new {
+        if hex::sha256(&seen.bytes) != p.new {
             return Err(SaveError::ExternalChange.into());
         }
         self.hit(Step::Verify, When::After)?;
@@ -593,7 +587,7 @@ impl Writer {
         let Ok(current) = read_fresh(&target.root, &target.path) else {
             return fresh();
         };
-        let digest = sha_hex(&current.bytes);
+        let digest = hex::sha256(&current.bytes);
         let unresolved = |r: Result<(), Fail>| match r {
             Err(Fail::Crash) => Err(Fail::Crash),
             _ => fresh(),
@@ -603,7 +597,7 @@ impl Writer {
         }
         if digest == p.old {
             let staged = fs::read_bounded(&stage, 9 << 20).ok().flatten();
-            let Some(staged) = staged.filter(|s| sha_hex(&s.bytes) == p.new) else {
+            let Some(staged) = staged.filter(|s| hex::sha256(&s.bytes) == p.new) else {
                 self.finish_failed(op, &p, "stage_missing", &stage, false)?;
                 return fresh();
             };

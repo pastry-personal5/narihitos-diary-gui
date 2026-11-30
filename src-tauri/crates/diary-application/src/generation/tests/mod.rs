@@ -1,9 +1,9 @@
 //! Shared generation fixtures and fakes; tests live in the feature modules.
 use super::*;
 use crate::{
-    Limits,
     authentic::*,
     imports::*,
+    jobs::Limits,
     operations::{OperationId, Record},
     source::*,
 };
@@ -65,7 +65,7 @@ fn admit(store: &mut Store, coord: &mut Coordinator, id: &str, f: GenerationCont
             f,
         )
         .unwrap();
-    coord.start_next("s", 0, crate::Lane::Agent).unwrap();
+    coord.start_next("s", 0, crate::jobs::Lane::Agent).unwrap();
     g
 }
 fn candidate() -> Result<AgentOutput, AgentError> {

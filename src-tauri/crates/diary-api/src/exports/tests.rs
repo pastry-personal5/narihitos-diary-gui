@@ -4,7 +4,7 @@ use crate::{
     tests::{request, state},
 };
 use axum::body::{Body, to_bytes};
-use diary_application::ReloadOutcome;
+use diary_application::config::ReloadOutcome;
 use std::sync::Mutex;
 use tower::ServiceExt;
 
@@ -317,8 +317,8 @@ async fn state_changes_publish_one_job_change_each_and_exports_cannot_be_cancell
     assert_eq!(
         (job(&s).kind, job(&s).origin),
         (
-            diary_application::JobKind::IcloudExport,
-            diary_application::JobOrigin::Operation(OP.into())
+            diary_application::jobs::JobKind::IcloudExport,
+            diary_application::jobs::JobOrigin::Operation(OP.into())
         ),
         "the export kind follows its target"
     );
@@ -378,7 +378,7 @@ async fn typed_lookup_and_unfinished_listing() {
 }
 
 struct Reloader(Mutex<Vec<bool>>);
-impl diary_application::ConfigReloader for Reloader {
+impl diary_application::config::ConfigReloader for Reloader {
     fn reload(&self, busy: bool) -> ReloadOutcome {
         self.0.lock().unwrap().push(busy);
         ReloadOutcome::Busy

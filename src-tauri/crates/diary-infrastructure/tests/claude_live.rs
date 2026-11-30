@@ -1,4 +1,4 @@
-//! Live Claude Code proof (P1-M18 C09). Ignored by default and spends account usage; run by the agent:
+//! Live Claude Code proof. Ignored by default and spends account usage; run by the agent:
 //!
 //! `DIARY_CLAUDE_LIVE=1 DIARY_CLAUDE_LIVE_HOME=<profile_home> cargo test -p diary-infrastructure \
 //!    --test claude_live -- --ignored --nocapture --test-threads=1`

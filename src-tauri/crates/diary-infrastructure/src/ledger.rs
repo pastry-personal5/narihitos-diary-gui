@@ -1,5 +1,6 @@
 //! `OperationLedger` over the workspace database. Every method is one immediate transaction,
 //! so admission, step recording and reservation checks are atomic with each other.
+use crate::hex;
 use crate::sqlite::{Db, DbError};
 use diary_application::operations::{
     Admission, Identity, LedgerError, MAX_OUTCOME_BYTES, MAX_RESOURCES, NewOperation, NewStep,
@@ -21,14 +22,11 @@ pub fn hash_input(kind: &str, version: u32, fields: &[(&str, &str)]) -> String {
         sha.update((part.len() as u64).to_be_bytes());
         sha.update(part.as_bytes());
     }
-    sha.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    hex::encode(&sha.finalize())
 }
 
-fn lower_hex64(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
 fn valid_step(step: &NewStep) -> bool {
-    lower_hex64(&step.input_hash)
+    hex::is_sha256(&step.input_hash)
         && step.outcome.len() <= MAX_OUTCOME_BYTES
         && !step.state.is_some_and(OperationState::is_terminal) // terminal states go through finish
 }
@@ -151,7 +149,7 @@ pub(crate) fn admit_tx(tx: &Transaction, op: &NewOperation) -> Tx<Admission> {
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
     if !kind_ok
-        || !lower_hex64(&op.input_hash)
+        || !hex::is_sha256(&op.input_hash)
         || keys.len() > MAX_RESOURCES
         || op
             .first_step

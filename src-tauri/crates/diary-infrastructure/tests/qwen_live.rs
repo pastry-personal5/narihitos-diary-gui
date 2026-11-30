@@ -1,4 +1,4 @@
-//! Live Qwen Code proof (P1-M19 C09). Ignored by default; turns use the profile's own (local) endpoint. Run by the agent:
+//! Live Qwen Code proof. Ignored by default; turns use the profile's own (local) endpoint. Run by the agent:
 //!
 //! `DIARY_QWEN_LIVE=1 DIARY_QWEN_LIVE_HOME=<profile_home> cargo test -p diary-infrastructure \
 //!    --test qwen_live -- --ignored --nocapture --test-threads=1`

@@ -1,4 +1,4 @@
-"""P1-M10 synthetic real-server import, resolution, restart and redaction smoke."""
+"""Synthetic real-server import, resolution, restart and redaction smoke."""
 from isolation import server_configuration
 import json
 import os

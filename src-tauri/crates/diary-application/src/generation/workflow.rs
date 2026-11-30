@@ -1,6 +1,6 @@
 //! Transport-independent generation preflight, capture and admission.
 use super::*;
-use crate::review::Reviews;
+use crate::candidate_review::CandidateReviews;
 use std::hash::{Hash, Hasher};
 
 pub struct StartRequest {
@@ -49,7 +49,7 @@ impl StartRequest {
         &self,
         coordinator: &mut Coordinator,
         store: &Store,
-        reviews: &Reviews,
+        reviews: &CandidateReviews,
         session: &str,
         now: u64,
     ) -> Result<Option<Job>, Error> {
@@ -63,7 +63,7 @@ impl StartRequest {
             return Err(Error::Busy);
         }
         if reviews.has_date(session, &self.date) {
-            return Err(Error::ReviewActive);
+            return Err(Error::CandidateReviewActive);
         }
         if self.selections.is_empty() {
             return Err(Error::EmptySelection);

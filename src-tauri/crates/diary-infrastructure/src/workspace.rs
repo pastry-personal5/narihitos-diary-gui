@@ -1,7 +1,9 @@
 //! Workspace initialization and opening under the OS lock. The marker `workspace.json` is
 //! published last; authoritative state is never created over existing state.
 use crate::{
-    authentic::{KIND_CREATE, KIND_REVIEW, KIND_SAVE, ReadOnlyStore, RecoverReport, Store},
+    authentic::{
+        KIND_CANDIDATE_REVIEW, KIND_CREATE, KIND_SAVE, ReadOnlyStore, RecoverReport, Store,
+    },
     lifecycle::{WorkspaceLock, random_uuid},
     source::write::{KIND_SOURCE_SAVE, Writer},
     sqlite::{DB_FILE, Db, DbError},
@@ -216,7 +218,10 @@ impl Workspace {
                 .into_iter()
                 .filter(|c| {
                     c.class == diary_application::operations::Class::Resume
-                        && matches!(c.kind.as_str(), KIND_SAVE | KIND_CREATE | KIND_REVIEW)
+                        && matches!(
+                            c.kind.as_str(),
+                            KIND_SAVE | KIND_CREATE | KIND_CANDIDATE_REVIEW
+                        )
                 })
                 .map(|c| c.id)
                 .collect();
@@ -246,7 +251,7 @@ impl Workspace {
             &[
                 KIND_SAVE,
                 KIND_CREATE,
-                KIND_REVIEW,
+                KIND_CANDIDATE_REVIEW,
                 KIND_SOURCE_SAVE,
                 "source_trash",
                 diary_application::export::KIND,

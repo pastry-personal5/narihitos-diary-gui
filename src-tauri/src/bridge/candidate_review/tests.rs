@@ -10,15 +10,15 @@ fn view() -> Value {
         "body":"한글 B\n","hunks":[{"id":"h1","kind":"replace","label":null,"from":3,"to":5,"text":"B2\n"},
         {"id":"h2","kind":"insert","label":"heading","from":5,"to":5,"text":"# X\n"}]})
 }
-fn start_input() -> StartReviewInput {
-    StartReviewInput {
+fn start_input() -> StartCandidateReviewInput {
+    StartCandidateReviewInput {
         review_id: R.into(),
         date: "2026-11-07".into(),
         candidate_id: "j-1".into(),
     }
 }
-fn decide_input() -> DecideReviewInput {
-    DecideReviewInput {
+fn decide_input() -> DecideCandidateReviewInput {
+    DecideCandidateReviewInput {
         review_id: R.into(),
         operation_id: O.into(),
         hunk_id: "h1".into(),

@@ -19,7 +19,7 @@ fn admit(c: &mut Coordinator) -> Job {
     c.admit(
         "client",
         0,
-        crate::Admission::new("request", DIGEST, "job", 100, crate::JobKind::Import),
+        crate::jobs::Admission::new("request", DIGEST, "job", 100, crate::jobs::JobKind::Import),
     )
     .unwrap()
 }
@@ -46,7 +46,13 @@ fn retry_recovers_lost_admission_reply_even_at_capacity() {
         c.admit(
             "client",
             1,
-            crate::Admission::new("second", DIGEST, "second-job", 100, crate::JobKind::Import)
+            crate::jobs::Admission::new(
+                "second",
+                DIGEST,
+                "second-job",
+                100,
+                crate::jobs::JobKind::Import
+            )
         ),
         Err(Error::Limit)
     );
@@ -54,12 +60,12 @@ fn retry_recovers_lost_admission_reply_even_at_capacity() {
         c.admit(
             "client",
             1,
-            crate::Admission::new(
+            crate::jobs::Admission::new(
                 "request",
                 DIGEST,
                 "unused-new-id",
                 usize::MAX,
-                crate::JobKind::Import
+                crate::jobs::JobKind::Import
             )
         ),
         Ok(job)
@@ -68,12 +74,12 @@ fn retry_recovers_lost_admission_reply_even_at_capacity() {
         c.admit(
             "client",
             1,
-            crate::Admission::new(
+            crate::jobs::Admission::new(
                 "request",
                 &"b".repeat(64),
                 "unused",
                 0,
-                crate::JobKind::Import
+                crate::jobs::JobKind::Import
             )
         ),
         Err(Error::RequestMismatch)
@@ -97,7 +103,7 @@ fn cancellation_remains_available_under_saturation_and_is_idempotent() {
     c.admit(
         "client",
         5_000,
-        crate::Admission::new("next", DIGEST, "next-job", 0, crate::JobKind::Import),
+        crate::jobs::Admission::new("next", DIGEST, "next-job", 0, crate::jobs::JobKind::Import),
     )
     .unwrap();
 }
@@ -169,7 +175,13 @@ fn terminal_metadata_and_reserved_results_remain_bounded() {
         c.admit(
             "client",
             0,
-            crate::Admission::new("next", DIGEST, "next-job", 0, crate::JobKind::Import)
+            crate::jobs::Admission::new(
+                "next",
+                DIGEST,
+                "next-job",
+                0,
+                crate::jobs::JobKind::Import
+            )
         ),
         Err(Error::Limit)
     );
@@ -177,7 +189,13 @@ fn terminal_metadata_and_reserved_results_remain_bounded() {
         c.admit(
             "client",
             0,
-            crate::Admission::new("request", DIGEST, "ignored", 0, crate::JobKind::Import)
+            crate::jobs::Admission::new(
+                "request",
+                DIGEST,
+                "ignored",
+                0,
+                crate::jobs::JobKind::Import
+            )
         )
         .unwrap()
         .state,
@@ -188,7 +206,7 @@ fn terminal_metadata_and_reserved_results_remain_bounded() {
     c.admit(
         "client-new",
         0,
-        crate::Admission::new("next", DIGEST, "next-job", 0, crate::JobKind::Import),
+        crate::jobs::Admission::new("next", DIGEST, "next-job", 0, crate::jobs::JobKind::Import),
     )
     .unwrap();
 }
@@ -201,12 +219,12 @@ fn optional_admission_preserves_save_reserve_and_control_access() {
         c.admit(
             "client",
             0,
-            crate::Admission::new(
+            crate::jobs::Admission::new(
                 &format!("request-{n}"),
                 DIGEST,
                 &format!("job-{n}"),
                 0,
-                crate::JobKind::Import,
+                crate::jobs::JobKind::Import,
             ),
         )
         .unwrap();
@@ -215,7 +233,13 @@ fn optional_admission_preserves_save_reserve_and_control_access() {
         c.admit(
             "client",
             0,
-            crate::Admission::new("overflow", DIGEST, "overflow", 0, crate::JobKind::Import)
+            crate::jobs::Admission::new(
+                "overflow",
+                DIGEST,
+                "overflow",
+                0,
+                crate::jobs::JobKind::Import
+            )
         ),
         Err(Error::Limit)
     );

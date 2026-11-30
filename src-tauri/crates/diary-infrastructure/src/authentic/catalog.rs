@@ -2,7 +2,7 @@
 //! A row whose file does not parse keeps its `problem` text, which blocks saving that date.
 use super::{MAX_FILE, revision_of};
 use crate::{
-    authentic_fs::{self as fs, Observed},
+    durable_fs::{self as fs, Observed},
     sqlite::{Db, DbError},
 };
 use diary_application::authentic::{CatalogRow, RebuildReport, StoreError};
