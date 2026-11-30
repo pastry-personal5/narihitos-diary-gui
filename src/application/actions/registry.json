@@ -62,7 +62,7 @@
       "defaults": []
     },
     {
-      "id": "ai.activity.open",
+      "id": "activities.open",
       "label": "Open Activities",
       "info": "Opens the Activities dialog with every background job and its results.",
       "scope": "app",

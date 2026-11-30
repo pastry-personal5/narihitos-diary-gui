@@ -70,6 +70,30 @@ Activities opens at the top-left of the usable area of the display showing the m
 
 Generate, AI Chat and Paragraph Review report their current request/response stage in Global Messages every two seconds when the running profile’s progress toggle is on, including preparation and unchanged waits. Interrupted observations report status unavailable until refreshed. Completion, warnings and errors remain visible when progress is off.
 
+## Settings format update
+
+This version of the app saves settings in a new format (schema version 2). When it opens an older settings file, it keeps a private backup, updates the file and says so in Global Messages. Your choices stay the same. If the update fails, your settings still work, and the app tries again when you save a setting or reopen the app. It also updates an older file that comes back later, and makes a new backup each time.
+
+Settings and backups are in `~/Library/Application Support/com.narihito.diary.gui/`. Backups are named `user_settings.json.bak-<seconds>-<n>`, where `<seconds>` is when the backup was made (Unix time). The app never deletes them. A failed attempt can leave an extra or incomplete backup, and Recover makes backups too.
+
+Older app versions ignore every setting in the new format, use defaults and can't save ordinary changes. AI runs that need a Writing Language may be blocked there.
+
+**Don't use Recover in an older app to undo the update.** Recover replaces your settings with that version's defaults, so your settings are only in the backup it makes. The new app later converts those defaults. To get your settings back:
+
+1. Quit every copy of the app.
+2. Keep a copy of the current `user_settings.json`.
+3. Choose the backup Recover made. Open it in a text editor and check that it is complete and has `"schema_version": 2`.
+4. Copy it over `user_settings.json`, set its mode to 0600 (`chmod 600`), then open the new app.
+
+To undo the update and use an older app:
+
+1. Quit every copy of the app.
+2. Keep a copy of the current `user_settings.json`.
+3. Choose a backup from before the update. Open it in a text editor and check that it is complete, ends with its closing `}`, and has `"schema_version": 1`.
+4. Copy it over `user_settings.json`, set its mode to 0600 (`chmod 600`), then open the older app.
+
+Settings saved after that backup are lost. Opening the new app updates the file again.
+
 ## Personal release layout and independent launch
 
 Keep the standalone `diary-server`, `Narihito's Diary.app`,

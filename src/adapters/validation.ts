@@ -263,6 +263,17 @@ export function serverSettingsDto(value: unknown): ServerSettings {
     profiles: list(dto.profiles, 64).map(availabilityDto),
   };
 }
+function settingsMigrationDto(value: unknown): UserSettings["migration"] {
+  if (value == null) return null;
+  const { id, outcome } = record(value);
+  if (
+    !Number.isSafeInteger(id) ||
+    (id as number) < 1 ||
+    (outcome !== "updated" && outcome !== "failed" && outcome !== "uncertain")
+  )
+    throw new Error("Invalid settings response");
+  return { id: id as number, outcome };
+}
 export function userSettingsDto(value: unknown): UserSettings {
   const dto = record(value);
   const agentProgress =
@@ -280,7 +291,7 @@ export function userSettingsDto(value: unknown): UserSettings {
   if (
     statusLine &&
     (Object.keys(statusLine).length !== 3 ||
-      ["generate_ready", "review_ready", "chat_ready"].some(
+      ["generate_ready", "paragraph_review_ready", "chat_ready"].some(
         (key) => typeof statusLine[key] !== "boolean",
       ))
   )
@@ -327,6 +338,7 @@ export function userSettingsDto(value: unknown): UserSettings {
         throw new Error("Invalid server response");
       return { id: issue.id.slice(0, 128), code: text(issue.code, 32) };
     }),
+    migration: settingsMigrationDto(dto.migration),
   };
 }
 /** The bridge answers `{code}` or a bare code string; anything else becomes `unavailable`. */

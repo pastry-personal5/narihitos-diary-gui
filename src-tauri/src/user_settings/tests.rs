@@ -46,8 +46,8 @@ fn missing_file_gives_defaults_without_creating_anything() {
 fn bad_files_fall_back_with_a_message_and_stay_untouched() {
     let cases = [
         "{not json",
-        r#"{"schema_version":1,"writing":{"locale":"en-US"},"writing":{"locale":"ja-JP"}}"#,
-        r#"{"schema_version":1,"surprise":{}}"#,
+        r#"{"schema_version":2,"writing":{"locale":"en-US"},"writing":{"locale":"ja-JP"}}"#,
+        r#"{"schema_version":2,"surprise":{}}"#,
         r#"{"writing":{"locale":"en-US"}}"#,
         r#"{"schema_version":"1"}"#,
         r#"[]"#,
@@ -70,7 +70,7 @@ fn bad_files_fall_back_with_a_message_and_stay_untouched() {
     put(
         &f,
         &format!(
-            r#"{{"schema_version":1,"keybindings":{{"a":["{}"]}}}}"#,
+            r#"{{"schema_version":2,"keybindings":{{"a":["{}"]}}}}"#,
             "x".repeat(300_000)
         ),
     );
@@ -80,7 +80,7 @@ fn bad_files_fall_back_with_a_message_and_stay_untouched() {
 #[test]
 fn newer_schema_is_read_only_and_rejects_updates_untouched() {
     let f = fx();
-    let text = r#"{"schema_version":2,"future":true}"#;
+    let text = r#"{"schema_version":3,"future":true}"#;
     put(&f, text);
     let s = f.store.snapshot();
     assert!(s.read_only && s.recoverable);
@@ -102,7 +102,7 @@ fn a_bad_section_degrades_alone_and_survives_other_updates() {
     let f = fx();
     put(
         &f,
-        r#"{"schema_version":1,"keybindings":"nope","writing":{"locale":"ko-KR"}}"#,
+        r#"{"schema_version":2,"keybindings":"nope","writing":{"locale":"ko-KR"}}"#,
     );
     let s = f.store.snapshot();
     assert_eq!(codes(&s), [("keybindings", "section_invalid")]);
@@ -141,7 +141,7 @@ fn writes_create_a_private_directory_and_file_and_merge_sections() {
         s.effective_keybindings["palette.open"],
         json!(["Shift+Command+K"])
     );
-    assert_eq!(on_disk(&f)["schema_version"], 1);
+    assert_eq!(on_disk(&f)["schema_version"], 2);
     assert!(!f.dir.join(TEMP).exists());
 }
 
@@ -159,7 +159,7 @@ fn a_stale_revision_conflicts_without_overwriting() {
     assert_eq!(other_window.err(), Some(Error::Conflict));
     assert_eq!(f.store.snapshot().writing_locale.as_deref(), Some("en-US"));
     // A change made behind the store's back (another process) conflicts too.
-    put(&f, r#"{"schema_version":1,"writing":{"locale":"fr-FR"}}"#);
+    put(&f, r#"{"schema_version":2,"writing":{"locale":"fr-FR"}}"#);
     assert_eq!(
         f.store
             .update(&after.revision, Change::Writing("ko-KR".into()))
@@ -226,6 +226,7 @@ fn recovery_backs_up_the_original_first_and_ordinary_updates_never_do() {
         let s = f.store.snapshot();
         let fresh = f.store.update(&s.revision, Change::Recover).unwrap();
         assert!(fresh.warnings.is_empty() && !fresh.read_only);
+        assert_eq!(fresh.migration, None);
         let backups: Vec<_> = fs::read_dir(&f.dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
@@ -241,7 +242,7 @@ fn recovery_backs_up_the_original_first_and_ordinary_updates_never_do() {
                 & 0o7777,
             0o600
         );
-        assert_eq!(on_disk(&f), json!({"schema_version":1}));
+        assert_eq!(on_disk(&f), json!({"schema_version":2}));
     }
     let f = fx();
     let s = f.store.snapshot();
@@ -254,7 +255,7 @@ fn recovery_backs_up_the_original_first_and_ordinary_updates_never_do() {
 #[test]
 fn unsafe_locations_are_reported_and_never_followed() {
     let f = fx();
-    put(&f, r#"{"schema_version":1}"#);
+    put(&f, r#"{"schema_version":2}"#);
     fs::set_permissions(f.dir.join(FILE), fs::Permissions::from_mode(0o644)).unwrap();
     let s = f.store.snapshot();
     assert_eq!(codes(&s), [("file", "location_unsafe")]);
@@ -313,7 +314,7 @@ fn an_unresolved_language_is_an_error_and_writes_nothing() {
     }
     assert!(!f.dir.exists());
     // An invalid saved section is user data too: init leaves it alone.
-    put(&f, r#"{"schema_version":1,"writing":{"locale":"???"}}"#);
+    put(&f, r#"{"schema_version":2,"writing":{"locale":"???"}}"#);
     let s = f.store.snapshot();
     let after = f
         .store
@@ -384,7 +385,7 @@ fn unknown_and_invalid_survive_single_edit_and_reset_all_discards() {
     let f = fx();
     put(
         &f,
-        r#"{"schema_version":1,"keybindings":{"ghost.action":["Command+G"],"editor.save":["nope"]}}"#,
+        r#"{"schema_version":2,"keybindings":{"ghost.action":["Command+G"],"editor.save":["nope"]}}"#,
     );
     let s = f.store.snapshot();
     let issues: Vec<_> = s
@@ -429,7 +430,7 @@ fn invalid_edits_and_corrupt_section() {
         assert_eq!(edit(&f, bad.clone()).err(), Some(Error::Invalid), "{bad}");
     }
     assert!(!f.dir.join(FILE).exists());
-    put(&f, r#"{"schema_version":1,"keybindings":["x"]}"#);
+    put(&f, r#"{"schema_version":2,"keybindings":["x"]}"#);
     let s = f.store.snapshot();
     assert_eq!(codes(&s), [("keybindings", "section_invalid")]);
     assert_eq!(s.effective_keybindings["editor.save"], json!(["Command+S"]));
@@ -456,7 +457,7 @@ fn override_beats_a_default_and_new_defaults_do_not_steal() {
     let f = fx();
     put(
         &f,
-        r#"{"schema_version":1,"keybindings":{"settings.open":["Command+S"]}}"#,
+        r#"{"schema_version":2,"keybindings":{"settings.open":["Command+S"]}}"#,
     );
     let s = f.store.snapshot();
     assert_eq!(
@@ -473,7 +474,7 @@ fn override_beats_a_default_and_new_defaults_do_not_steal() {
     );
     put(
         &f,
-        r#"{"schema_version":1,"keybindings":{"settings.open":["Command+J"],"source.refresh":["Command+J"]}}"#,
+        r#"{"schema_version":2,"keybindings":{"settings.open":["Command+J"],"source.refresh":["Command+J"]}}"#,
     );
     let s = f.store.snapshot();
     assert_eq!(s.effective_keybindings["settings.open"], json!([]));
@@ -532,7 +533,7 @@ fn generation_defaults_and_bounds() {
         assert_eq!(saved.generation_count, count);
         assert_eq!(Store::new(f.dir.clone()).snapshot().generation_count, count);
         assert_eq!(on_disk(&f)["generation"], json!({"count": count}));
-        assert_eq!(on_disk(&f)["schema_version"], 1);
+        assert_eq!(on_disk(&f)["schema_version"], 2);
     }
     let before = fs::read(f.dir.join(FILE)).unwrap();
     for count in [0, 6, u8::MAX] {
@@ -573,7 +574,7 @@ fn generation_invalid_section_preserved() {
     ] {
         put(
             &f,
-            &json!({"schema_version": 1, "generation": bad, "writing": {"locale":"ko-KR"}})
+            &json!({"schema_version": 2, "generation": bad, "writing": {"locale":"ko-KR"}})
                 .to_string(),
         );
         let s = f.store.snapshot();
@@ -591,7 +592,7 @@ fn generation_invalid_section_preserved() {
     }
     put(
         &f,
-        r#"{"schema_version":1,"keybindings":"bad","writing":null}"#,
+        r#"{"schema_version":2,"keybindings":"bad","writing":null}"#,
     );
     let s = f
         .store
@@ -622,7 +623,7 @@ fn generation_write_conflicts() {
 #[test]
 fn generation_newer_schema_untouched() {
     let f = fx();
-    let text = r#"{"schema_version":2,"generation":{"count":5}}"#;
+    let text = r#"{"schema_version":3,"generation":{"count":5}}"#;
     put(&f, text);
     let s = f.store.snapshot();
     assert_eq!(s.generation_count, 3);
@@ -644,7 +645,7 @@ fn status_line_defaults_validation_and_persistence() {
         .unwrap();
     let value = StatusLine {
         generate_ready: false,
-        review_ready: true,
+        paragraph_review_ready: true,
         chat_ready: false,
     };
     let saved = f
@@ -657,8 +658,8 @@ fn status_line_defaults_validation_and_persistence() {
     assert_eq!(reopened.writing_locale.as_deref(), Some("en-US"));
     for invalid in [
         json!({}),
-        json!({"generate_ready": "false", "review_ready": true, "chat_ready": true}),
-        json!({"generate_ready": true, "review_ready": true, "chat_ready": true, "extra": false}),
+        json!({"generate_ready": "false", "paragraph_review_ready": true, "chat_ready": true}),
+        json!({"generate_ready": true, "paragraph_review_ready": true, "chat_ready": true, "extra": false}),
     ] {
         assert!(status_line(&invalid).is_none());
     }
@@ -669,7 +670,7 @@ fn invalid_status_line_is_preserved_until_explicitly_replaced() {
     let f = fx();
     put(
         &f,
-        r#"{"schema_version":1,"status_line":{"chat_ready":"bad"}}"#,
+        r#"{"schema_version":2,"status_line":{"chat_ready":"bad"}}"#,
     );
     let before = f.store.snapshot();
     assert_eq!(before.status_line, StatusLine::default());
@@ -735,7 +736,7 @@ fn agent_progress_validation_and_invalid_section_preservation() {
     let f = fx();
     put(
         &f,
-        r#"{"schema_version":1,"agent_progress":{"main":"bad"}}"#,
+        r#"{"schema_version":2,"agent_progress":{"main":"bad"}}"#,
     );
     let before = f.store.snapshot();
     assert!(before.agent_progress.is_empty());
@@ -760,4 +761,498 @@ fn agent_progress_validation_and_invalid_section_preservation() {
         ),
         Err(Error::Invalid)
     ));
+}
+
+const OLD: &str = r#"{"schema_version":1,
+  "keybindings":{"ai.activity.open":["shift+command+y"],"ghost.action":["Command+G"]},
+  "writing":{"locale":"ko-KR"},"generation":{"count":5},
+  "status_line":{"generate_ready":true,"review_ready":false,"chat_ready":true},
+  "agent_progress":{"main":false}}"#;
+const EXTERNAL: &str = r#"{"schema_version":1,"writing":{"locale":"fr-FR"}}"#;
+
+fn bytes(f: &Fx) -> Vec<u8> {
+    fs::read(f.dir.join(FILE)).unwrap()
+}
+/// Backup contents, sorted; every backup must be private.
+fn backups(f: &Fx) -> Vec<String> {
+    let mut all: Vec<_> = fs::read_dir(&f.dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.to_str().unwrap().contains(".bak-"))
+        .map(|p| {
+            let mode = fs::metadata(&p).unwrap().permissions().mode();
+            assert_eq!(mode & 0o7777, 0o600);
+            fs::read_to_string(p).unwrap()
+        })
+        .collect();
+    all.sort();
+    all
+}
+fn migration(id: u32, outcome: Outcome) -> Option<Migration> {
+    Some(Migration { id, outcome })
+}
+/// Converts a version 1 file holding `section` and returns the saved section.
+fn converted(name: &str, section: &Value) -> (Fx, Value) {
+    let f = fx();
+    let mut file = json!({"schema_version": 1});
+    file[name] = section.clone();
+    put(&f, &file.to_string());
+    assert_eq!(f.store.migrate(), Some(Ok(())));
+    let saved = on_disk(&f);
+    assert_eq!(saved["schema_version"], 2);
+    let section = saved[name].clone();
+    (f, section)
+}
+
+#[test]
+fn startup_converts_version_1_once_after_an_exact_backup() {
+    let f = fx();
+    put(&f, OLD);
+    assert_eq!(f.store.migrate(), Some(Ok(())));
+    assert_eq!(
+        on_disk(&f),
+        json!({
+            "schema_version": 2,
+            "keybindings": {
+                "activities.open": ["shift+command+y"],
+                "ghost.action": ["Command+G"]
+            },
+            "writing": {"locale": "ko-KR"},
+            "generation": {"count": 5},
+            "status_line": {
+                "generate_ready": true,
+                "paragraph_review_ready": false,
+                "chat_ready": true
+            },
+            "agent_progress": {"main": false}
+        })
+    );
+    assert_eq!(backups(&f), [OLD]);
+    let s = f.store.snapshot();
+    assert_eq!(s.migration, migration(1, Outcome::Updated));
+    assert!(!s.status_line.paragraph_review_ready);
+    assert_eq!(
+        s.effective_keybindings["activities.open"],
+        json!(["Shift+Command+Y"])
+    );
+    let after = bytes(&f);
+    let restarted = Store::new(f.dir.clone());
+    assert_eq!(restarted.migrate(), None);
+    assert_eq!(restarted.snapshot().migration, None);
+    assert_eq!(bytes(&f), after);
+    assert_eq!(backups(&f).len(), 1);
+}
+
+#[test]
+fn startup_converts_files_with_either_name_or_neither() {
+    for (before, after) in [
+        (json!({}), json!({})),
+        (
+            json!({"keybindings": {"ai.activity.open": []}}),
+            json!({"keybindings": {"activities.open": []}}),
+        ),
+        (
+            json!({"status_line": {"generate_ready": false, "review_ready": true, "chat_ready": false}}),
+            json!({"status_line": {"generate_ready": false, "paragraph_review_ready": true, "chat_ready": false}}),
+        ),
+    ] {
+        let f = fx();
+        let (mut before, mut after) = (before, after);
+        before["schema_version"] = json!(1);
+        after["schema_version"] = json!(2);
+        put(&f, &before.to_string());
+        assert_eq!(f.store.migrate(), Some(Ok(())));
+        assert_eq!(on_disk(&f), after);
+        assert_eq!(backups(&f), [before.to_string()]);
+    }
+}
+
+#[test]
+fn a_missing_file_is_not_created_by_startup() {
+    let f = fx();
+    assert_eq!(f.store.migrate(), None);
+    assert!(!f.dir.exists());
+    assert_eq!(f.store.snapshot().migration, None);
+    f.store
+        .update("missing", Change::Writing("en-US".into()))
+        .unwrap();
+    assert_eq!(on_disk(&f)["schema_version"], 2);
+    assert!(backups(&f).is_empty());
+}
+
+#[test]
+fn converting_shortcuts_keeps_saved_values_and_prefers_the_new_name() {
+    for (before, after) in [
+        (
+            json!({"ai.activity.open": ["Command+J"], "activities.open": ["nope"]}),
+            json!({"activities.open": ["nope"]}),
+        ),
+        (
+            json!({"ai.activity.open": ["Command+J"], "activities.open": []}),
+            json!({"activities.open": []}),
+        ),
+        (
+            json!({"ai.activity.open": "nope"}),
+            json!({"activities.open": "nope"}),
+        ),
+        (
+            json!({"ai.activity.open": []}),
+            json!({"activities.open": []}),
+        ),
+    ] {
+        let (f, saved) = converted("keybindings", &before);
+        assert_eq!(saved, after, "{before}");
+        let issues = f.store.snapshot().keybinding_issues;
+        assert!(issues.iter().all(|i| i.code != "unknown_action"));
+        assert_eq!(
+            issues.iter().any(|i| i.code == "invalid_shortcut"),
+            after.to_string().contains("nope")
+        );
+    }
+    let (f, saved) = converted("keybindings", &json!({"ai.activity.open": []}));
+    assert_eq!(saved, json!({"activities.open": []}));
+    let s = f.store.snapshot();
+    assert_eq!(s.effective_keybindings["activities.open"], json!([]));
+    let (f, saved) = converted("keybindings", &json!({"ghost.action": ["Command+G"]}));
+    assert_eq!(saved, json!({"ghost.action": ["Command+G"]}));
+    assert_eq!(
+        f.store.snapshot().keybinding_issues[0].code,
+        "unknown_action"
+    );
+}
+
+#[test]
+fn converting_keeps_other_status_lines_and_invalid_sections_unchanged() {
+    let current =
+        json!({"generate_ready": true, "paragraph_review_ready": false, "chat_ready": true});
+    let (f, saved) = converted("status_line", &current);
+    assert_eq!(saved, current);
+    let s = f.store.snapshot();
+    assert!(s.warnings.is_empty() && !s.status_line.paragraph_review_ready);
+
+    let many: Map<String, Value> = (0..512)
+        .map(|i| (format!("a{i}"), json!([])))
+        .chain([("ai.activity.open".into(), json!([]))])
+        .collect();
+    for (name, section) in [
+        (
+            "status_line",
+            json!({"generate_ready": true, "review_ready": false, "paragraph_review_ready": true, "chat_ready": true}),
+        ),
+        (
+            "status_line",
+            json!({"generate_ready": true, "review_ready": "no", "chat_ready": true}),
+        ),
+        ("status_line", json!({"review_ready": false})),
+        ("status_line", json!(null)),
+        ("keybindings", json!(["ai.activity.open"])),
+        ("keybindings", Value::Object(many)),
+        ("writing", json!({"locale": "???"})),
+        ("generation", json!({"count": 9})),
+        ("agent_progress", json!({"main": "bad"})),
+    ] {
+        let (f, saved) = converted(name, &section);
+        assert_eq!(saved, section, "{name}");
+        assert_eq!(codes(&f.store.snapshot()), [(name, "section_invalid")]);
+    }
+}
+
+#[test]
+fn old_names_in_a_version_2_file_are_kept_but_not_used() {
+    let f = fx();
+    let text = OLD.replace("\"schema_version\":1", "\"schema_version\":2");
+    put(&f, &text);
+    assert_eq!(f.store.migrate(), None);
+    assert_eq!(bytes(&f), text.as_bytes());
+    assert!(backups(&f).is_empty());
+    let s = f.store.snapshot();
+    assert_eq!(s.migration, None);
+    assert_eq!(codes(&s), [("status_line", "section_invalid")]);
+    assert_eq!(s.status_line, StatusLine::default());
+    assert_eq!(
+        s.effective_keybindings["activities.open"],
+        json!(["Shift+Command+A"])
+    );
+    assert!(
+        s.keybinding_issues
+            .iter()
+            .any(|i| i.id == "ai.activity.open" && i.code == "unknown_action")
+    );
+    f.store.update(&s.revision, Change::Generation(2)).unwrap();
+    let saved = on_disk(&f);
+    assert_eq!(saved["status_line"]["review_ready"], false);
+    assert!(saved["keybindings"].get("ai.activity.open").is_some());
+    assert!(backups(&f).is_empty());
+}
+
+#[test]
+fn startup_leaves_invalid_newer_and_unsafe_files_untouched() {
+    let oversized = format!(
+        r#"{{"schema_version":1,"keybindings":{{"a":["{}"]}}}}"#,
+        "x".repeat(MAX_BYTES)
+    );
+    for text in [
+        "{broken",
+        r#"{"schema_version":1,"surprise":{}}"#,
+        r#"{"schema_version":1,"writing":null,"writing":null}"#,
+        r#"{"schema_version":0}"#,
+        r#"{"schema_version":3,"future":true}"#,
+        r#"{"schema_version":4}"#,
+        &oversized,
+    ] {
+        let f = fx();
+        put(&f, text);
+        assert_eq!(f.store.migrate(), None);
+        assert_eq!(bytes(&f), text.as_bytes());
+        assert!(backups(&f).is_empty());
+        assert_eq!(f.store.snapshot().migration, None);
+    }
+    let f = fx();
+    put(&f, OLD);
+    fs::set_permissions(f.dir.join(FILE), fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(f.store.migrate(), None);
+    assert_eq!(bytes(&f), OLD.as_bytes());
+    assert!(backups(&f).is_empty());
+}
+
+#[test]
+fn a_failed_startup_keeps_the_file_and_the_next_save_converts_it() {
+    for (fault, kept) in [(Fault::Backup, 0), (Fault::BeforeRename, 1)] {
+        let f = fx();
+        put(&f, OLD);
+        f.store.set_fault(fault);
+        assert_eq!(f.store.migrate(), Some(Err(Error::Unavailable)));
+        assert_eq!(bytes(&f), OLD.as_bytes());
+        assert_eq!(backups(&f).len(), kept);
+        assert!(!f.dir.join(TEMP).exists());
+        let s = f.store.snapshot();
+        assert_eq!(s.migration, migration(1, Outcome::Failed));
+        assert!(!s.status_line.paragraph_review_ready && s.warnings.is_empty());
+        assert_eq!(
+            s.effective_keybindings["activities.open"],
+            json!(["Shift+Command+Y"])
+        );
+        // Still failing: nothing is saved, and the save reports its own error.
+        assert_eq!(
+            f.store.update(&s.revision, Change::Generation(2)).err(),
+            Some(Error::Unavailable)
+        );
+        assert_eq!(bytes(&f), OLD.as_bytes());
+        assert_eq!(f.store.snapshot().migration, s.migration);
+
+        f.store.set_fault(Fault::None);
+        let before = backups(&f).len();
+        let s = f.store.update(&s.revision, Change::Generation(2)).unwrap();
+        assert_eq!(s.migration, migration(2, Outcome::Updated));
+        let saved = on_disk(&f);
+        assert_eq!(saved["schema_version"], 2);
+        assert_eq!(saved["generation"], json!({"count": 2}));
+        assert_eq!(saved["status_line"]["paragraph_review_ready"], false);
+        assert_eq!(backups(&f), vec![OLD; before + 1]);
+        // A version 2 file needs no further backup, and the result does not change.
+        let s = f.store.update(&s.revision, Change::Generation(3)).unwrap();
+        assert_eq!(s.migration, migration(2, Outcome::Updated));
+        assert_eq!(backups(&f).len(), before + 1);
+    }
+}
+
+#[test]
+fn the_automatic_language_save_retries_a_failed_startup() {
+    let text = r#"{"schema_version":1,"generation":{"count":5}}"#;
+    let f = fx();
+    put(&f, text);
+    f.store.set_fault(Fault::Backup);
+    f.store.migrate();
+    let init = || Change::InitWriting(vec!["ko-KR".into()]);
+    let revision = f.store.snapshot().revision;
+    assert_eq!(
+        f.store.update(&revision, init()).err(),
+        Some(Error::Unavailable)
+    );
+    assert_eq!(bytes(&f), text.as_bytes());
+    f.store.set_fault(Fault::None);
+    let s = f.store.update(&revision, init()).unwrap();
+    assert_eq!(s.migration, migration(2, Outcome::Updated));
+    assert_eq!(
+        on_disk(&f),
+        json!({"schema_version": 2, "generation": {"count": 5}, "writing": {"locale": "ko-KR"}})
+    );
+    assert_eq!(backups(&f), [text]);
+    // With a saved language nothing is written, but the result is still returned.
+    let same = f.store.update(&s.revision, init()).unwrap();
+    assert_eq!((same.revision, same.migration), (s.revision, s.migration));
+}
+
+#[test]
+fn a_change_by_another_program_during_conversion_is_kept() {
+    let f = fx();
+    put(&f, OLD);
+    f.store.set_fault(Fault::ExternalEdit(EXTERNAL));
+    assert_eq!(f.store.migrate(), Some(Err(Error::Conflict)));
+    assert_eq!(bytes(&f), EXTERNAL.as_bytes());
+    let s = f.store.snapshot();
+    assert_eq!(s.migration, migration(1, Outcome::Failed));
+    assert_eq!(s.writing_locale.as_deref(), Some("fr-FR"));
+
+    put(&f, OLD);
+    let revision = f.store.snapshot().revision;
+    assert_eq!(
+        f.store.update(&revision, Change::Generation(2)).err(),
+        Some(Error::Conflict)
+    );
+    assert_eq!(bytes(&f), EXTERNAL.as_bytes());
+    assert_eq!(f.store.snapshot().migration, s.migration);
+}
+
+#[test]
+fn an_uncertain_conversion_needs_a_reload_before_another_save() {
+    let f = fx();
+    put(&f, OLD);
+    f.store.set_fault(Fault::AfterRename);
+    assert_eq!(f.store.migrate(), Some(Err(Error::Uncertain)));
+    f.store.set_fault(Fault::None);
+    assert_eq!(backups(&f), [OLD]);
+    let revision = super::revision(&bytes(&f));
+    assert_eq!(
+        f.store.update(&revision, Change::Generation(2)).err(),
+        Some(Error::Uncertain)
+    );
+    let s = f.store.snapshot();
+    assert_eq!(s.migration, migration(1, Outcome::Uncertain));
+    f.store.update(&s.revision, Change::Generation(2)).unwrap();
+
+    // A later save that converts a returning file can be uncertain too.
+    put(&f, OLD);
+    let s = f.store.snapshot();
+    f.store.set_fault(Fault::AfterRename);
+    assert_eq!(
+        f.store.update(&s.revision, Change::Generation(4)).err(),
+        Some(Error::Uncertain)
+    );
+    assert_eq!(
+        f.store.snapshot().migration,
+        migration(2, Outcome::Uncertain)
+    );
+}
+
+#[test]
+fn leftover_files_do_not_block_the_next_start() {
+    let f = fx();
+    put(&f, OLD);
+    let private = |name: &str| {
+        let path = f.dir.join(name);
+        fs::write(&path, "partial").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    };
+    private(TEMP);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    for secs in now..now + 30 {
+        private(&format!("{FILE}.bak-{secs}-0"));
+    }
+    assert_eq!(f.store.migrate(), Some(Ok(())));
+    assert_eq!(on_disk(&f)["schema_version"], 2);
+    assert!(!f.dir.join(TEMP).exists());
+    let all = backups(&f);
+    assert_eq!(all.iter().filter(|text| *text == "partial").count(), 30);
+    assert_eq!(all.iter().filter(|text| *text == OLD).count(), 1);
+}
+
+#[test]
+fn a_restored_version_1_backup_is_converted_again() {
+    let f = fx();
+    put(&f, OLD);
+    f.store.migrate();
+    let first = bytes(&f);
+    put(&f, &backups(&f)[0]);
+    assert_eq!(bytes(&f), OLD.as_bytes());
+    let restarted = Store::new(f.dir.clone());
+    assert_eq!(restarted.migrate(), Some(Ok(())));
+    assert_eq!(bytes(&f), first);
+    assert_eq!(backups(&f), [OLD, OLD]);
+    // The same session can also see a file return; its next save converts it.
+    put(&f, OLD);
+    let s = restarted.snapshot();
+    assert_eq!(s.migration, migration(1, Outcome::Updated));
+    let s = restarted
+        .update(&s.revision, Change::Generation(1))
+        .unwrap();
+    assert_eq!(s.migration, migration(2, Outcome::Updated));
+    assert_eq!(backups(&f).len(), 3);
+}
+
+#[test]
+fn conversion_uses_compact_json_if_pretty_printing_would_exceed_the_limit() {
+    // Pretty-printing expands many small entries beyond the limit.
+    let many: Map<String, Value> = (0..512)
+        .map(|i| (format!("a{i}"), json!(vec![0; 200])))
+        .collect();
+    let mut expected = json!({"schema_version": 1, "keybindings": many});
+    let text = expected.to_string();
+    assert!(text.len() <= MAX_BYTES);
+    let f = fx();
+    put(&f, &text);
+    assert_eq!(f.store.migrate(), Some(Ok(())));
+    expected["schema_version"] = json!(2);
+    assert_eq!(on_disk(&f), expected);
+    let snapshot = f.store.snapshot();
+    assert_eq!(snapshot.migration, migration(1, Outcome::Updated));
+    f.store
+        .update(&snapshot.revision, Change::Generation(2))
+        .unwrap();
+    expected["generation"] = json!({"count": 2});
+    assert_eq!(on_disk(&f), expected);
+    assert_eq!(backups(&f), [text]);
+}
+
+#[test]
+fn a_conversion_that_would_be_too_large_fails_without_a_backup() {
+    let mut old = json!({
+        "schema_version": 1,
+        "generation": "",
+        "status_line": {"generate_ready": true, "review_ready": false, "chat_ready": true},
+    });
+    old["generation"] = json!("x".repeat(MAX_BYTES - old.to_string().len()));
+    let text = old.to_string();
+    assert_eq!(text.len(), MAX_BYTES);
+    let f = fx();
+    put(&f, &text);
+    assert_eq!(f.store.migrate(), Some(Err(Error::Invalid)));
+    assert_eq!(bytes(&f), text.as_bytes());
+    assert!(backups(&f).is_empty());
+    assert_eq!(f.store.snapshot().migration, migration(1, Outcome::Failed));
+}
+
+#[test]
+fn migration_results_and_logs_hold_no_path_or_settings_value() {
+    use crate::commands::session::settings_record;
+    use diary_logging::codec::{Header, render_line};
+    let f = fx();
+    put(&f, OLD);
+    f.store.migrate();
+    let response = serde_json::to_value(f.store.snapshot()).unwrap();
+    assert_eq!(
+        response["migration"],
+        json!({"id": 1, "outcome": "updated"})
+    );
+    assert!(!response.to_string().contains(f.root.to_str().unwrap()));
+    let header = Header {
+        ts: "2026-01-01T00:00:00.000+00:00",
+        role: diary_application::diagnostics::Role::Client,
+        instance: None,
+    };
+    for (error, code) in [
+        (None, "settings.saved"),
+        (Some(Error::Unavailable), "settings.failed"),
+        (Some(Error::Uncertain), "settings.failed"),
+        (Some(Error::Conflict), "settings.failed"),
+    ] {
+        let line = render_line(&header, &settings_record(error)).unwrap();
+        assert!(line.contains(code), "{line}");
+        for private in [f.root.to_str().unwrap(), "ko-KR", "activit", "shift"] {
+            assert!(!line.contains(private), "{line}");
+        }
+    }
 }

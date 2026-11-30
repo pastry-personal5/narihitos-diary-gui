@@ -139,7 +139,12 @@ fn main() {
             } else {
                 settings_dir
             };
-            app.manage(user_settings::Store::new(settings_dir));
+            let settings = user_settings::Store::new(settings_dir);
+            if let Some(result) = settings.migrate() {
+                app.state::<Arc<ClientLog>>()
+                    .log(commands::session::settings_record(result.err()));
+            }
+            app.manage(settings);
             build_main_window(app)?;
             #[cfg(feature = "scaffold-smoke")]
             native_smoke::setup(app)?;

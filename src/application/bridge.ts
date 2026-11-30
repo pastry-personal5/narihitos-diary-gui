@@ -106,14 +106,19 @@ export interface ServerSettings {
 }
 export interface StatusLineSettings {
   generate_ready: boolean;
-  review_ready: boolean;
+  paragraph_review_ready: boolean;
   chat_ready: boolean;
 }
 export const DEFAULT_STATUS_LINE: StatusLineSettings = {
   generate_ready: true,
-  review_ready: true,
+  paragraph_review_ready: true,
   chat_ready: true,
 };
+/** The session's latest conversion of an older settings file; a new result has a higher ID. */
+export interface SettingsMigration {
+  id: number;
+  outcome: "updated" | "failed" | "uncertain";
+}
 export interface UserSettings {
   revision: string;
   read_only: boolean;
@@ -128,6 +133,7 @@ export interface UserSettings {
   /** Defaults merged with valid, conflict-free overrides, one list per action. */
   effective_keybindings: Record<string, string[]>;
   keybinding_issues: { id: string; code: string }[];
+  migration?: SettingsMigration | null;
 }
 export interface UserSettingsUpdate {
   /** `writing_init` takes the system's preferred tags and only fills an empty choice. */

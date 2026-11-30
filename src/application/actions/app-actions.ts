@@ -192,7 +192,7 @@ function deriveAppActions(context: AppActionContext) {
           return generator.start(date, locale, user?.generation_count ?? 3);
       },
     },
-    "ai.activity.open": {
+    "activities.open": {
       reason: openActivities ? null : later("Activities"),
       run: () => openActivities?.(),
     },

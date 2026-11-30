@@ -4,6 +4,12 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-11-30 — Owner, M43 A11 — Approved the saved-name migration. M43 is Done after all seven gate lanes passed. See the [M43 completion evidence](milestone-43-saved-name-migration-overview.md#evidence-2026-11-30).
+
+- 2026-11-30 — Owner, M43 — Asked for M43 to be completed. This is the separate go-ahead for implementation, so M43 is Active. The owner still reviews the result before it is marked Done (A11).
+
+- 2026-11-30 — Owner, M43 interview — Q1 to Q12 decided: convert every valid version 1 settings file to schema 2 at startup, with the two renames, a backup that is never deleted automatically, and a Global Message that mentions older apps. Convert version 1 files whenever they return, but not old names in version 2 files. Keep invalid sections, use the new shortcut name if a version 1 file has both, and try again on the next save after a failure. Check only the new app; not running an older app is an accepted gap. Departures from the agent's recommendations: the Global Message (Q2), new-app-only check (Q5), schema 2 (Q6) and message wording (Q12). The owner then approved the plan and its four proposed details (A01), but not the start of implementation. See the [M43 decisions](milestone-43-saved-name-migration-overview.md#interview-decisions-2026-11-30).
+
 - 2026-11-30 — Owner — Added the Activities window launch position to [P1-M48](milestone-48-gui-enhancements-overview.md). New Activities windows open at the top-left of the main window's display work area.
 
 - 2026-11-30 — Owner, M41 F06 — Approved M41, which is Done, and accepted the listed gaps. The message about mismatched app and server versions is now also visible beside Review candidate when it is off. This goes beyond A07, and the owner approved the result. A separate task, with its own approval, will check the API and design names in the architecture docs. See the [M41 owner review](milestone-41-consistency-cleanup-review.md#owner-review-f06).

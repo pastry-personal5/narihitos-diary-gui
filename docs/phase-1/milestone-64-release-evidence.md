@@ -74,6 +74,16 @@ does not affect the earlier live-provider results. The
 [M41 evidence](milestone-41-consistency-cleanup-evidence.md#stage-f-proof-2026-11-30)
 lists what passed during M41. It does not replace this refresh.
 
+## P1-M43 evidence impact (2026-11-30)
+
+P1-M43 moves `user_settings.json` to schema version 2 and changes two saved names,
+so the statement above that saved formats are unchanged covers M41 only.
+**Outstanding:** include the startup conversion, its message, saved Status Line
+choices and the Activities shortcut in the M41 refresh of the final gate, release
+builds and packaged native checks. Provider arguments and prompts are unchanged.
+The [M43 evidence](milestone-43-saved-name-migration-overview.md#evidence-2026-11-30)
+covers a debug build and does not replace this refresh.
+
 ## Delegated results (2026-11-10)
 
 These are the pre-hardening build results; the final results below supersede artifact identity after runtime fixes.

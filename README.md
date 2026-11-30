@@ -34,6 +34,8 @@ Your diary stays local-first, with export to iCloud or Notion when configured. A
 - [Setup and development](docs/contribution-guide.md#setup-and-development)
 - [Roadmap](docs/roadmap.md) and [all docs](docs/README.md)
 
+Opening this version updates existing settings to schema version 2 and keeps a private backup. Older app versions use defaults with the new file. See the [settings update and restore instructions](docs/user-guide.md#settings-format-update).
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and the [third-party notices](third-party-notices.md).

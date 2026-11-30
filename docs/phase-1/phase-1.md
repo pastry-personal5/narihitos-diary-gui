@@ -296,9 +296,10 @@ Notes: Owner request and interview 2026-11-30; Q1 to Q12 are decided. The curren
 
 ### P1-M43: Saved-name migration
 
-Status: Planned
-Goal: Rename the saved names the owner approves, with a tested migration for each and no loss of user data.
-Notes: Owner decision 2026-11-30 ([M41 Q2 and Q8](milestone-41-consistency-cleanup-overview.md#interview-decisions-2026-11-30)). Runs after M41 and before M44. The owner chose two names in the [M41 review](milestone-41-consistency-cleanup-review.md#owner-approval-a07): `ai.activity.open` becomes `activities.open`, and `status_line.review_ready` becomes `status_line.paragraph_review_ready`. The detailed plan needs its own approval and must cover backup, interrupted migration, undo and older app versions. All other saved names stay.
+Status: Done
+Goal: Move user settings to schema version 2 and rename the saved names the owner approves, with a tested migration and no loss of user data.
+Plan: [overview/checklist](milestone-43-saved-name-migration-overview.md), [work plan](milestone-43-saved-name-migration-architecture.md).
+Notes: The owner approved the plan, implementation and final result on 2026-11-30. See the [completion evidence](milestone-43-saved-name-migration-overview.md#evidence-2026-11-30).
 
 ### P1-M44: Activities window scrolling
 

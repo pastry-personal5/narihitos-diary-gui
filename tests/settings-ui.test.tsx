@@ -2,6 +2,7 @@ import { appAdapters } from "../src/composition";
 import { connectFromSettings } from "./server-connection";
 import { navigationFake } from "./navigation-fake";
 // @vitest-environment jsdom
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -610,7 +611,7 @@ it("orders Settings categories and persists independent ready indicator toggles"
   );
   expect(fake.user.status_line).toEqual({
     generate_ready: true,
-    review_ready: true,
+    paragraph_review_ready: true,
     chat_ready: false,
   });
 });
@@ -718,4 +719,84 @@ it("saves independent default-on agent progress toggles and restores them after 
   await waitFor(() =>
     expect(fake.user.agent_progress).toEqual({ main: false, local: false }),
   );
+});
+
+const MIGRATION_TEXT = {
+  updated:
+    "Settings were updated to a new format. Older app versions can't use them. A private backup was kept.",
+  failed:
+    "Settings could not be updated to the new format. Your settings still work. The app will try again when you save a setting or reopen the app.",
+  uncertain:
+    "The settings update may not have completed. A private backup was kept.",
+};
+const migrationMessages = () =>
+  [...document.querySelectorAll(".messages-log p")].filter((p) =>
+    Object.values(MIGRATION_TEXT).some((text) => p.textContent?.includes(text)),
+  );
+
+it.each([
+  ["updated", "info"],
+  ["failed", "warning"],
+  ["uncertain", "warning"],
+] as const)(
+  "shows the %s settings update once as %s",
+  async (outcome, severity) => {
+    const fake = settingsFake({
+      writing_locale: "en-US",
+      migration: { id: 1, outcome },
+    });
+    render(<App adapters={appAdapters} bridge={bridge(fake)} />, {
+      wrapper: StrictMode,
+    });
+    await waitFor(() => expect(migrationMessages()).toHaveLength(1));
+    expect(migrationMessages()[0].className).toBe(`message-${severity}`);
+    expect(migrationMessages()[0].textContent).toMatch(
+      new RegExp(`${severity}: `, "u"),
+    );
+    expect(
+      migrationMessages()[0].textContent?.endsWith(MIGRATION_TEXT[outcome]),
+    ).toBe(true);
+  },
+);
+
+it("shows a second settings update but not repeats after saves and reloads", async () => {
+  const fake = settingsFake({
+    writing_locale: "en-US",
+    migration: { id: 1, outcome: "updated" },
+  });
+  render(<App adapters={appAdapters} bridge={bridge(fake)} />, {
+    wrapper: StrictMode,
+  });
+  await waitFor(() => expect(migrationMessages()).toHaveLength(1));
+  await openSettings("Status Line");
+  const chat = screen.getByRole("checkbox", { name: "Chat ready" });
+  await waitFor(() => expect(chat).toHaveProperty("disabled", false));
+  fireEvent.click(chat);
+  await waitFor(() => expect(chat).toHaveProperty("checked", false));
+  expect(migrationMessages()).toHaveLength(1);
+  // A conflict reloads the settings, with the same result.
+  fake.user = {
+    ...fake.user,
+    revision: "elsewhere",
+    status_line: { ...fake.user.status_line!, generate_ready: false },
+  };
+  fireEvent.click(chat);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("checkbox", { name: "Generate ready" }),
+    ).toHaveProperty("checked", false),
+  );
+  expect(migrationMessages()).toHaveLength(1);
+  // The same outcome with a new ID is a second conversion.
+  fake.user = { ...fake.user, migration: { id: 2, outcome: "updated" } };
+  fireEvent.click(chat);
+  await waitFor(() => expect(migrationMessages()).toHaveLength(2));
+});
+
+it("shows no settings update message when nothing was converted", async () => {
+  const fake = settingsFake({ writing_locale: "en-US", migration: null });
+  render(<App adapters={appAdapters} bridge={bridge(fake)} />);
+  await openSettings("Writing Language");
+  await screen.findByText(/Current: en-US/u);
+  expect(migrationMessages()).toHaveLength(0);
 });

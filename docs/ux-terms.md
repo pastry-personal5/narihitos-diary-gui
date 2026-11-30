@@ -145,13 +145,13 @@ The **Settings sidebar** lists these categories in this order. **Go back** retur
 
 These names in code and APIs are correct even though they differ from the visible terms.
 
-| Technical name     | Meaning                                                              | Visible term                    |
-| ------------------ | -------------------------------------------------------------------- | ------------------------------- |
-| `agent` lane       | Queue for AI Chat, Paragraph Review, generation and Illustrated text | AI tag in Activities            |
-| `image` lane       | Queue for generating photos                                          | Image tag in Activities         |
-| `assistant`        | Role of a reply in the chat data                                     | AI Agent                        |
-| `locale`           | Language code sent with an AI request                                | Writing Language                |
-| `profile`, `alias` | A configured AI Agent and its configured name                        | Profile cards and Profile table |
-| `source`           | The file and app a snippet comes from                                | Snippet                         |
-| `ai.activity.open` | Saved ID of the action that opens Activities                         | Open Activities                 |
-| `review_ready`     | Saved setting for showing the Review ready label                     | Review ready                    |
+| Technical name           | Meaning                                                              | Visible term                    |
+| ------------------------ | -------------------------------------------------------------------- | ------------------------------- |
+| `agent` lane             | Queue for AI Chat, Paragraph Review, generation and Illustrated text | AI tag in Activities            |
+| `image` lane             | Queue for generating photos                                          | Image tag in Activities         |
+| `assistant`              | Role of a reply in the chat data                                     | AI Agent                        |
+| `locale`                 | Language code sent with an AI request                                | Writing Language                |
+| `profile`, `alias`       | A configured AI Agent and its configured name                        | Profile cards and Profile table |
+| `source`                 | The file and app a snippet comes from                                | Snippet                         |
+| `activities.open`        | Saved ID of the action that opens Activities                         | Open Activities                 |
+| `paragraph_review_ready` | Saved setting for showing the Review ready label                     | Review ready                    |

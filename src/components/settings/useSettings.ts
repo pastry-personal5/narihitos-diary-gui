@@ -4,6 +4,7 @@ import {
   type Bridge,
   type ReloadResult,
   type ServerSettings,
+  type SettingsMigration,
   type UserSettings,
 } from "../../application/bridge";
 
@@ -19,6 +20,23 @@ export const SETTINGS_MESSAGE: Record<string, string> = {
   unavailable: "Settings are unavailable.",
   permission_denied: "Settings are not available to this window.",
   invalid_response: "Settings returned an unexpected response.",
+};
+export const MIGRATION_MESSAGE: Record<
+  SettingsMigration["outcome"],
+  [text: string, severity: "info" | "warning"]
+> = {
+  updated: [
+    "Settings were updated to a new format. Older app versions can't use them. A private backup was kept.",
+    "info",
+  ],
+  failed: [
+    "Settings could not be updated to the new format. Your settings still work. The app will try again when you save a setting or reopen the app.",
+    "warning",
+  ],
+  uncertain: [
+    "The settings update may not have completed. A private backup was kept.",
+    "warning",
+  ],
 };
 export const RELOAD_MESSAGE: Record<ReloadResult["outcome"], string> = {
   applied: "Configuration reloaded.",

@@ -364,7 +364,7 @@ export function SettingsView({
             {(
               [
                 ["generate_ready", "Generate ready"],
-                ["review_ready", "Review ready"],
+                ["paragraph_review_ready", "Review ready"],
                 ["chat_ready", "Chat ready"],
               ] as const
             ).map(([key, label]) => (

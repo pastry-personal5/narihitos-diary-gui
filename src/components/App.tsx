@@ -29,7 +29,7 @@ import { GenerationDialog } from "./tabbed-editor/CandidateEditor";
 import { useCandidateTabs } from "./tabbed-editor/useCandidateTabs";
 import { ExportDialog } from "./export/ExportDialog";
 import { useProfiles } from "./ai-agents/useProfiles";
-import { useSettings } from "./settings/useSettings";
+import { MIGRATION_MESSAGE, useSettings } from "./settings/useSettings";
 import { CommandPalette } from "./standard-layout/CommandPalette";
 import { TrashRecovery } from "./trash-recovery/TrashRecovery";
 import { TrashDialog } from "./trash-recovery/TrashDialog";
@@ -87,6 +87,14 @@ export function App({
     recheckConfiguration,
   } = useConnection(bridge, closePending, controllers);
   const settings = useSettings(bridge, connected);
+  const migration = settings.user?.migration;
+  const shownMigration = useRef(0);
+  useEffect(() => {
+    // IDs only grow, so StrictMode, reloads and late responses never repeat a message.
+    if (!migration || migration.id <= shownMigration.current) return;
+    shownMigration.current = migration.id;
+    messages.add(...MIGRATION_MESSAGE[migration.outcome]);
+  }, [migration, messages]);
   // Lives here, not in Settings, so the background checks run from launch.
   const profiles = useProfiles(
     bridge,
@@ -295,7 +303,7 @@ export function App({
           <ToolbarButton
             action="activities"
             label="Activities"
-            title={hint("ai.activity.open", "View Activities and results")}
+            title={hint("activities.open", "View Activities and results")}
             onClick={() => setActivitiesOpen(true)}
           />
           {active?.kind === "source" && (
@@ -607,7 +615,7 @@ export function App({
             paragraphState.phase !== "reviewing" && (
               <span className="status-line-generate">Generate ready</span>
             )}
-          {statusLine.review_ready && !paragraphState.reason && (
+          {statusLine.paragraph_review_ready && !paragraphState.reason && (
             <span className="status-line-review">Review ready</span>
           )}
           {statusLine.chat_ready &&

@@ -346,6 +346,56 @@ describe("settings commands", () => {
       await expect(tauriBridge.getUserSettings()).rejects.toBeTruthy();
     }
   });
+  it("checks the Status Line keys and the settings update result", async () => {
+    const status_line = {
+      generate_ready: true,
+      paragraph_review_ready: false,
+      chat_ready: true,
+    };
+    for (const migration of [
+      { id: 1, outcome: "updated" },
+      { id: 2, outcome: "failed" },
+      { id: Number.MAX_SAFE_INTEGER, outcome: "uncertain" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce({
+        ...user,
+        status_line,
+        migration: { ...migration, path: "/Users/me/secret" },
+      });
+      const got = await tauriBridge.getUserSettings();
+      expect(got.status_line).toEqual(status_line);
+      expect(got.migration).toEqual(migration);
+    }
+    for (const migration of [undefined, null]) {
+      mocks.invoke.mockResolvedValueOnce({ ...user, migration });
+      expect((await tauriBridge.getUserSettings()).migration ?? null).toBe(
+        null,
+      );
+    }
+    for (const bad of [
+      { migration: "updated" },
+      { migration: [] },
+      { migration: {} },
+      { migration: { id: 0, outcome: "updated" } },
+      { migration: { id: 1.5, outcome: "updated" } },
+      { migration: { id: "1", outcome: "updated" } },
+      { migration: { id: 2 ** 53, outcome: "updated" } },
+      { migration: { id: 1, outcome: "other" } },
+      { migration: { id: 1 } },
+      {
+        status_line: {
+          generate_ready: true,
+          review_ready: false,
+          chat_ready: true,
+        },
+      },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce({ ...user, ...bad });
+      await expect(tauriBridge.getUserSettings()).rejects.toMatchObject({
+        code: "invalid_response",
+      });
+    }
+  });
   it("round trips generation count and rejects invalid count responses", async () => {
     mocks.invoke.mockResolvedValueOnce({ ...user, generation_count: 5 });
     const got = await tauriBridge.updateUserSettings({

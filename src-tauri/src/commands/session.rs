@@ -90,6 +90,17 @@ pub async fn get_user_settings(
 pub struct UserSettingsError {
     code: &'static str,
 }
+/// The log record for a settings write: its event and error tag, never contents or paths.
+pub fn settings_record(error: Option<user_settings::Error>) -> Record {
+    use user_settings::Error;
+    let tag = match error {
+        None => return Record::new(EventCode::SettingsSaved, Level::Info),
+        Some(Error::Conflict) => ErrorTag::StaleRevision,
+        Some(Error::Uncertain | Error::Unavailable) => ErrorTag::Unavailable,
+        Some(_) => ErrorTag::Invalid,
+    };
+    Record::new(EventCode::SettingsFailed, Level::Warn).error(tag)
+}
 /// `section` is `writing`, `writing_init` (value: preferred tags) or `keybindings`; `recover`
 /// ignores both and replaces an invalid or newer file after a private backup.
 #[tauri::command]
@@ -104,12 +115,7 @@ pub async fn update_user_settings(
 ) -> Result<user_settings::Snapshot, UserSettingsError> {
     use user_settings::{Change, Error};
     let fail = |e: Error| {
-        let tag = match e {
-            Error::Conflict => ErrorTag::StaleRevision,
-            Error::Uncertain | Error::Unavailable => ErrorTag::Unavailable,
-            _ => ErrorTag::Invalid,
-        };
-        log.log(Record::new(EventCode::SettingsFailed, Level::Warn).error(tag));
+        log.log(settings_record(Some(e)));
         UserSettingsError { code: e.code() }
     };
     if main_window(&window).is_err() {
@@ -140,7 +146,7 @@ pub async fn update_user_settings(
     }
     .map_err(fail)?;
     let snapshot = store.update(&expected_revision, change).map_err(fail)?;
-    log.log(Record::new(EventCode::SettingsSaved, Level::Info));
+    log.log(settings_record(None));
     Ok(snapshot)
 }
 #[tauri::command]

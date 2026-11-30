@@ -42,6 +42,7 @@ Current documents, grouped by purpose. Read only the one you need. The [phase pl
 - [Phase 1](phase-1/phase-1.md): goal, exit criteria and every milestone.
 - [Phase 1 changelog](phase-1/changelog.md): decisions and plan changes.
 - P1-M41 consistency cleanup: [overview](phase-1/milestone-41-consistency-cleanup-overview.md), [work plan](phase-1/milestone-41-consistency-cleanup-architecture.md), [evidence](phase-1/milestone-41-consistency-cleanup-evidence.md) and [owner review](phase-1/milestone-41-consistency-cleanup-review.md).
+- P1-M43 Saved-name migration: [overview](phase-1/milestone-43-saved-name-migration-overview.md) and [work plan](phase-1/milestone-43-saved-name-migration-architecture.md).
 - P1-M44 Activities window scrolling: [overview](phase-1/milestone-44-activities-scrolling-overview.md) and [work plan](phase-1/milestone-44-activities-scrolling-architecture.md).
 - P1-M48 Owner-requested GUI enhancements: [overview](phase-1/milestone-48-gui-enhancements-overview.md) and [work plan](phase-1/milestone-48-gui-enhancements-architecture.md).
 - [Phase 2 ideas](phase-2-ideas.md): not scheduled or approved.

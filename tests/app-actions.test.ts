@@ -54,11 +54,11 @@ async function setup() {
   return { graph, context, state };
 }
 describe("shared application action policy", () => {
-  it("opens Activities from ai.activity.open", async () => {
+  it("opens Activities from activities.open", async () => {
     const { context } = await setup();
     const openActivities = vi.fn();
     const handler = createAppActions({ ...context, openActivities }).handlers[
-      "ai.activity.open"
+      "activities.open"
     ];
     expect(handler.reason).toBeNull();
     handler.run();

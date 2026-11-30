@@ -50,14 +50,14 @@ pub fn agent_progress(value: &Value) -> Option<AgentProgress> {
 #[serde(deny_unknown_fields)]
 pub struct StatusLine {
     pub generate_ready: bool,
-    pub review_ready: bool,
+    pub paragraph_review_ready: bool,
     pub chat_ready: bool,
 }
 impl Default for StatusLine {
     fn default() -> Self {
         Self {
             generate_ready: true,
-            review_ready: true,
+            paragraph_review_ready: true,
             chat_ready: true,
         }
     }
@@ -66,6 +66,19 @@ pub fn status_line(value: &Value) -> Option<StatusLine> {
     serde_json::from_value(value.clone()).ok()
 }
 
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Updated,
+    Failed,
+    Uncertain,
+}
+/// The session's latest conversion of a version 1 file. `id` grows with each new result.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Migration {
+    pub id: u32,
+    pub outcome: Outcome,
+}
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Warning {
     pub section: &'static str,
@@ -87,6 +100,7 @@ pub struct Snapshot {
     /// Defaults merged with valid, conflict-free overrides, one list per registry action.
     pub effective_keybindings: Value,
     pub keybinding_issues: Vec<keybindings::Issue>,
+    pub migration: Option<Migration>,
 }
 pub enum Change {
     /// A user-chosen language tag (validated and canonicalised here).
@@ -137,6 +151,8 @@ enum Disk {
 struct Observed {
     revision: String,
     disk: Disk,
+    /// A valid version 1 file. `disk` holds its converted sections.
+    v1: bool,
 }
 
 /// Top-level object that refuses duplicate keys.
@@ -164,30 +180,69 @@ impl<'de> Deserialize<'de> for Top {
     }
 }
 
-fn parse(bytes: &[u8]) -> Disk {
+/// Renames the saved names that changed after version 1. Other data stays as saved.
+fn convert_v1(map: &mut Map<String, Value>) {
+    if let Some(section) = map.get_mut("status_line").and_then(Value::as_object_mut)
+        && section.len() == 3
+        && ["generate_ready", "review_ready", "chat_ready"]
+            .iter()
+            .all(|key| section.get(*key).is_some_and(Value::is_boolean))
+        && let Some(value) = section.remove("review_ready")
+    {
+        section.insert("paragraph_review_ready".into(), value);
+    }
+    if map.get("keybindings").and_then(valid_keybindings).is_some()
+        && let Some(section) = map.get_mut("keybindings").and_then(Value::as_object_mut)
+        && let Some(value) = section.remove("ai.activity.open")
+    {
+        // If both names are saved, the new one wins.
+        section.entry("activities.open").or_insert(value);
+    }
+}
+/// The file's contents, and whether it is a valid version 1 file (already converted here).
+fn parse(bytes: &[u8]) -> (Disk, bool) {
     if bytes.len() > MAX_BYTES {
-        return Disk::Invalid;
+        return (Disk::Invalid, false);
     }
     let Ok(Top(items)) = serde_json::from_slice::<Top>(bytes) else {
-        return Disk::Invalid;
+        return (Disk::Invalid, false);
     };
     let version = items.iter().find(|(k, _)| k == "schema_version");
-    match version.map(|(_, v)| v.as_u64()) {
-        Some(Some(1)) => {}
-        Some(Some(n)) if n > 1 => return Disk::Newer,
-        _ => return Disk::Invalid,
-    }
+    let v1 = match version.map(|(_, v)| v.as_u64()) {
+        Some(Some(1)) => true,
+        Some(Some(2)) => false,
+        Some(Some(n)) if n > 2 => return (Disk::Newer, false),
+        _ => return (Disk::Invalid, false),
+    };
     let mut map = Map::new();
     for (k, v) in items {
         if k == "schema_version" {
             continue;
         }
         if !SECTIONS.contains(&k.as_str()) {
-            return Disk::Invalid;
+            return (Disk::Invalid, false);
         }
         map.insert(k, v);
     }
-    Disk::Valid(map)
+    if v1 {
+        convert_v1(&mut map);
+    }
+    (Disk::Valid(map), v1)
+}
+fn encode(map: Map<String, Value>) -> Result<Vec<u8>, Error> {
+    let mut object = Map::new();
+    object.insert("schema_version".into(), json!(2));
+    object.extend(map);
+    let object = Value::Object(object);
+    let mut bytes = serde_json::to_vec_pretty(&object).map_err(|_| Error::Invalid)?;
+    bytes.push(b'\n');
+    if bytes.len() > MAX_BYTES {
+        bytes = serde_json::to_vec(&object).map_err(|_| Error::Invalid)?;
+    }
+    if bytes.len() > MAX_BYTES {
+        return Err(Error::Invalid);
+    }
+    Ok(bytes)
 }
 fn valid_writing(v: &Value) -> Option<String> {
     let object = v.as_object().filter(|o| o.len() == 1)?;
@@ -207,7 +262,7 @@ fn revision(bytes: &[u8]) -> String {
         .map(|b| format!("{b:02x}"))
         .collect()
 }
-fn snapshot_of(r: &Observed) -> Snapshot {
+fn snapshot_of(r: &Observed, migration: Option<Migration>) -> Snapshot {
     let warn = |section, code| Warning { section, code };
     let mut s = Snapshot {
         revision: r.revision.clone(),
@@ -221,6 +276,7 @@ fn snapshot_of(r: &Observed) -> Snapshot {
         keybindings: json!({}),
         effective_keybindings: Value::Null,
         keybinding_issues: Vec::new(),
+        migration,
     };
     let mut overrides = Map::new();
     match &r.disk {
@@ -283,13 +339,23 @@ fn snapshot_of(r: &Observed) -> Snapshot {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Fault {
     None,
+    Backup,
+    /// Another program replaces the file after the backup.
+    ExternalEdit(&'static str),
     BeforeRename,
     AfterRename,
 }
 struct Inner {
     uncertain: bool,
+    migration: Option<Migration>,
     #[cfg(test)]
     fault: Fault,
+}
+impl Inner {
+    fn record(&mut self, outcome: Outcome) {
+        let id = self.migration.map_or(1, |m| m.id + 1);
+        self.migration = Some(Migration { id, outcome });
+    }
 }
 pub struct Store {
     dir: PathBuf,
@@ -302,6 +368,7 @@ impl Store {
             dir,
             inner: Mutex::new(Inner {
                 uncertain: false,
+                migration: None,
                 #[cfg(test)]
                 fault: Fault::None,
             }),
@@ -316,10 +383,12 @@ impl Store {
         let missing = || Observed {
             revision: "missing".into(),
             disk: Disk::Missing,
+            v1: false,
         };
         let unsafe_ = || Observed {
             revision: "unsafe".into(),
             disk: Disk::Unsafe,
+            v1: false,
         };
         match std::fs::symlink_metadata(&self.dir) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return missing(),
@@ -345,9 +414,11 @@ impl Store {
         {
             return unsafe_();
         }
+        let (disk, v1) = parse(&bytes);
         Observed {
             revision: revision(&bytes),
-            disk: parse(&bytes),
+            disk,
+            v1,
         }
     }
 
@@ -355,7 +426,25 @@ impl Store {
     pub fn snapshot(&self) -> Snapshot {
         let mut inner = self.inner.lock().expect("settings state poisoned");
         inner.uncertain = false;
-        snapshot_of(&self.read())
+        snapshot_of(&self.read(), inner.migration)
+    }
+
+    /// Converts a valid version 1 file at startup. `None` means there was nothing to convert.
+    /// After a failure, the converted settings still apply and the next save tries again.
+    pub fn migrate(&self) -> Option<Result<(), Error>> {
+        let mut inner = self.inner.lock().expect("settings state poisoned");
+        let current = self.read();
+        let Disk::Valid(map) = &current.disk else {
+            return None;
+        };
+        if !current.v1 {
+            return None;
+        }
+        let result = self.write(&mut inner, &current, map.clone());
+        if result.is_err_and(|e| e != Error::Uncertain) {
+            inner.record(Outcome::Failed);
+        }
+        Some(result)
     }
 
     pub fn update(&self, expected: &str, change: Change) -> Result<Snapshot, Error> {
@@ -402,7 +491,7 @@ impl Store {
             Change::InitWriting(preferred) => {
                 // Any saved section, even an invalid one, is the user's data: never replace it.
                 if map.contains_key("writing") {
-                    return Ok(snapshot_of(&current));
+                    return Ok(snapshot_of(&current, inner.migration));
                 }
                 let tag = preferred
                     .iter()
@@ -428,18 +517,41 @@ impl Store {
                 map.insert("keybindings".into(), Value::Object(next));
             }
         }
-        let mut object = Map::new();
-        object.insert("schema_version".into(), json!(1));
-        object.extend(map);
-        let mut bytes =
-            serde_json::to_vec_pretty(&Value::Object(object)).map_err(|_| Error::Invalid)?;
-        bytes.push(b'\n');
-        if bytes.len() > MAX_BYTES {
-            return Err(Error::Invalid);
-        }
-        self.publish(&mut inner, &bytes)?;
+        self.write(&mut inner, &current, map)?;
         // Read back what is on disk; memory never runs ahead of a confirmed publication.
-        Ok(snapshot_of(&self.read()))
+        Ok(snapshot_of(&self.read(), inner.migration))
+    }
+
+    /// Every save ends here, so a version 1 file is never replaced without a backup.
+    fn write(
+        &self,
+        inner: &mut Inner,
+        current: &Observed,
+        map: Map<String, Value>,
+    ) -> Result<(), Error> {
+        let bytes = encode(map)?;
+        if !current.v1 {
+            return self.publish(inner, &bytes);
+        }
+        #[cfg(test)]
+        if inner.fault == Fault::Backup {
+            return Err(Error::Unavailable);
+        }
+        self.backup()?;
+        #[cfg(test)]
+        if let Fault::ExternalEdit(text) = inner.fault {
+            std::fs::write(self.dir.join(FILE), text).expect("external edit");
+        }
+        if self.read().revision != current.revision {
+            return Err(Error::Conflict);
+        }
+        let result = self.publish(inner, &bytes);
+        match result {
+            Ok(()) => inner.record(Outcome::Updated),
+            Err(Error::Uncertain) => inner.record(Outcome::Uncertain),
+            Err(_) => {}
+        }
+        result
     }
 
     fn open_for_write(&self) -> Result<PrivateDir, Error> {
