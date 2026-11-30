@@ -45,18 +45,13 @@ export function windowAction(
 }
 
 function openWindow(): Window | null {
-  const left = Math.round(window.screenX + (window.outerWidth - WIDTH) / 2),
-    top = Math.max(
-      0,
-      Math.round(window.screenY + (window.outerHeight - HEIGHT) / 2),
-    );
   try {
     return (
       // Tauri denies an empty URL before main.rs sees it; the native window needs about:blank.
       window.open(
         "about:blank",
         "activities",
-        `popup,width=${WIDTH},height=${HEIGHT},left=${left},top=${top}`,
+        `popup,width=${WIDTH},height=${HEIGHT}`,
       ) ?? null
     );
   } catch {

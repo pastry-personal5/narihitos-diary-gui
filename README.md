@@ -27,7 +27,7 @@ Your diary stays local-first, with export to iCloud or Notion when configured. A
 - Edit durable diary entries with autosave and recovery safeguards.
 - Import recordings and text snippets, then draft from the material you select.
 - Use configurable AI Agents for chat, draft generation and paragraph-level suggestions; accept or reject every proposed change.
-- Follow every background job in **Activities** (Shift+Command+A): AI work, Illustrated photos, exports and imports, with queue positions, Cancel, Open and results.
+- Follow every background job in **Activities** (Shift+Command+A): AI work, Illustrated photos, exports and imports, with queue positions, Cancel, Open and results. The window opens at the top-left of the main display’s usable area.
 - Organize work by date, recover interrupted source moves, and export finished entries to iCloud or Notion when configured. Upload a published Illustrated diary to its own Notion day page with text and resized JPEG photos.
 
 - [User guide](docs/user-guide.md): installation, workflows, recovery and current limits

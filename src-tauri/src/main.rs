@@ -83,12 +83,23 @@ fn build_main_window(app: &tauri::App) -> tauri::Result<()> {
             if url.as_str() != "about:blank" || handle.get_webview_window(ACTIVITIES).is_some() {
                 return NewWindowResponse::Deny;
             }
-            match WebviewWindowBuilder::new(&handle, ACTIVITIES, WebviewUrl::External(url))
+            let builder = WebviewWindowBuilder::new(&handle, ACTIVITIES, WebviewUrl::External(url))
                 .window_features(features)
                 .title("Activities")
-                .min_inner_size(480.0, 320.0)
-                .build()
-            {
+                .min_inner_size(480.0, 320.0);
+            let monitor = handle
+                .get_webview_window("main")
+                .and_then(|main| main.current_monitor().ok().flatten());
+            let builder = if let Some(monitor) = monitor {
+                let origin = monitor
+                    .work_area()
+                    .position
+                    .to_logical::<f64>(monitor.scale_factor());
+                builder.position(origin.x, origin.y)
+            } else {
+                builder
+            };
+            match builder.build() {
                 Ok(window) => NewWindowResponse::Create { window },
                 Err(_) => NewWindowResponse::Deny,
             }

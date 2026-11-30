@@ -26,8 +26,11 @@ it("opens one native window, focuses it again, and falls back inline", () => {
   expect(result.current[0]).toBeUndefined();
   act(() => result.current[1](true));
   expect(result.current[0]).toBe(host);
-  expect(open.mock.calls[0][0]).toBe("about:blank");
-  expect(open.mock.calls[0][2]).toMatch(/width=1200,height=900/);
+  expect(open).toHaveBeenCalledWith(
+    "about:blank",
+    "activities",
+    "popup,width=1200,height=900",
+  );
   act(() => result.current[1](true));
   expect(open).toHaveBeenCalledTimes(1);
   expect(focus).toHaveBeenCalled();
