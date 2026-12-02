@@ -4,6 +4,8 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-12-01 — Owner — Added [Tabbed Editor tab titles](milestone-48-gui-enhancements-architecture.md#tabbed-editor-tab-titles) to the P1-M48 plan. Each tab box contains the title and a close button that appears on hover. Long titles use a middle ellipsis.
+
 - 2026-12-01 — Agent — Completed [P1-M45](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md#verification-record) with a standalone package, Diary integration proof and a refreshed ordinary release server.
 
 - 2026-12-01 — Owner — Requested completion of [P1-M45](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md) while M64 is active.
