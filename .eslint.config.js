@@ -4,7 +4,12 @@ import hooks from "eslint-plugin-react-hooks";
 import refresh from "eslint-plugin-react-refresh";
 export default tseslint.config(
   {
-    ignores: ["dist/**", "src-tauri/target/**", "src-tauri/gen/**"],
+    ignores: [
+      "dist/**",
+      "src-tauri/target/**",
+      "src-tauri/gen/**",
+      "vendor/**",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

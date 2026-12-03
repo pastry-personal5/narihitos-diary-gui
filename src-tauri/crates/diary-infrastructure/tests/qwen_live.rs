@@ -8,11 +8,11 @@
 //! is only passed as `QWEN_HOME`; no settings or login file is read or copied. The adapter fails a run whose
 //! `system.init` reports another model, so a silently replaced pin is reported, never accepted.
 
-use agent_connectors::Provider;
 use diary_application::agent::*;
 use diary_domain::authentic::DiaryDate;
 mod support;
 use diary_infrastructure::agent::{
+    cli::Cli,
     engine::Adapter,
     profiles::{Entry, ProfileTable},
 };
@@ -37,10 +37,12 @@ fn adapter() -> Option<(Adapter, tempfile::TempDir)> {
         alias: "live".into(),
         kind: AgentKind::Qwen,
         home: Some(home),
-        executable: None,
+        // Claude schema and literal input need the qualified 2.1.334 binary; Qwen needs the
+        // literal-input build. Both are selected by this override, like GU's profile setting.
+        executable: std::env::var_os("DIARY_QWEN_LIVE_EXECUTABLE").map(PathBuf::from),
     }]));
     let host = support::live_host(root.path());
-    let adapter = Adapter::cli(table, host, Provider::Qwen);
+    let adapter = Adapter::cli(table, host, Cli::Qwen);
     Some((adapter, root))
 }
 fn handle() -> ProfileHandle {
@@ -76,8 +78,10 @@ fn request(chat: bool) -> AgentRequest {
     AgentRequest::new(handle(), Locale::parse("en").unwrap(), mode)
 }
 fn cli_version() -> String {
-    let o = std::process::Command::new("qwen")
+    let exe = std::env::var_os("DIARY_QWEN_LIVE_EXECUTABLE").unwrap_or("qwen".into());
+    let o = std::process::Command::new(exe)
         .arg("--version")
+        .env("QWEN_ALT_AI_LITERAL_INPUT", "1")
         .output()
         .unwrap();
     String::from_utf8_lossy(&o.stdout).trim().to_owned()
@@ -129,7 +133,7 @@ fn live_chat() {
     }
 }
 
-/// Cancel as soon as the agent reports it is waiting; no run directory or process may remain.
+/// Cancel at the first output, mid-turn; no run directory or process may remain.
 #[test]
 #[ignore = "uses the local Qwen endpoint; set DIARY_QWEN_LIVE=1"]
 fn live_cancel() {
@@ -140,7 +144,7 @@ fn live_cancel() {
     struct Cancel<'a>(&'a Run);
     impl EventSink for Cancel<'_> {
         fn event(&mut self, e: AgentEvent) {
-            if e == AgentEvent::Phase(Phase::WaitingForOutput) {
+            if e == AgentEvent::Phase(Phase::ReceivingOutput) {
                 self.0.request_cancel();
             }
         }
@@ -150,4 +154,28 @@ fn live_cancel() {
     eprintln!("cancel result {r:?} after {:?}", t.elapsed());
     assert_eq!(r, Err(AgentErrorCode::Cancelled.into()));
     assert_eq!(leftovers(root.path()), 0);
+}
+
+/// Illustrated through the schema route; one real turn.
+#[test]
+#[ignore = ""]
+fn live_illustrated() {
+    let Some((adapter, _root)) = adapter() else {
+        return;
+    };
+    let request = AgentRequest::new(
+        handle(),
+        Locale::parse("en").unwrap(),
+        Mode::Illustrated(diary_application::illustrated::Packet {
+            body: "I drank a cup of tea in the morning, then walked to the river.".into(),
+            date: DiaryDate::from_ymd(2026, 11, 6).unwrap(),
+            settings: Default::default(),
+            max_photos: 2,
+        }),
+    );
+    let t = Instant::now();
+    match adapter.run(request, &mut Sink(vec![]), &CancelToken::default()) {
+        Ok(AgentOutput::Illustrated(_)) => eprintln!("illustrated ok in {:?}", t.elapsed()),
+        other => panic!("illustrated failed: {other:?}"),
+    }
 }

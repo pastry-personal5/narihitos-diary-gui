@@ -1,5 +1,6 @@
-//! One lifecycle matrix over every CLI kind against the `fake_cli` example, run through the
-//! registry. A new agent needs a fake scenario set and one registry entry, nothing here.
+//! One lifecycle matrix over every CLI kind against the `fake_agent` example, run through the
+//! registry and the real `alt-ai` client. A new agent needs a fake scenario set and one registry
+//! entry, nothing here.
 mod support;
 use diary_application::agent::*;
 use diary_application::diagnostics::{Diagnostics, Record};
@@ -28,7 +29,7 @@ fn fake() -> PathBuf {
         .unwrap()
         .parent()
         .unwrap()
-        .join("examples/fake_cli")
+        .join("examples/fake_agent")
 }
 fn limits() -> Limits {
     Limits {
@@ -241,14 +242,18 @@ fn failure_scenarios_map_to_the_allowlist() {
         for (scenario, want) in [
             ("unauthorized", AgentErrorCode::Unavailable),
             ("ratelimit", AgentErrorCode::RateLimited),
-            ("context", AgentErrorCode::Context),
             ("otherfail", AgentErrorCode::Failed),
-            ("silent-exec", AgentErrorCode::Timeout),
+            ("silent", AgentErrorCode::Timeout),
         ] {
+            // Headless Qwen reports no auth or rate-limit terminal; both fail generically.
+            let want = match (r.kind, scenario) {
+                (AgentKind::Qwen, "unauthorized" | "ratelimit") => continue,
+                _ => want,
+            };
             r.set(scenario);
             assert_eq!(r.code(r.chat()), want, "{:?} {scenario}", r.kind);
         }
-        for scenario in ["malformed", "fenced"] {
+        for scenario in ["malformed", "flood"] {
             r.set(scenario);
             assert_eq!(
                 r.code(r.generate()),
@@ -265,6 +270,10 @@ fn failure_scenarios_map_to_the_allowlist() {
 fn errors_carry_no_content() {
     each(|r| {
         for scenario in ["unauthorized", "otherfail", "malformed"] {
+            // Headless Qwen has no login failure, so this scenario would succeed.
+            if r.kind == AgentKind::Qwen && scenario == "unauthorized" {
+                continue;
+            }
             r.set(scenario);
             let dump = format!("{:?}", r.run(r.generate()).0);
             for needle in [SECRET, "Tea was nice", "401"] {
@@ -277,7 +286,7 @@ fn errors_carry_no_content() {
 #[test]
 fn cancel_token_stops_a_running_agent() {
     each(|r| {
-        r.set("silent-exec");
+        r.set("silent");
         let cancel = CancelToken::default();
         let run = Run::from(cancel.clone());
         let result = std::thread::scope(|s| {
@@ -300,7 +309,7 @@ fn cancel_token_stops_a_running_agent() {
 #[test]
 fn shutdown_and_lease_end_behave_alike() {
     each(|r| {
-        r.set("silent-exec");
+        r.set("silent");
         let result = std::thread::scope(|s| {
             s.spawn(|| {
                 std::thread::sleep(Duration::from_millis(500));
@@ -390,6 +399,7 @@ fn generation_mode_lifecycle_matrix_all_four_kinds() {
             matches!(r.run(r.generate()).0, Ok(AgentOutput::Candidate(_))),
             "{kind:?}"
         );
+        let apple = kind == AgentKind::AppleFoundationModels;
         for (scenario, want) in [
             ("context", AgentErrorCode::Context),
             ("ratelimit", AgentErrorCode::RateLimited),
@@ -397,13 +407,23 @@ fn generation_mode_lifecycle_matrix_all_four_kinds() {
             ("otherfail", AgentErrorCode::Failed),
             ("malformed", AgentErrorCode::InvalidOutput),
             ("flood", AgentErrorCode::InvalidOutput),
-            ("silent-exec", AgentErrorCode::Timeout),
+            ("silent", AgentErrorCode::Timeout),
         ] {
-            r.set(scenario);
+            // `alt-ai` has no context-window outcome, and headless Qwen has no auth or rate-limit one.
+            if (!apple && scenario == "context")
+                || (kind == AgentKind::Qwen && matches!(scenario, "ratelimit" | "unauthorized"))
+            {
+                continue;
+            }
+            r.set(if apple && scenario == "silent" {
+                "silent-exec"
+            } else {
+                scenario
+            });
             let (result, _) = r.run(r.generate());
             assert_eq!(result.unwrap_err().0, want, "{kind:?} {scenario}");
         }
-        r.set("late");
+        r.set(if apple { "late" } else { "silent" });
         let owner = Run::new();
         let token = owner.token();
         let result = std::thread::scope(|scope| {

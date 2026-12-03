@@ -29,7 +29,7 @@ fn fake() -> PathBuf {
         .unwrap()
         .parent()
         .unwrap()
-        .join("examples/fake_cli")
+        .join("examples/fake_agent")
 }
 fn limits() -> Limits {
     Limits {
@@ -108,7 +108,7 @@ fn real_log_files_hold_typed_agent_lines_and_no_content() {
         agents.check(&h); // ready (info)
         set(k, "unauthorized");
         let _ = agents.run(request(k), &mut Sink, &CancelToken::default()); // failed
-        set(k, "silent-exec");
+        set(k, "silent");
         let cancel = CancelToken::default();
         let run = Run::from(cancel.clone());
         std::thread::scope(|s| {
@@ -128,7 +128,8 @@ fn real_log_files_hold_typed_agent_lines_and_no_content() {
         session: OpaqueId::parse(&"b".repeat(32)),
         job: OpaqueId::parse(&"c".repeat(32)),
     };
-    for (scenario, cap) in [("malformed", 4), ("illustrated", 1)] {
+    // Both replies satisfy the schema, so GU's own validator records the rule.
+    for (scenario, cap) in [("illustrated", 1), ("illustrated", 1)] {
         set(AgentKind::Codex, scenario);
         let request = AgentRequest::new(
             ProfileHandle {
@@ -185,7 +186,7 @@ fn real_log_files_hold_typed_agent_lines_and_no_content() {
         "unexpected status 401",
         "Unauthorized",
         work_str.as_str(),
-        "fake_cli",
+        "fake_agent",
         "home-",
         "scenario",
         "CODEX_HOME",
@@ -232,7 +233,7 @@ fn real_log_files_hold_typed_agent_lines_and_no_content() {
         for (line, expected) in traced
             .lines
             .iter()
-            .zip([ValidationRule::JsonSyntax, ValidationRule::GroupCount])
+            .zip([ValidationRule::GroupCount, ValidationRule::GroupCount])
         {
             let record = parse_line(line).unwrap().record;
             assert_eq!(record.trace, context.trace);

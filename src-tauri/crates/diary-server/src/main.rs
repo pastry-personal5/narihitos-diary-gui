@@ -453,6 +453,8 @@ async fn run() -> Result<(), &'static str> {
     // until the image supervisor has reaped children and removed render staging.
     adapter.shutdown();
     state.shutdown();
+    let agents = adapter.clone();
+    let _ = tokio::task::spawn_blocking(move || agents.close()).await;
     let drained = tokio::task::spawn_blocking(move || images.shutdown_and_wait()).await;
     state.drain_illustrated().await;
     sweeper.abort();

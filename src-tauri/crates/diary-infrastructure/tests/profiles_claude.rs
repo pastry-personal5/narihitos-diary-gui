@@ -10,14 +10,14 @@ use diary_infrastructure::agent::{
 use std::sync::Arc;
 
 fn service(home: &std::path::Path, login: &str) -> ProfileService {
-    std::fs::write(home.join("login"), login).unwrap();
+    std::fs::write(home.join("scenario"), login).unwrap();
     let exe = std::env::current_exe()
         .unwrap()
         .parent()
         .unwrap()
         .parent()
         .unwrap()
-        .join("examples/fake_cli");
+        .join("examples/fake_agent");
     let table = Arc::new(ProfileTable::from_entries(vec![Entry {
         alias: "c".into(),
         kind: AgentKind::Claude,
@@ -42,7 +42,7 @@ fn claude_profile_reports_real_status_and_capability() {
     assert!(s.check("nope").is_none());
 
     let dir = tempfile::tempdir().unwrap();
-    let s = service(dir.path(), "none");
+    let s = service(dir.path(), "unauthorized");
     assert_eq!(
         s.check("c").unwrap().status,
         Some(ProfileStatus::Unauthenticated)

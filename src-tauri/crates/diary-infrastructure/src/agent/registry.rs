@@ -1,10 +1,10 @@
 //! The one `AgentRunner` the rest of the code holds: dispatches on `profile.kind` to the registered
 //! adapters, shares one `Host` (cancel/shutdown/busy) and one set of prompt assets.
+use super::cli::Cli as Provider;
 use super::{
     apple::AppleAdapter, engine::Adapter, host::Host, profiles::ProfileTable,
     prompts::EmbeddedPromptCatalog,
 };
-use agent_connectors::Provider;
 use diary_application::agent::*;
 use std::sync::Arc;
 
@@ -55,6 +55,11 @@ impl Agents {
     }
     pub fn shutdown(&self) {
         self.host.shutdown();
+    }
+    /// Shuts down, waits for runs to return and drops the `alt-ai` client so no connector
+    /// process outlives the server. Blocking: call from `spawn_blocking`.
+    pub fn close(&self) {
+        self.host.close();
     }
     pub fn cancel_all(&self) {
         self.host.cancel_all();

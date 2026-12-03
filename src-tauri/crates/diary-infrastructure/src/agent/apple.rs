@@ -319,9 +319,9 @@ impl AppleStream {
             None => Err(AgentErrorCode::InvalidOutput.into()),
         }
     }
-    pub(super) fn collect(&mut self) -> agent_connectors::Output {
+    pub(super) fn collect(&mut self) -> super::engine::Output {
         let text = self.result.take().expect("concluded with a result");
-        agent_connectors::Output {
+        super::engine::Output {
             bytes: text.into_bytes(),
             // Generation uses guided output; the validator still checks every field.
             structured: Some(true),

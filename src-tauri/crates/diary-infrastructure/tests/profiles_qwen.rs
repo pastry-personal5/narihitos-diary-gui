@@ -16,7 +16,7 @@ fn service(home: Option<&std::path::Path>) -> ProfileService {
         .unwrap()
         .parent()
         .unwrap()
-        .join("examples/fake_cli");
+        .join("examples/fake_agent");
     let root = tempfile::tempdir().unwrap().keep();
     let table = Arc::new(ProfileTable::from_entries(vec![Entry {
         alias: "q".into(),
@@ -41,7 +41,8 @@ fn qwen_profile_reports_real_status_and_capability() {
     assert_eq!(s.list()[0].status, Some(ProfileStatus::Ready));
     assert!(s.check("nope").is_none());
 
-    std::fs::write(dir.path().join("version"), "0.27.0").unwrap();
+    // The stock CLI, not the qualified literal-input build.
+    std::fs::write(dir.path().join("scenario"), "stock").unwrap();
     let s = service(Some(dir.path()));
     assert_eq!(
         s.check("q").unwrap().status,

@@ -70,6 +70,19 @@ describe("scaffold assembly", () => {
     }
   });
 
+  it("builds the vendored alt-ai archive as a dependency, not a member", () => {
+    expect(metadata.workspace_members.some((id) => id.includes("alt-ai"))).toBe(
+      false,
+    );
+    // Cargo makes path dependencies inside the workspace directory members even when
+    // excluded, so the archive is vendored outside `src-tauri`.
+    const infrastructure = readFileSync(
+      "src-tauri/crates/diary-infrastructure/Cargo.toml",
+      "utf8",
+    );
+    expect(infrastructure).toContain('path = "../../../vendor/alt-ai-1.1.0"');
+  });
+
   it("keeps the standalone connector and workspace on the release version", () => {
     const app = JSON.parse(readFileSync("package.json", "utf8"));
     for (const pkg of metadata.packages) expect(pkg.version).toBe(app.version);

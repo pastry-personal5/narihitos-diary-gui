@@ -31,6 +31,28 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "ahash",
+    "version": "0.8.15",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/ahash/0.8.15/download",
+    "features": ["default", "getrandom", "runtime-rng", "serde", "std"],
+    "authors": ["Tom Kaitchuck <Tom.Kaitchuck@gmail.com>"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/0444c6991eead6822f7b9102e654448d51624431119546492e8b231db42c48bb.txt",
+        "sha256": "0444c6991eead6822f7b9102e654448d51624431119546492e8b231db42c48bb"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "aho-corasick",
     "version": "1.1.5",
     "license": "Unlicense OR MIT",
@@ -90,6 +112,28 @@
       }
     ],
     "selected_licenses": ["BSD-3-Clause"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "allocator-api2",
+    "version": "0.2.22",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/allocator-api2/0.2.22/download",
+    "features": ["alloc"],
+    "authors": ["Zakarum <zaq.dev@icloud.com>"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/20fe7b00e904ed690e3b9fd6073784d3fc428141dbd10b81c01fd143d0797f58.txt",
+        "sha256": "20fe7b00e904ed690e3b9fd6073784d3fc428141dbd10b81c01fd143d0797f58"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/36516aefdc84c5d5a1e7485425913a22dbda69eb1930c5e84d6ae4972b5194b9.txt",
+        "sha256": "36516aefdc84c5d5a1e7485425913a22dbda69eb1930c5e84d6ae4972b5194b9"
+      }
+    ],
+    "selected_licenses": ["MIT"]
   },
   {
     "ecosystem": "cargo",
@@ -470,6 +514,23 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "borrow-or-share",
+    "version": "0.2.4",
+    "license": "MIT-0",
+    "source_archive": "https://crates.io/api/v1/crates/borrow-or-share/0.2.4/download",
+    "features": ["alloc"],
+    "authors": ["Scallop Ye <yescallop@gmail.com>"],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/010492e490b92ec85db01daad2a290ea5959f29314a1c4ff25e7a172e223abf9.txt",
+        "sha256": "010492e490b92ec85db01daad2a290ea5959f29314a1c4ff25e7a172e223abf9"
+      }
+    ],
+    "selected_licenses": ["MIT-0"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "brotli",
     "version": "9.1.1",
     "license": "BSD-3-Clause AND MIT",
@@ -553,6 +614,31 @@
         "original_name": "LICENSE-MIT",
         "file": "licenses/65f94e99ddaf4f5d1782a6dae23f35d4293a9a01444a13135a6887017d353cee.txt",
         "sha256": "65f94e99ddaf4f5d1782a6dae23f35d4293a9a01444a13135a6887017d353cee"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "bytecount",
+    "version": "0.6.9",
+    "license": "Apache-2.0/MIT",
+    "source_archive": "https://crates.io/api/v1/crates/bytecount/0.6.9/download",
+    "features": ["runtime-dispatch-simd"],
+    "authors": [
+      "Andre Bogus <bogusandre@gmail.de>",
+      "Joshua Landau <joshua@landau.ws>"
+    ],
+    "notices": [
+      {
+        "original_name": "LICENSE.Apache2",
+        "file": "licenses/b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1.txt",
+        "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+      },
+      {
+        "original_name": "LICENSE.MIT",
+        "file": "licenses/a5dea80c1f383cb5f80a6bb0da5e55a2beb9f24adb123ce6300af2cbaaa3bf65.txt",
+        "sha256": "a5dea80c1f383cb5f80a6bb0da5e55a2beb9f24adb123ce6300af2cbaaa3bf65"
       }
     ],
     "selected_licenses": ["MIT"]
@@ -1310,6 +1396,23 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "data-encoding",
+    "version": "2.11.1",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/data-encoding/2.11.1/download",
+    "features": ["alloc", "default", "std"],
+    "authors": [],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/b68ad1a3367b825447089e1f8d6829b97f47a89eb78d2f4ebaef4672f5606186.txt",
+        "sha256": "b68ad1a3367b825447089e1f8d6829b97f47a89eb78d2f4ebaef4672f5606186"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "dbus",
     "version": "0.9.12",
     "license": "Apache-2.0/MIT",
@@ -1745,6 +1848,28 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "email_address",
+    "version": "0.2.10",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/email_address/0.2.10/download",
+    "features": ["alloc", "default", "serde", "serde_support", "std"],
+    "authors": [],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4.txt",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/d7750dc93743ed53763ec9be90d033678ff07fb7ddca8486b75d0457ffa9b46c.txt",
+        "sha256": "d7750dc93743ed53763ec9be90d033678ff07fb7ddca8486b75d0457ffa9b46c"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "embed-resource",
     "version": "3.0.12",
     "license": "MIT",
@@ -1929,6 +2054,27 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "fancy-regex",
+    "version": "0.18.0",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/fancy-regex/0.18.0/download",
+    "features": ["default", "perf", "std", "unicode", "variable-lookbehinds"],
+    "authors": [
+      "Raph Levien <raph@google.com>",
+      "Robin Stocker <robin@nibor.org>",
+      "Keith Hall <keith.hall@available.systems>"
+    ],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/3bc70e239e91272782006c638fc0452a714d384224f11f0923036b7be07cf9b5.txt",
+        "sha256": "3bc70e239e91272782006c638fc0452a714d384224f11f0923036b7be07cf9b5"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "fastrand",
     "version": "2.5.0",
     "license": "Apache-2.0 OR MIT",
@@ -2042,6 +2188,23 @@
         "original_name": "LICENSE-MIT",
         "file": "licenses/025436edff4cfcdde17a5811fdea78892d8482efd1abdec5a17872d07a4f2112.txt",
         "sha256": "025436edff4cfcdde17a5811fdea78892d8482efd1abdec5a17872d07a4f2112"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "fluent-uri",
+    "version": "0.4.1",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/fluent-uri/0.4.1/download",
+    "features": ["alloc", "default", "impl-error", "serde", "std"],
+    "authors": ["Scallop Ye <yescallop@gmail.com>"],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/9fa38f610a00115dd1f612bdd3559e3b381ea579538b6ff25a5899da250a5fce.txt",
+        "sha256": "9fa38f610a00115dd1f612bdd3559e3b381ea579538b6ff25a5899da250a5fce"
       }
     ],
     "selected_licenses": ["MIT"]
@@ -2213,6 +2376,28 @@
         "original_name": "LICENSE-MIT",
         "file": "licenses/20c7855c364d57ea4c97889a5e8d98470a9952dade37bd9248b9a54431670e5e.txt",
         "sha256": "20c7855c364d57ea4c97889a5e8d98470a9952dade37bd9248b9a54431670e5e"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "fraction",
+    "version": "0.15.4",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/fraction/0.15.4/download",
+    "features": ["lazy_static", "with-bigint"],
+    "authors": ["dnsl48 <dnsl48@gmail.com>"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt",
+        "sha256": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
       }
     ],
     "selected_licenses": ["MIT"]
@@ -2583,7 +2768,7 @@
     "version": "0.3.4",
     "license": "MIT OR Apache-2.0",
     "source_archive": "https://crates.io/api/v1/crates/getrandom/0.3.4/download",
-    "features": [],
+    "features": ["wasm_js"],
     "authors": ["The Rand Project Developers"],
     "notices": [
       {
@@ -2605,7 +2790,7 @@
     "version": "0.4.3",
     "license": "MIT OR Apache-2.0",
     "source_archive": "https://crates.io/api/v1/crates/getrandom/0.4.3/download",
-    "features": [],
+    "features": ["wasm_js"],
     "authors": ["The Rand Project Developers"],
     "notices": [
       {
@@ -2839,6 +3024,35 @@
     "license": "MIT OR Apache-2.0",
     "source_archive": "https://crates.io/api/v1/crates/hashbrown/0.12.3/download",
     "features": ["raw"],
+    "authors": ["Amanieu d'Antras <amanieu@gmail.com>"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2.txt",
+        "sha256": "ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "hashbrown",
+    "version": "0.16.1",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/hashbrown/0.16.1/download",
+    "features": [
+      "allocator-api2",
+      "default",
+      "default-hasher",
+      "equivalent",
+      "inline-more",
+      "raw-entry"
+    ],
     "authors": ["Amanieu d'Antras <amanieu@gmail.com>"],
     "notices": [
       {
@@ -3392,7 +3606,7 @@
     "version": "1.1.0",
     "license": "MIT OR Apache-2.0",
     "source_archive": "https://crates.io/api/v1/crates/idna/1.1.0/download",
-    "features": ["alloc", "compiled_data", "std"],
+    "features": ["alloc", "compiled_data", "default", "std"],
     "authors": ["The rust-url developers"],
     "notices": [
       {
@@ -3923,6 +4137,41 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "jsonschema",
+    "version": "0.46.10",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/jsonschema/0.46.10/download",
+    "features": [],
+    "authors": ["Dmitry Dygalo <dmitry@dygalo.dev>"],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038.txt",
+        "sha256": "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "jsonschema-regex",
+    "version": "0.46.10",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/jsonschema-regex/0.46.10/download",
+    "features": [],
+    "authors": ["Dmitry Dygalo <dmitry@dygalo.dev>"],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038.txt",
+        "sha256": "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038",
+        "source_url": "https://raw.githubusercontent.com/Stranger6667/jsonschema/ecaeceac2340908a8fbf71404442296bd1536520/LICENSE"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "keyboard-types",
     "version": "0.8.3",
     "license": "MIT OR Apache-2.0",
@@ -3976,6 +4225,28 @@
         "original_name": "LICENSE",
         "file": "licenses/9dc7535841863372cb757676c5acd69c010572a85df23d3467d6bb3cc2829e84.txt",
         "sha256": "9dc7535841863372cb757676c5acd69c010572a85df23d3467d6bb3cc2829e84"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "lazy_static",
+    "version": "1.5.1",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/lazy_static/1.5.1/download",
+    "features": [],
+    "authors": ["Marvin L\u00f6bel <loebel.marvin@gmail.com>"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt",
+        "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
       }
     ],
     "selected_licenses": ["MIT"]
@@ -4317,6 +4588,28 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "micromap",
+    "version": "0.3.0",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/micromap/0.3.0/download",
+    "features": ["default"],
+    "authors": [],
+    "notices": [
+      {
+        "original_name": "LICENSE.txt",
+        "file": "licenses/9387c2d197e2370a740ca457dae1662c56de56b811ee4862024343961307f9bf.txt",
+        "sha256": "9387c2d197e2370a740ca457dae1662c56de56b811ee4862024343961307f9bf"
+      },
+      {
+        "original_name": "LICENSES/MIT.txt",
+        "file": "licenses/9387c2d197e2370a740ca457dae1662c56de56b811ee4862024343961307f9bf.txt",
+        "sha256": "9387c2d197e2370a740ca457dae1662c56de56b811ee4862024343961307f9bf"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "mime",
     "version": "0.3.17",
     "license": "MIT OR Apache-2.0",
@@ -4616,6 +4909,89 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "num",
+    "version": "0.4.3",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/num/0.4.3/download",
+    "features": ["num-bigint", "std"],
+    "authors": ["The Rust Project Developers"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt",
+        "sha256": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "num-bigint",
+    "version": "0.4.8",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/num-bigint/0.4.8/download",
+    "features": ["std"],
+    "authors": ["The Rust Project Developers"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt",
+        "sha256": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "num-cmp",
+    "version": "0.1.0",
+    "license": "MIT/Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/num-cmp/0.1.0/download",
+    "features": [],
+    "authors": ["Kang Seonghoon <public+git@mearie.org>"],
+    "notices": [
+      {
+        "original_name": "LICENSE.txt",
+        "file": "licenses/3bb1e548250b3acc43febde65a5cdba9f2e0a3288018aa41f009a3c59ffab51a.txt",
+        "sha256": "3bb1e548250b3acc43febde65a5cdba9f2e0a3288018aa41f009a3c59ffab51a"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "num-complex",
+    "version": "0.4.6",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/num-complex/0.4.6/download",
+    "features": ["std"],
+    "authors": ["The Rust Project Developers"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt",
+        "sha256": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "num-conv",
     "version": "0.2.2",
     "license": "MIT OR Apache-2.0",
@@ -4638,11 +5014,77 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "num-integer",
+    "version": "0.1.47",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/num-integer/0.1.47/download",
+    "features": ["i128", "std"],
+    "authors": ["The Rust Project Developers"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt",
+        "sha256": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "num-iter",
+    "version": "0.1.46",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/num-iter/0.1.46/download",
+    "features": ["i128", "std"],
+    "authors": ["The Rust Project Developers"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt",
+        "sha256": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "num-rational",
+    "version": "0.4.2",
+    "license": "MIT OR Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/num-rational/0.4.2/download",
+    "features": ["num-bigint", "num-bigint-std", "std"],
+    "authors": ["The Rust Project Developers"],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt",
+        "sha256": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "num-traits",
     "version": "0.2.19",
     "license": "MIT OR Apache-2.0",
     "source_archive": "https://crates.io/api/v1/crates/num-traits/0.2.19/download",
-    "features": [],
+    "features": ["default", "i128", "std"],
     "authors": ["The Rust Project Developers"],
     "notices": [
       {
@@ -5830,6 +6272,23 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "outref",
+    "version": "0.5.2",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/outref/0.5.2/download",
+    "features": [],
+    "authors": [],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/a00511478c83ebb464ef19d840f061c7444adc4636bb561900e75c5808cfc6cc.txt",
+        "sha256": "a00511478c83ebb464ef19d840f061c7444adc4636bb561900e75c5808cfc6cc"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "pango",
     "version": "0.18.3",
     "license": "MIT",
@@ -6541,6 +7000,23 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "referencing",
+    "version": "0.46.10",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/referencing/0.46.10/download",
+    "features": ["default"],
+    "authors": ["Dmitry Dygalo <dmitry@dygalo.dev>"],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038.txt",
+        "sha256": "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "regex",
     "version": "1.13.1",
     "license": "MIT OR Apache-2.0",
@@ -6590,12 +7066,17 @@
     "source_archive": "https://crates.io/api/v1/crates/regex-automata/0.4.18/download",
     "features": [
       "alloc",
+      "dfa",
+      "dfa-build",
       "dfa-onepass",
+      "dfa-search",
       "hybrid",
       "meta",
+      "nfa",
       "nfa-backtrack",
       "nfa-pikevm",
       "nfa-thompson",
+      "perf",
       "perf-inline",
       "perf-literal",
       "perf-literal-multisubstring",
@@ -7980,7 +8461,8 @@
       "parsing",
       "printing",
       "proc-macro",
-      "visit"
+      "visit",
+      "visit-mut"
     ],
     "authors": ["David Tolnay <dtolnay@gmail.com>"],
     "notices": [
@@ -8632,6 +9114,7 @@
       "macros",
       "mio",
       "net",
+      "process",
       "rt",
       "rt-multi-thread",
       "signal",
@@ -8994,10 +9477,31 @@
     "version": "0.1.44",
     "license": "MIT",
     "source_archive": "https://crates.io/api/v1/crates/tracing/0.1.44/download",
-    "features": ["log", "std"],
+    "features": ["attributes", "default", "log", "std", "tracing-attributes"],
     "authors": [
       "Eliza Weisman <eliza@buoyant.io>",
       "Tokio Contributors <team@tokio.rs>"
+    ],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/898b1ae9821e98daf8964c8d6c7f61641f5f5aa78ad500020771c0939ee0dea1.txt",
+        "sha256": "898b1ae9821e98daf8964c8d6c7f61641f5f5aa78ad500020771c0939ee0dea1"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "tracing-attributes",
+    "version": "0.1.31",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/tracing-attributes/0.1.31/download",
+    "features": [],
+    "authors": [
+      "Tokio Contributors <team@tokio.rs>",
+      "Eliza Weisman <eliza@buoyant.io>",
+      "David Barsky <dbarsky@amazon.com>"
     ],
     "notices": [
       {
@@ -9145,6 +9649,23 @@
       }
     ],
     "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "unicode-general-category",
+    "version": "1.1.0",
+    "license": "Apache-2.0",
+    "source_archive": "https://crates.io/api/v1/crates/unicode-general-category/1.1.0/download",
+    "features": [],
+    "authors": ["YesLogic Pty. Ltd. <info@yeslogic.com>"],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1.txt",
+        "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+      }
+    ],
+    "selected_licenses": ["Apache-2.0"]
   },
   {
     "ecosystem": "cargo",
@@ -9371,6 +9892,24 @@
   },
   {
     "ecosystem": "cargo",
+    "name": "uuid-simd",
+    "version": "0.8.0",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/uuid-simd/0.8.0/download",
+    "features": ["alloc", "detect", "std"],
+    "authors": [],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d.txt",
+        "sha256": "71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d",
+        "source_url": "https://raw.githubusercontent.com/Nugine/simd/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
     "name": "vcpkg",
     "version": "0.2.15",
     "license": "MIT/Apache-2.0",
@@ -9426,6 +9965,24 @@
         "original_name": "LICENSE-MIT",
         "file": "licenses/b7e650f3fce5c53249d1cdc608b54df156a97edd636cf9d23498d0cfe7aec63e.txt",
         "sha256": "b7e650f3fce5c53249d1cdc608b54df156a97edd636cf9d23498d0cfe7aec63e"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "vsimd",
+    "version": "0.8.0",
+    "license": "MIT",
+    "source_archive": "https://crates.io/api/v1/crates/vsimd/0.8.0/download",
+    "features": ["alloc", "detect", "std"],
+    "authors": [],
+    "notices": [
+      {
+        "original_name": "LICENSE",
+        "file": "licenses/71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d.txt",
+        "sha256": "71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d",
+        "source_url": "https://raw.githubusercontent.com/Nugine/simd/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE"
       }
     ],
     "selected_licenses": ["MIT"]
@@ -11089,6 +11646,60 @@
       }
     ],
     "selected_licenses": ["Unicode-3.0"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "zerocopy",
+    "version": "0.8.66",
+    "license": "BSD-2-Clause OR Apache-2.0 OR MIT",
+    "source_archive": "https://crates.io/api/v1/crates/zerocopy/0.8.66/download",
+    "features": ["simd"],
+    "authors": [],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/9d185ac6703c4b0453974c0d85e9eee43e6941009296bb1f5eb0b54e2329e9f3.txt",
+        "sha256": "9d185ac6703c4b0453974c0d85e9eee43e6941009296bb1f5eb0b54e2329e9f3"
+      },
+      {
+        "original_name": "LICENSE-BSD",
+        "file": "licenses/83c1763356e822adde0a2cae748d938a73fdc263849ccff6b27776dff213bd32.txt",
+        "sha256": "83c1763356e822adde0a2cae748d938a73fdc263849ccff6b27776dff213bd32"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/1a2f5c12ddc934d58956aa5dbdd3255fe55fd957633ab7d0d39e4f0daa73f7df.txt",
+        "sha256": "1a2f5c12ddc934d58956aa5dbdd3255fe55fd957633ab7d0d39e4f0daa73f7df"
+      }
+    ],
+    "selected_licenses": ["MIT"]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "zerocopy-derive",
+    "version": "0.8.66",
+    "license": "BSD-2-Clause OR Apache-2.0 OR MIT",
+    "source_archive": "https://crates.io/api/v1/crates/zerocopy-derive/0.8.66/download",
+    "features": [],
+    "authors": [],
+    "notices": [
+      {
+        "original_name": "LICENSE-APACHE",
+        "file": "licenses/9d185ac6703c4b0453974c0d85e9eee43e6941009296bb1f5eb0b54e2329e9f3.txt",
+        "sha256": "9d185ac6703c4b0453974c0d85e9eee43e6941009296bb1f5eb0b54e2329e9f3"
+      },
+      {
+        "original_name": "LICENSE-BSD",
+        "file": "licenses/83c1763356e822adde0a2cae748d938a73fdc263849ccff6b27776dff213bd32.txt",
+        "sha256": "83c1763356e822adde0a2cae748d938a73fdc263849ccff6b27776dff213bd32"
+      },
+      {
+        "original_name": "LICENSE-MIT",
+        "file": "licenses/1a2f5c12ddc934d58956aa5dbdd3255fe55fd957633ab7d0d39e4f0daa73f7df.txt",
+        "sha256": "1a2f5c12ddc934d58956aa5dbdd3255fe55fd957633ab7d0d39e4f0daa73f7df"
+      }
+    ],
+    "selected_licenses": ["MIT"]
   },
   {
     "ecosystem": "cargo",

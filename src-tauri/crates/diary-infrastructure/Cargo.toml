@@ -7,6 +7,9 @@ rust-version.workspace = true
 
 [dependencies]
 agent-connectors = { version = "=1.0.0", path = "../agent-connectors" }
+alt-ai = { version = "=1.1.0", path = "../../../vendor/alt-ai-1.1.0" }
+# alt-ai already enables these features; the bridge names the ones it uses.
+tokio = { version = "=1.54.1", features = ["rt", "macros", "sync", "time"] }
 diary-application.workspace = true
 diary-domain.workspace = true
 diary-logging.workspace = true

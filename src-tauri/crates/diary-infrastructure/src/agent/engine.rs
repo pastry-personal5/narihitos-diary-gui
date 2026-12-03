@@ -1,13 +1,15 @@
 //! Diary profile dispatch, prompt preparation, run events, validation and redacted diagnostics.
 use super::{
     apple::Apple,
+    bridge::{Finished, Step},
+    cli::{self, Cli},
     host::{Host, RunDir},
     output::{validate_generation, validate_reply},
     process::{Exit, Outcome, Report, Spec, Stop, Supervisor},
     profiles::{Entry, ProfileTable},
     prompts::EmbeddedPromptCatalog,
 };
-use agent_connectors as cli;
+use alt_ai as ai;
 use diary_application::{
     agent::*,
     diagnostics::{
@@ -49,6 +51,13 @@ pub fn probe_fault(o: &Outcome) -> Reason {
     }
 }
 
+/// Result bytes handed to GU's validators.
+pub struct Output {
+    pub bytes: Vec<u8>,
+    /// Whether the terminal reported structured output, when the backend supplies it.
+    pub structured: Option<bool>,
+}
+
 /// Counts events and remembers the last phase for the run record.
 struct Watch<'a> {
     inner: &'a mut dyn EventSink,
@@ -72,7 +81,8 @@ struct Diag {
     reason: Option<Reason>,
     stop: Option<StopTag>,
     exit: Option<(ExitTag, Option<i32>)>,
-    escaped: u32,
+    /// Absent for CLI runs: `alt-ai` reports no escaped-descendant count.
+    escaped: Option<u32>,
     input: u32,
     output: u32,
     spawned: bool,
@@ -85,7 +95,7 @@ impl Diag {
 }
 
 enum Backend {
-    Cli(cli::Provider),
+    Cli(Cli),
     Apple(Apple),
 }
 
@@ -99,14 +109,14 @@ pub struct Adapter {
 }
 
 impl Adapter {
-    pub fn cli(table: Arc<ProfileTable>, host: Arc<Host>, provider: cli::Provider) -> Self {
+    pub fn cli(table: Arc<ProfileTable>, host: Arc<Host>, provider: Cli) -> Self {
         Self::cli_with_catalog(table, host, provider, EmbeddedPromptCatalog::embedded())
     }
 
     pub fn cli_with_catalog(
         table: Arc<ProfileTable>,
         host: Arc<Host>,
-        provider: cli::Provider,
+        provider: Cli,
         catalog: EmbeddedPromptCatalog,
     ) -> Self {
         Self::from_backend(table, host, Backend::Cli(provider), catalog)
@@ -138,30 +148,41 @@ impl Adapter {
 
     fn kind(&self) -> AgentKind {
         match self.backend {
-            Backend::Cli(cli::Provider::Codex) => AgentKind::Codex,
-            Backend::Cli(cli::Provider::Claude) => AgentKind::Claude,
-            Backend::Cli(cli::Provider::Qwen) => AgentKind::Qwen,
+            Backend::Cli(c) => c.kind(),
             Backend::Apple(_) => AgentKind::AppleFoundationModels,
         }
     }
 
-    fn check_entry(&self, entry: &Entry) -> ProfileCheck {
+    fn check_entry(&self, entry: &Entry, generation: u64) -> ProfileCheck {
         if self.host.is_busy() {
             return check_of(Reason::HostBusy);
         }
         let stop = self.host.stop_flag();
         let cancelled = || stop.cancelled();
         match &self.backend {
-            Backend::Cli(provider) => match self
-                .host
-                .connector
-                .check(cli_profile(*provider, entry), &cancelled)
-            {
-                Ok(cli::Check::Ready) => ProfileStatus::Ready.into(),
-                Ok(cli::Check::Unauthenticated) => ProfileStatus::Unauthenticated.into(),
-                Err(cli::Reason::Stopped) => check_of(Reason::ProbeFailed),
-                Err(reason) => check_of(cli_reason(reason)),
-            },
+            Backend::Cli(c) => {
+                // Readiness uses the Chat asset's model, which every action shares.
+                let model = self
+                    .catalog
+                    .resolve(PromptSelection {
+                        provider: self.kind(),
+                        action: PromptAction::Chat,
+                    })
+                    .map(|p| p.settings().model.clone())
+                    .unwrap_or_default();
+                let profile = match cli::profile(&self.host, *c, entry, generation, &model) {
+                    Ok(profile) => profile,
+                    Err(reason) => return check_of(reason),
+                };
+                match self.host.bridge.check(&profile, &cancelled) {
+                    None => check_of(Reason::ProbeFailed),
+                    Some(report) => match cli::check_status(&report) {
+                        Ok(true) => ProfileStatus::Ready.into(),
+                        Ok(false) => ProfileStatus::Unauthenticated.into(),
+                        Err(reason) => check_of(reason),
+                    },
+                }
+            }
             Backend::Apple(apple) => {
                 let result = (|| {
                     let exe = apple.executable(&self.host)?;
@@ -217,75 +238,18 @@ impl Adapter {
         if handle.kind != self.kind() {
             return Err(diag.fail(Reason::KindMismatch, C::Unavailable));
         }
-        let entry = match self.table.get(&handle.alias) {
+        let (entry, generation) = match self.table.snapshot(&handle.alias) {
             None => return Err(diag.fail(Reason::ProfileUnknown, C::Unavailable)),
-            Some(e) if e.kind != self.kind() => {
+            Some((e, _)) if e.kind != self.kind() => {
                 return Err(diag.fail(Reason::KindMismatch, C::Unavailable));
             }
-            Some(e) => e,
+            Some(snapshot) => snapshot,
         };
 
         let out = match &self.backend {
-            Backend::Cli(provider) => {
-                let model = cli_model(prepared.settings());
-                provider
-                    .validate_model(&model)
-                    .map_err(|reason| diag.fail(cli_reason(reason), C::AssetsUnavailable))?;
-                let prompt = prepared.task();
-                diag.input = count(prompt.len());
-                let response = match request.mode() {
-                    Mode::Chat(_) => cli::Response::Text,
-                    Mode::Candidate { .. } => {
-                        cli::Response::JsonSchema(super::host::GENERATION_SCHEMA)
-                    }
-                    Mode::Illustrated(_) => {
-                        cli::Response::JsonSchema(super::host::ILLUSTRATED_SCHEMA)
-                    }
-                };
-                let result = self.host.connector.run(
-                    cli::Request {
-                        profile: cli_profile(*provider, &entry),
-                        model,
-                        prompt,
-                        response,
-                    },
-                    cancelled,
-                    &mut |event| {
-                        emit(
-                            run,
-                            events,
-                            match event {
-                                cli::Event::Starting => AgentEvent::Phase(Phase::StartingAgent),
-                                cli::Event::WaitingForOutput => {
-                                    AgentEvent::Phase(Phase::WaitingForOutput)
-                                }
-                                cli::Event::ReceivingOutput => {
-                                    AgentEvent::Phase(Phase::ReceivingOutput)
-                                }
-                                cli::Event::Delta(text) => AgentEvent::Delta(text),
-                                cli::Event::Collecting => {
-                                    AgentEvent::Phase(Phase::ValidatingOutput)
-                                }
-                            },
-                        )
-                    },
-                );
-                match result {
-                    Ok(completed) => {
-                        self.process_report(completed.process, run, diag)?;
-                        completed.output
-                    }
-                    Err(failure) => {
-                        if let Some(report) = failure.process {
-                            self.process_report(report, run, diag)?;
-                        }
-                        if failure.code == cli::FailureCode::Cancelled {
-                            return Err(self.cancel_before_spawn(run, diag));
-                        }
-                        return Err(diag.fail(cli_reason(failure.reason), cli_error(failure.code)));
-                    }
-                }
-            }
+            Backend::Cli(c) => self.run_cli(
+                *c, prepared, &entry, generation, events, run, diag, cancelled,
+            )?,
             Backend::Apple(apple) => {
                 let stdin = apple
                     .stdin(prepared)
@@ -360,6 +324,123 @@ impl Adapter {
             }
         }
     }
+    #[allow(clippy::too_many_arguments)]
+    fn run_cli(
+        &self,
+        c: Cli,
+        prepared: &PreparedAgentRun,
+        entry: &Entry,
+        generation: u64,
+        events: &mut dyn EventSink,
+        run: &Run,
+        diag: &mut Diag,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Output, AgentError> {
+        use AgentErrorCode as C;
+        let request = prepared.request();
+        let options = cli::options(c, prepared.settings())
+            .map_err(|reason| diag.fail(reason, C::AssetsUnavailable))?;
+        let prompt = prepared.task();
+        diag.input = count(prompt.len());
+        let chat = matches!(request.mode(), Mode::Chat(_));
+        let output = match request.mode() {
+            Mode::Chat(_) => ai::OutputMode::Text,
+            Mode::Candidate { .. } => schema(super::host::GENERATION_SCHEMA),
+            Mode::Illustrated(_) => schema(super::host::ILLUSTRATED_SCHEMA),
+        };
+        let profile = cli::profile(&self.host, c, entry, generation, &prepared.settings().model)
+            .map_err(|reason| {
+                let code = if reason == Reason::RunDirUnavailable {
+                    C::Failed
+                } else {
+                    C::Unavailable
+                };
+                diag.fail(reason, code)
+            })?;
+        emit(run, events, AgentEvent::Phase(Phase::StartingAgent));
+        let mut receiving = false;
+        let mut spawned = false;
+        let finished = self.host.bridge.run(
+            profile,
+            cli::request(prompt, output, options),
+            cancelled,
+            &mut |step| {
+                if cancelled() {
+                    return;
+                }
+                let text = match step {
+                    Step::Admitted => {
+                        spawned = true;
+                        return emit(run, events, AgentEvent::Phase(Phase::WaitingForOutput));
+                    }
+                    Step::Event(ai::Event::Text(text)) => Some(text),
+                    Step::Event(ai::Event::Progress) => None,
+                    // Tool activity isn't forwarded; tools-off profiles report none.
+                    Step::Event(_) => return,
+                };
+                if !receiving {
+                    receiving = true;
+                    emit(run, events, AgentEvent::Phase(Phase::ReceivingOutput));
+                }
+                if let Some(text) = text.filter(|_| chat) {
+                    emit(run, events, AgentEvent::Delta(text));
+                }
+            },
+        );
+        diag.spawned = spawned;
+        let outcome = match finished {
+            // The bridge closed: the host is shutting down.
+            None => return Err(self.cancel_before_spawn(run, diag)),
+            Some(_) if cancelled() && !spawned => return Err(self.cancel_before_spawn(run, diag)),
+            Some(Finished::Refused(error)) => {
+                let (code, reason) = cli::refused(error);
+                return Err(diag.fail(reason, code));
+            }
+            Some(Finished::Outcome(outcome)) => outcome,
+        };
+        let structured = outcome
+            .structured
+            .as_ref()
+            .map(|value| serde_json::to_vec(value).unwrap_or_default());
+        diag.output = count(structured.as_ref().map_or(outcome.text.len(), Vec::len));
+        // `alt-ai` also interrupts on its own deadlines; only GU's cancel keeps GU's reasons.
+        if cancelled() {
+            return Err(self.cancel_after_spawn(run, diag));
+        }
+        if let Some(f) = cli::failure(outcome.status, &outcome.diagnostics) {
+            diag.stop = f.stop;
+            diag.reason = f.reason;
+            return Err(f.code.into());
+        }
+        emit(run, events, AgentEvent::Phase(Phase::ValidatingOutput));
+        if chat {
+            return Ok(Output {
+                bytes: outcome.text.into_bytes(),
+                structured: None,
+            });
+        }
+        match structured {
+            Some(bytes) => Ok(Output {
+                bytes,
+                structured: Some(true),
+            }),
+            None => Err(diag.fail(Reason::ResultMissing, C::InvalidOutput)),
+        }
+    }
+
+    /// A cancel after the operation existed keeps GU's shutdown and lease-end reasons.
+    fn cancel_after_spawn(&self, run: &Run, diag: &mut Diag) -> AgentError {
+        diag.stop = Some(StopTag::Cancelled);
+        diag.reason = if self.host.is_shutdown() {
+            Some(Reason::HostShuttingDown)
+        } else if !run.token().is_cancelled() {
+            Some(Reason::LeaseEnded)
+        } else {
+            None
+        };
+        AgentErrorCode::Cancelled.into()
+    }
+
     fn cancel_before_spawn(&self, run: &Run, diag: &mut Diag) -> AgentError {
         let reason = if self.host.is_shutdown() {
             Reason::HostShuttingDown
@@ -374,7 +455,7 @@ impl Adapter {
     fn process_report(&self, report: Report, run: &Run, diag: &mut Diag) -> Result<(), AgentError> {
         use AgentErrorCode as C;
         diag.spawned = true;
-        diag.escaped = count(report.escaped);
+        diag.escaped = Some(count(report.escaped));
         diag.output = count(report.output_bytes);
         diag.exit = Some(match report.exit {
             Exit::Success => (ExitTag::Success, None),
@@ -424,60 +505,15 @@ fn elapsed_ms(started: Instant) -> u32 {
     u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX)
 }
 
-fn cli_model(settings: &AgentExecutionSettings) -> cli::Model<'_> {
-    cli::Model {
-        name: &settings.model,
-        reasoning_effort: &settings.reasoning_effort,
-    }
-}
-
-fn cli_profile(provider: cli::Provider, entry: &Entry) -> cli::Profile<'_> {
-    cli::Profile {
-        provider,
-        executable: entry.executable.as_deref(),
-        home: entry.home.as_deref(),
-    }
-}
-
-fn cli_reason(reason: cli::Reason) -> Reason {
-    use cli::Reason as R;
-    match reason {
-        R::ExecutableMissing => Reason::ExecutableMissing,
-        R::ProfileHomeMissing => Reason::ProfileHomeMissing,
-        R::ProfileHomeNotDirectory => Reason::ProfileHomeNotDirectory,
-        R::RunDirUnavailable => Reason::RunDirUnavailable,
-        R::VersionUnsupported => Reason::VersionUnsupported,
-        R::VersionUnreadable => Reason::VersionUnreadable,
-        R::ProbeFailed | R::Stopped => Reason::ProbeFailed,
-        R::ProbeTimedOut => Reason::ProbeTimedOut,
-        R::SpawnFailed => Reason::SpawnFailed,
-        R::InvalidModel => Reason::PromptPinRejected,
-        R::EscapedDescendants => Reason::EscapedDescendants,
-        R::ExitNonzero => Reason::ExitNonzero,
-        R::ResultMissing => Reason::ResultMissing,
-        R::InitMismatch => Reason::InitMismatch,
-    }
-}
-
-fn cli_error(code: cli::FailureCode) -> AgentErrorCode {
-    use cli::FailureCode as C;
-    match code {
-        C::Cancelled => AgentErrorCode::Cancelled,
-        C::Timeout => AgentErrorCode::Timeout,
-        C::Context => AgentErrorCode::Context,
-        C::InvalidOutput => AgentErrorCode::InvalidOutput,
-        C::Unavailable => AgentErrorCode::Unavailable,
-        C::InvalidSettings => AgentErrorCode::AssetsUnavailable,
-        C::RateLimited => AgentErrorCode::RateLimited,
-        C::Failed => AgentErrorCode::Failed,
-    }
+fn schema(text: &str) -> ai::OutputMode {
+    ai::OutputMode::JsonSchema(serde_json::from_str(text).expect("schema constants are JSON"))
 }
 
 impl AgentRunner for Adapter {
     fn check(&self, profile: &ProfileHandle) -> ProfileCheck {
         let started = Instant::now();
-        let c = match self.table.get(&profile.alias) {
-            Some(e) if e.kind == self.kind() => self.check_entry(&e),
+        let c = match self.table.snapshot(&profile.alias) {
+            Some((e, generation)) if e.kind == self.kind() => self.check_entry(&e, generation),
             Some(_) => check_of(Reason::KindMismatch),
             None => check_of(Reason::ProfileUnknown),
         };
@@ -520,10 +556,9 @@ impl AgentRunner for Adapter {
                     e.0,
                 )
             })?;
-            if let Backend::Cli(provider) = self.backend {
-                provider
-                    .validate_model(&cli_model(prompt.settings()))
-                    .map_err(|r| diag.fail(cli_reason(r), AgentErrorCode::AssetsUnavailable))?;
+            if let Backend::Cli(c) = self.backend {
+                cli::options(c, prompt.settings())
+                    .map_err(|r| diag.fail(r, AgentErrorCode::AssetsUnavailable))?;
             }
             let prepared = prompt.prepare(request.clone()).map_err(|e| {
                 diag.fail(
@@ -610,7 +645,10 @@ impl Adapter {
         d.reason = diag.reason;
         d.validation = diag.validation.map(|v| v.rule);
         d.group_index = diag.validation.and_then(|v| v.group_index);
-        d.escaped = Some(diag.escaped);
+        d.escaped = match self.backend {
+            Backend::Cli(_) => diag.escaped,
+            Backend::Apple(_) => Some(diag.escaped.unwrap_or(0)),
+        };
         d.events = Some(watch.events);
         d.input_bytes = Some(diag.input);
         d.output_bytes = Some(diag.output);

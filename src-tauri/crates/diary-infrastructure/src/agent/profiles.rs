@@ -70,12 +70,17 @@ impl ProfileTable {
         }
     }
     pub fn replace(&self, config: &Config) {
-        let next: Vec<_> = config
-            .agents
-            .profiles
-            .iter()
-            .map(Entry::from_config)
-            .collect();
+        self.replace_entries(
+            config
+                .agents
+                .profiles
+                .iter()
+                .map(Entry::from_config)
+                .collect(),
+        );
+    }
+    /// A reload: bumps the generation only when the set changes.
+    pub fn replace_entries(&self, next: Vec<Entry>) {
         let mut cur = self.entries.lock().expect("profile table poisoned");
         if *cur != next {
             *cur = next;
@@ -87,6 +92,13 @@ impl ProfileTable {
     }
     pub fn get(&self, alias: &str) -> Option<Entry> {
         self.list().into_iter().find(|e| e.alias == alias)
+    }
+    /// The entry and the generation it belongs to, read together so a concurrent reload can't
+    /// pair an old entry with a new generation.
+    pub fn snapshot(&self, alias: &str) -> Option<(Entry, u64)> {
+        let entries = self.entries.lock().expect("profile table poisoned");
+        let entry = entries.iter().find(|e| e.alias == alias)?.clone();
+        Some((entry, self.generation.load(Ordering::SeqCst)))
     }
     pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)

@@ -1,17 +1,18 @@
 //! Every refusal, failure, stop and check emits exactly one typed record with the expected tags,
-//! for each CLI kind; no record carries content, paths or executable names.
+//! for each CLI kind through the real `alt-ai` client; no record carries content, paths or
+//! executable names. Exit numbers and escaped-descendant counts have no `alt-ai` source, so CLI
+//! records leave them absent.
 
-use agent_connectors::Provider;
 mod support;
 use diary_application::{
     agent::*,
     diagnostics::{
-        ActionTag, AgentDetail, Diagnostics, EventCode, ExitTag, Level, PhaseTag, Record,
-        StatusTag, StopTag,
+        ActionTag, AgentDetail, Diagnostics, EventCode, Level, PhaseTag, Record, StatusTag, StopTag,
     },
 };
 use diary_domain::authentic::DiaryDate;
 use diary_infrastructure::agent::{
+    cli::Cli,
     engine::Adapter,
     host::Host,
     process::Limits,
@@ -54,7 +55,7 @@ fn fake() -> PathBuf {
         .unwrap()
         .parent()
         .unwrap()
-        .join("examples/fake_cli")
+        .join("examples/fake_agent")
 }
 fn limits() -> Limits {
     Limits {
@@ -148,13 +149,6 @@ impl Rig {
     fn run(&self, req: AgentRequest) -> Result<AgentOutput, AgentError> {
         self.agents.run(req, &mut Sink, &CancelToken::default())
     }
-    fn unsupported_version(&self) -> &'static str {
-        match self.kind {
-            AgentKind::Codex => "codex-cli 0.166.0",
-            AgentKind::Claude => "9.0.0 (Claude Code)",
-            _ => "9.0.0",
-        }
-    }
 }
 struct Sink;
 impl EventSink for Sink {
@@ -175,7 +169,7 @@ fn blocked(r: &Rig, res: Result<AgentOutput, AgentError>, reason: Reason, code: 
     assert_eq!(d.kind, r.kind);
     assert_eq!(d.reason, Some(reason), "{:?}", r.kind);
     assert_eq!(d.code, Some(code));
-    assert_eq!(d.exit, None, "no process was started");
+    assert_eq!(d.exit, None);
 }
 
 #[test]
@@ -212,21 +206,6 @@ fn refusals_before_a_process_each_emit_one_blocked_record() {
             res,
             Reason::CancelledBeforeStart,
             AgentErrorCode::Cancelled,
-        );
-        // Version problems.
-        r.set("version", r.unsupported_version());
-        blocked(
-            r,
-            r.run(r.chat()),
-            Reason::VersionUnsupported,
-            AgentErrorCode::Unavailable,
-        );
-        r.set("version", "garbage");
-        blocked(
-            r,
-            r.run(r.chat()),
-            Reason::VersionUnreadable,
-            AgentErrorCode::Unavailable,
         );
         // Shutdown last: it refuses everything after it.
         r.host.shutdown();
@@ -275,19 +254,24 @@ fn runs_that_start_a_process_emit_one_run_record() {
         assert_eq!((ev, level), (EventCode::AgentRun, Level::Info));
         assert_eq!(d.action, Some(ActionTag::Generate));
         assert_eq!(d.phase, Some(PhaseTag::ValidatingOutput));
-        assert_eq!(
-            (d.exit, d.reason, d.code),
-            (Some(ExitTag::Success), None, None)
-        );
+        assert_eq!((d.exit, d.exit_number, d.escaped), (None, None, None));
+        assert_eq!((d.reason, d.code), (None, None));
         assert!(d.input_bytes.unwrap() > 0 && d.output_bytes.unwrap() > 0);
         assert!(d.events.unwrap() >= 3);
         // Failure classes.
-        for (scenario, code) in [
-            ("unauthorized", AgentErrorCode::Unavailable),
-            ("ratelimit", AgentErrorCode::RateLimited),
-            ("context", AgentErrorCode::Context),
-            ("otherfail", AgentErrorCode::Failed),
+        for (scenario, code, reason) in [
+            ("unauthorized", AgentErrorCode::Unavailable, None),
+            ("ratelimit", AgentErrorCode::RateLimited, None),
+            (
+                "otherfail",
+                AgentErrorCode::Failed,
+                Some(Reason::ExitNonzero),
+            ),
         ] {
+            // Headless Qwen has no auth or rate-limit terminal.
+            if r.kind == AgentKind::Qwen && scenario != "otherfail" {
+                continue;
+            }
             r.set("scenario", scenario);
             assert_eq!(r.run(r.chat()).unwrap_err().0, code);
             let (ev, level, d) = r.logs.one();
@@ -298,15 +282,10 @@ fn runs_that_start_a_process_emit_one_run_record() {
             );
             assert_eq!(d.code, Some(code));
             assert_eq!(d.action, Some(ActionTag::Chat));
-            // The child failed after starting: either it exited non-zero or its result record was bad.
-            assert!(
-                matches!(d.reason, Some(Reason::ExitNonzero | Reason::ResultMissing)),
-                "{scenario}: {:?}",
-                d.reason
-            );
+            assert_eq!(d.reason, reason, "{scenario}");
         }
         // Inactivity.
-        r.set("scenario", "silent-exec");
+        r.set("scenario", "silent");
         assert_eq!(r.run(r.chat()).unwrap_err().0, AgentErrorCode::Timeout);
         let (_, _, d) = r.logs.one();
         assert_eq!(d.stop, Some(StopTag::Inactivity));
@@ -317,16 +296,17 @@ fn runs_that_start_a_process_emit_one_run_record() {
             r.run(r.generate()).unwrap_err().0,
             AgentErrorCode::InvalidOutput
         );
+        // `alt-ai` validates the schema, so GU's validation phase is never reached.
         let (_, _, d) = r.logs.one();
         assert_eq!(d.code, Some(AgentErrorCode::InvalidOutput));
-        assert_eq!(d.phase, Some(PhaseTag::ValidatingOutput));
+        assert_ne!(d.phase, Some(PhaseTag::ValidatingOutput));
     });
 }
 
 #[test]
 fn cancel_and_lease_end_are_distinguished() {
     each(|r| {
-        r.set("scenario", "silent-exec");
+        r.set("scenario", "silent");
         let cancel = CancelToken::default();
         let run = Run::from(cancel.clone());
         let res = std::thread::scope(|s| {
@@ -366,19 +346,22 @@ fn checks_log_status_reason_and_whether_it_changed() {
         r.agents.check(&r.handle());
         assert_eq!(r.logs.one().2.changed, Some(false));
 
-        r.set("version", r.unsupported_version());
-        let c = r.agents.check(&r.handle());
-        assert_eq!(
-            (c.status, c.reason),
-            (
+        // Qwen has no login check; its build is what can change. The others lose their login.
+        let (scenario, status, reason) = match r.kind {
+            AgentKind::Qwen => (
+                "stock",
                 ProfileStatus::UnsupportedVersion,
-                Some(Reason::VersionUnsupported)
-            )
-        );
-        let (_, level, d) = r.logs.one();
-        assert_eq!(level, Level::Warn);
-        assert_eq!(d.reason, Some(Reason::VersionUnsupported));
+                Some(Reason::VersionUnsupported),
+            ),
+            _ => ("unauthorized", ProfileStatus::Unauthenticated, None),
+        };
+        r.set("scenario", scenario);
+        let c = r.agents.check(&r.handle());
+        assert_eq!((c.status, c.reason), (status, reason));
+        let (_, _, d) = r.logs.one();
+        assert_eq!(d.reason, reason);
         assert_eq!(d.changed, Some(true));
+        r.set("scenario", "");
 
         let c = r.agents.check(&ProfileHandle {
             alias: "nope".into(),
@@ -404,7 +387,7 @@ fn no_record_carries_content_paths_or_names() {
             "Tea was nice",
             "401",
             root.as_str(),
-            "fake_cli",
+            "fake_agent",
             "home",
             "runtime",
             "PATH",
@@ -440,8 +423,8 @@ fn codex_with(
     // Probes keep ordinary limits so a tiny run limit cannot break the version check.
     let host = support::host_with_probe(root.path(), logs.clone(), limits, self::limits());
     let adapter = match assets {
-        Some(a) => Adapter::cli_with_catalog(table, host, Provider::Codex, a),
-        None => Adapter::cli(table, host, Provider::Codex),
+        Some(a) => Adapter::cli_with_catalog(table, host, Cli::Codex, a),
+        None => Adapter::cli(table, host, Cli::Codex),
     };
     (root, adapter, logs)
 }
@@ -495,7 +478,8 @@ fn asset_and_pin_problems_are_blocked_with_their_reason() {
         (
             codex_assets(|n, t| {
                 Some(if n == "chat" {
-                    t.replacen("model: ", "model: bad\"", 1)
+                    // `alt-ai` needs an explicit model, so a `default` pin is rejected.
+                    t.replacen("model: gpt-5.6-luna", "model: default", 1)
                 } else {
                     t.to_owned()
                 })
@@ -578,7 +562,7 @@ fn process_limits_and_escapees_are_recorded_as_stop_causes() {
         None,
         false,
     );
-    write(&root, "silent-exec");
+    write(&root, "silent");
     assert_eq!(
         run_codex(&a, codex_chat()).unwrap_err().0,
         AgentErrorCode::Timeout
@@ -616,25 +600,27 @@ fn process_limits_and_escapees_are_recorded_as_stop_causes() {
         let (_, _, d) = only(&logs);
         assert_eq!((d.stop, d.reason), (Some(stop), Some(reason)));
     }
-    // A descendant that left the process group.
-    let (root, a, logs) = codex_with(limits(), None, false);
-    write(&root, "escaped");
-    assert_eq!(
-        run_codex(&a, codex_chat()).unwrap_err().0,
-        AgentErrorCode::Failed
-    );
-    let (_, level, d) = only(&logs);
-    assert_eq!(level, Level::Error);
-    assert_eq!(
-        (d.reason, d.escaped),
-        (Some(Reason::EscapedDescendants), Some(1))
+}
+
+/// An operation that was admitted but whose CLI build is not the qualified one is refused by
+/// `alt-ai` before the prompt is sent.
+#[test]
+fn qwen_stock_build_is_refused_as_an_unsupported_version() {
+    let r = Rig::new(AgentKind::Qwen);
+    r.set("scenario", "stock");
+    assert_eq!(r.run(r.chat()).unwrap_err().0, AgentErrorCode::Unavailable);
+    let (_, _, d) = r.logs.one();
+    assert_eq!(d.reason, Some(Reason::VersionUnsupported));
+    assert!(
+        !r.root.path().join("home/prompt").exists(),
+        "no prompt reaches an unqualified build"
     );
 }
 
 #[test]
 fn qwen_reporting_another_model_is_recorded_as_init_mismatch() {
     let r = Rig::new(AgentKind::Qwen);
-    r.set("scenario", "model-mismatch");
+    r.set("scenario", "other-model");
     assert_eq!(r.run(r.chat()).unwrap_err().0, AgentErrorCode::Unavailable);
     let (_, _, d) = r.logs.one();
     assert_eq!(d.reason, Some(Reason::InitMismatch));
@@ -650,13 +636,15 @@ fn every_profile_status_is_logged_with_its_tag() {
         r.logs.one().2.status.unwrap()
     };
     assert_eq!(tag(&r), StatusTag::Ready);
-    r.set("login", "none");
+    r.set("scenario", "unauthorized");
     assert_eq!(tag(&r), StatusTag::Unauthenticated);
-    r.set("login", "boom");
+    r.set("scenario", "");
+    // App Server below 0.172.0 fails initialization, which reports no version.
+    r.set("version", "0.171.0");
     assert_eq!(tag(&r), StatusTag::Failed);
-    r.set("login", "");
-    r.set("version", "codex-cli 0.166.0");
-    assert_eq!(tag(&r), StatusTag::UnsupportedVersion);
+    let qwen = Rig::new(AgentKind::Qwen);
+    qwen.set("scenario", "stock");
+    assert_eq!(tag(&qwen), StatusTag::UnsupportedVersion);
     let gone = Rig::with(AgentKind::Codex, true, Some("/nonexistent/agent".into()));
     gone.agents.check(&gone.handle());
     assert_eq!(gone.logs.one().2.status, Some(StatusTag::Missing));
@@ -665,7 +653,7 @@ fn every_profile_status_is_logged_with_its_tag() {
     assert_eq!(nohome.logs.one().2.status, Some(StatusTag::Unavailable));
     // Busy: a check made while a run is active.
     let busy = Rig::new(AgentKind::Codex);
-    busy.set("scenario", "silent-exec");
+    busy.set("scenario", "silent");
     let status = std::thread::scope(|s| {
         s.spawn(|| {
             let _ = busy.run(busy.chat());
@@ -686,10 +674,12 @@ fn every_profile_status_is_logged_with_its_tag() {
 fn proven_by(r: Reason) -> &'static str {
     use Reason::*;
     match r {
-        ProfileUnknown | KindMismatch | CancelledBeforeStart | HostShuttingDown
-        | VersionUnsupported | VersionUnreadable => {
+        ProfileUnknown | KindMismatch | CancelledBeforeStart | HostShuttingDown => {
             "refusals_before_a_process_each_emit_one_blocked_record"
         }
+        VersionUnsupported => "qwen_stock_build_is_refused_as_an_unsupported_version",
+        // CLI checks report an unreadable version as a failed probe since the alt-ai cutover.
+        VersionUnreadable => "not produced; kept for the API vocabulary",
         ProfileHomeMissing | ProfileHomeNotDirectory | ExecutableMissing => {
             "missing_home_directory_executable_are_blocked_with_their_reason"
         }
@@ -700,13 +690,13 @@ fn proven_by(r: Reason) -> &'static str {
             "asset_and_pin_problems_are_blocked_with_their_reason"
         }
         PacketTooLarge => "an_oversized_packet_is_blocked_before_any_process",
-        RecordTooLarge | OutputTooLarge | EscapedDescendants => {
+        RecordTooLarge | OutputTooLarge => {
             "process_limits_and_escapees_are_recorded_as_stop_causes"
         }
+        EscapedDescendants | SpawnFailed => "cli::tests (the alt-ai mapping table)",
         InitMismatch => "qwen_reporting_another_model_is_recorded_as_init_mismatch",
+        ProbeFailed => "every_profile_status_is_logged_with_its_tag",
         ProbeTimedOut
-        | ProbeFailed
-        | SpawnFailed
         | OsUnsupported
         | DeviceIneligible
         | AppleIntelligenceDisabled

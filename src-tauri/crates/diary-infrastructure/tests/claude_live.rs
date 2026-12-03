@@ -8,11 +8,11 @@
 //! is only passed as `CLAUDE_CONFIG_DIR` (omitted for `$HOME/.claude`, the default login); no login file is read or copied. A rejected model pin is
 //! reported (never replaced) and the test fails so the owner can decide.
 
-use agent_connectors::Provider;
 use diary_application::agent::*;
 use diary_domain::authentic::DiaryDate;
 mod support;
 use diary_infrastructure::agent::{
+    cli::Cli,
     engine::Adapter,
     profiles::{Entry, ProfileTable},
 };
@@ -37,10 +37,12 @@ fn adapter() -> Option<(Adapter, tempfile::TempDir)> {
         alias: "live".into(),
         kind: AgentKind::Claude,
         home: Some(home),
-        executable: None,
+        // Claude schema and literal input need the qualified 2.1.334 binary; Qwen needs the
+        // literal-input build. Both are selected by this override, like GU's profile setting.
+        executable: std::env::var_os("DIARY_CLAUDE_LIVE_EXECUTABLE").map(PathBuf::from),
     }]));
     let host = support::live_host(root.path());
-    let adapter = Adapter::cli(table, host, Provider::Claude);
+    let adapter = Adapter::cli(table, host, Cli::Claude);
     Some((adapter, root))
 }
 fn handle() -> ProfileHandle {
@@ -52,7 +54,15 @@ fn handle() -> ProfileHandle {
 fn request(chat: bool) -> AgentRequest {
     let mode = if chat {
         Mode::Chat(
-            ChatPacket::new(None, vec![], "In one short sentence, say hello.".into()).unwrap(),
+            // A diary-like message with an email and an `@` file reference must reach the model
+            // literally; this needs the qualified CLI 2.1.334.
+            ChatPacket::new(
+                None,
+                vec![],
+                "Note to self: write to user@example.com about @Cargo.toml. In one short sentence, say hello."
+                    .into(),
+            )
+            .unwrap(),
         )
     } else {
         let snippet = SnippetItem {
@@ -116,7 +126,7 @@ fn live_chat() {
     }
 }
 
-/// Cancel as soon as the agent reports it is waiting; no run directory or process may remain.
+/// Cancel at the first output, mid-turn; no run directory or process may remain.
 #[test]
 #[ignore = "spends Claude usage; set DIARY_CLAUDE_LIVE=1"]
 fn live_cancel() {
@@ -127,7 +137,7 @@ fn live_cancel() {
     struct Cancel<'a>(&'a Run);
     impl EventSink for Cancel<'_> {
         fn event(&mut self, e: AgentEvent) {
-            if e == AgentEvent::Phase(Phase::WaitingForOutput) {
+            if e == AgentEvent::Phase(Phase::ReceivingOutput) {
                 self.0.request_cancel();
             }
         }
@@ -137,4 +147,28 @@ fn live_cancel() {
     eprintln!("cancel result {r:?} after {:?}", t.elapsed());
     assert_eq!(r, Err(AgentErrorCode::Cancelled.into()));
     assert_eq!(leftovers(root.path()), 0);
+}
+
+/// Illustrated through the schema route; one real turn.
+#[test]
+#[ignore = ""]
+fn live_illustrated() {
+    let Some((adapter, _root)) = adapter() else {
+        return;
+    };
+    let request = AgentRequest::new(
+        handle(),
+        Locale::parse("en").unwrap(),
+        Mode::Illustrated(diary_application::illustrated::Packet {
+            body: "I drank a cup of tea in the morning, then walked to the river.".into(),
+            date: DiaryDate::from_ymd(2026, 11, 6).unwrap(),
+            settings: Default::default(),
+            max_photos: 2,
+        }),
+    );
+    let t = Instant::now();
+    match adapter.run(request, &mut Sink(vec![]), &CancelToken::default()) {
+        Ok(AgentOutput::Illustrated(_)) => eprintln!("illustrated ok in {:?}", t.elapsed()),
+        other => panic!("illustrated failed: {other:?}"),
+    }
 }

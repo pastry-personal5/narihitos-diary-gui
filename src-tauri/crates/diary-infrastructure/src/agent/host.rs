@@ -1,11 +1,15 @@
 //! Shared Diary lifecycle, diagnostics and native helper setup.
-use super::process::{Limits, Outcome, Spec, Supervisor};
+use super::{
+    bridge::Bridge,
+    process::{Limits, Outcome, Spec, Supervisor},
+};
 use diary_application::{
     agent::*,
     diagnostics::{Diagnostics, ErrorTag, Record},
 };
 use std::{
     ffi::OsString,
+    os::unix::fs::DirBuilderExt,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -55,9 +59,12 @@ pub fn code_tag(c: AgentErrorCode) -> ErrorTag {
 pub struct Host {
     pub runtime_root: PathBuf,
     pub launch_path: OsString,
+    pub launch_cwd: PathBuf,
     pub home: Option<OsString>,
-    lang: Option<OsString>,
-    pub connector: agent_connectors::Connector,
+    pub lang: Option<OsString>,
+    pub user: Option<OsString>,
+    /// The `alt-ai` client and the runtime thread it runs on.
+    pub bridge: Bridge,
     pub limits: Limits,
     pub probe_limits: Limits,
     diagnostics: Arc<dyn Diagnostics>,
@@ -76,24 +83,14 @@ impl Host {
         limits: Limits,
         probe_limits: Limits,
     ) -> Self {
-        let connector = agent_connectors::Connector::new(
-            agent_connectors::Launch {
-                runtime_root: runtime_root.clone(),
-                path: launch_path.clone(),
-                cwd: launch_cwd,
-            },
-            agent_connectors::Limits {
-                run: limits,
-                probe: probe_limits,
-                result_bytes: MAX_RESULT_BYTES,
-            },
-        );
         Self {
-            connector,
+            bridge: Bridge::start().expect("agent runtime thread"),
             runtime_root,
             launch_path,
+            launch_cwd,
             home: std::env::var_os("HOME"),
             lang: std::env::var_os("LANG"),
+            user: std::env::var_os("USER"),
             limits,
             probe_limits,
             diagnostics,
@@ -107,6 +104,31 @@ impl Host {
     pub fn shutdown(&self) {
         self.shutdown.store(true, Ordering::SeqCst);
         self.cancel_all();
+    }
+    /// Shuts down, waits for in-flight runs to return, then drops the client and its runtime so
+    /// no connector process outlives the host. Call from a blocking context.
+    pub fn close(&self) {
+        self.shutdown();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while self.is_busy() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        self.bridge.close();
+    }
+    /// A stable private working directory for one profile entry, outside `agent-runs`.
+    ///
+    /// `key` identifies the entry's settings, so a changed entry gets a fresh directory and
+    /// workers launched for the old one keep theirs. Retired directories stay until restart.
+    pub fn workspace(&self, key: &[u8]) -> std::io::Result<PathBuf> {
+        use sha2::Digest;
+        let digest = sha2::Sha256::digest(key);
+        let name: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
+        let path = self.runtime_root.join("agent-workspaces").join(name);
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&path)?;
+        Ok(path)
     }
     pub fn is_shutdown(&self) -> bool {
         self.shutdown.load(Ordering::SeqCst)
