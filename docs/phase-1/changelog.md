@@ -4,6 +4,7 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-12-04 — Owner — Moved the vendored `alt-ai` from 1.2.0 to the 1.2.1 security hardening archive. See [decisions](../decisions.md).
 - 2026-12-03 — Owner — Moved the vendored `alt-ai` from 1.1.0 to the released 1.2.0 archive. See [decisions](../decisions.md).
 - 2026-12-03 — Owner — Accepted the [P1-M49 dispositions](../archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md#owner-decision-2026-12-03): the alt-ai CLI requirements replace the 2026-11-25 Codex policy, and the lost CLI status distinctions are accepted. Pinned builds live in `~/.local/opt/alt-ai/`, and the branch lands on `main`.
 

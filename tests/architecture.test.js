@@ -80,7 +80,7 @@ describe("scaffold assembly", () => {
       "src-tauri/crates/diary-infrastructure/Cargo.toml",
       "utf8",
     );
-    expect(infrastructure).toContain('path = "../../../vendor/alt-ai-1.2.0"');
+    expect(infrastructure).toContain('path = "../../../vendor/alt-ai-1.2.1"');
   });
 
   it("keeps the standalone connector and workspace on the release version", () => {
