@@ -1,6 +1,6 @@
 # P1-M49: alt-ai connector cutover work plan
 
-Status: Active
+Status: Done
 
 The CLI backend of `diary-infrastructure` moves to `alt_ai::Client`. The `AgentRunner` port and everything above it stay unchanged. The authoritative design is the alt-ai P1-M9 architecture plan, which is kept in the alt-ai repository at `docs/phase-1/milestone-09-gu-parity-cutover-architecture.md`.
 

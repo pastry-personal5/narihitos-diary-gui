@@ -108,7 +108,7 @@ The owner-decision log and the open ("Undecided") items, moved out of `AGENTS.md
 
 - **P1-M11 smoke waiver (owner, 2026-11-06):** The owner skipped the packaged synthetic navigation smoke and closed P1-M11 on automated tests plus the full gate. This waives only that smoke clause; later milestones still need their own evidence. See the [completion record](archive/milestones/p1-m11/milestone-11-explorer-navigation-overview.md#completion-record).
 
-- **alt-ai cutover (proposed, awaiting owner, 2026-12-03):** Codex, Claude Code and Qwen Code run through the vendored `alt-ai` 1.1.0 package, under the alt-ai P1-M9 decisions D1 to D6. The proposed CLI version requirements and the lost status distinctions await the owner's acceptance. See the [P1-M49 dispositions](phase-1/milestone-49-alt-ai-cutover-overview.md#dispositions-for-owner-review).
+- **alt-ai cutover (owner, 2026-12-03):** Codex, Claude Code and Qwen Code run through the vendored `alt-ai` 1.1.0 package, under the alt-ai P1-M9 decisions D1 to D6. The owner accepted the CLI version requirements, which supersede the 2026-11-25 Codex policy, and the lost CLI status distinctions. See the [P1-M49 dispositions](archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md#dispositions-for-owner-review).
 
 - **P1-M45 boundary (owner, 2026-12-01):** Extract Qwen Code, Codex and Claude Code into one independently buildable Cargo crate at the Diary release version. The Apple Foundation Models adapter, Swift helper and build stay in Diary. Apple and image commands share the connector's subprocess supervisor. See the [completed work plan](archive/milestones/p1-m45/milestone-45-agent-connectors-architecture.md).
 

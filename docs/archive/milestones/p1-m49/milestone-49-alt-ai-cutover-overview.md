@@ -1,6 +1,6 @@
 # P1-M49: alt-ai connector cutover
 
-Status: Active
+Status: Done
 
 Replace the Codex, Claude Code and Qwen Code provider modules in `agent-connectors` with the qualified private `alt-ai` 1.1.0 package in one change. The prompt assets, validators, job layer, UI and Apple Foundation Models backend stay as they are. See the [work plan](milestone-49-alt-ai-cutover-architecture.md).
 
@@ -24,7 +24,7 @@ The governing plan is alt-ai P1-M9, kept in the alt-ai repository at `docs/phase
 - [x] Codex and Claude Chat, Generate candidate and Illustrated pass live through the new adapter, and the request count is recorded. Qwen is "exempt: GPU throttling" with offline coverage.
 - [x] `scripts/gate.sh` passes on the cutover revision. In an isolated checkout, reverting the cutover restores the parent tree, and that tree builds.
 - [x] The docs are updated, and the evidence is reported back to alt-ai P1-M9.
-- [ ] The owner accepts the [dispositions](#dispositions-for-owner-review) and approves landing the branch on `main`.
+- [x] The owner accepts the [dispositions](#dispositions-for-owner-review) and approves landing the branch on `main`. Accepted on 2026-12-03; see the [owner decision](#owner-decision-2026-12-03).
 
 ## Evidence (2026-12-03)
 
@@ -36,6 +36,10 @@ The governing plan is alt-ai P1-M9, kept in the alt-ai repository at `docs/phase
 - **Revert:** in a separate worktree, reverting `1231219` gave a tree identical to `39112a7`, and `cargo build --workspace --all-targets` passed on it.
 - **Live:** Codex ran on `~/.codex-pp8` with App Server 0.172.0 and `gpt-5.6-luna`. Claude ran on the default `~/.claude` login with the `2.1.334` binary and `claude-sonnet-4-6` at low effort. Each provider passed the check, Generate candidate, Chat, Illustrated and cancel. The Claude Chat prompt contained an email address and an `@` reference, and the 2.1.334 literal-input route accepted it. The test does not prove the text reached the model unchanged; that rests on the alt-ai loopback evidence. The first cancel test fired at admission and returned within 3 ms, before any prompt was sent. The test now cancels at the first output. On rerun, Codex and Claude each cancelled a live turn after about 1.8 s, left no run directory or process behind, and returned `cancelled`. That makes four requests per provider: three completed and one cancelled mid-turn.
 - **Qwen:** exempt because of GPU throttling. The offline conformance, diagnostics, profile and log tests cover the literal-input headless route, its build check, its schema and text results, timeouts and cancellation.
+
+## Owner decision (2026-12-03)
+
+The owner accepted every disposition below, including the CLI requirements that replace the 2026-11-25 Codex policy and the lost status distinctions. The pinned builds were copied to `~/.local/opt/alt-ai/`, outside Claude's updater and Cargo's `target/`. With the owner's approval, the owner's config was backed up and its `c-original` and `qwen-original` profiles gained `executable` entries for those copies. The branch was merged into `main` locally.
 
 ## Dispositions for owner review
 

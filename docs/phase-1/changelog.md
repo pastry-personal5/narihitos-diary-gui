@@ -4,7 +4,11 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
-- 2026-12-03 — Owner — Opened [P1-M49](milestone-49-alt-ai-cutover-overview.md) for the alt-ai cutover. In alt-ai P1-M9, the owner approved D1 to D6, including the `alt-ai`, Tokio, `jsonschema` and `tracing` dependency change (D5), and decided that GU edits go in a new GU milestone that links to that plan.
+- 2026-12-03 — Owner — Accepted the [P1-M49 dispositions](../archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md#owner-decision-2026-12-03): the alt-ai CLI requirements replace the 2026-11-25 Codex policy, and the lost CLI status distinctions are accepted. Pinned builds live in `~/.local/opt/alt-ai/`, and the branch lands on `main`.
+
+- 2026-12-03 — Agent — Completed [P1-M49](../archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md#evidence-2026-12-03) with a passing gate, a verified revert, and live Codex and Claude parity. Qwen is exempt because of GPU throttling.
+
+- 2026-12-03 — Owner — Opened [P1-M49](../archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md) for the alt-ai cutover. In alt-ai P1-M9, the owner approved D1 to D6, including the `alt-ai`, Tokio, `jsonschema` and `tracing` dependency change (D5), and decided that GU edits go in a new GU milestone that links to that plan.
 
 - 2026-12-01 — Owner — Added [Tabbed Editor tab titles](milestone-48-gui-enhancements-architecture.md#tabbed-editor-tab-titles) to the P1-M48 plan. Each tab box contains the title and a close button that appears on hover. Long titles use a middle ellipsis.
 
