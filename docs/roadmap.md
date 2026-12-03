@@ -30,4 +30,6 @@ P1-M45 [CLI agent connector extraction](archive/milestones/p1-m45/milestone-45-a
 
 P1-M48 [Owner-requested GUI enhancements](phase-1/milestone-48-gui-enhancements-overview.md) is Active for the Activities window launch position.
 
+Owner request (2026-12-03): P1-M49 [alt-ai connector cutover](phase-1/milestone-49-alt-ai-cutover-overview.md) is Active. It replaces the CLI provider modules with the qualified `alt-ai` package while M64 remains Active.
+
 Multiple-prompt management and evaluation are [Phase 2 ideas](phase-2-ideas.md) for Diary v2.0.0. Phase 2 scheduling and its detailed plan remain deferred.

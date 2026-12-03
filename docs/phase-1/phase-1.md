@@ -322,6 +322,13 @@ Goal: Improve the Diary GUI based on the owner's upcoming requests.
 Plan: [overview/checklist](milestone-48-gui-enhancements-overview.md), [work plan](milestone-48-gui-enhancements-architecture.md).
 Notes: Additional tasks and scheduling are pending the owner's requests.
 
+### P1-M49: alt-ai connector cutover
+
+Status: Active
+Goal: Run Codex, Claude Code and Qwen Code through the qualified `alt-ai` 1.1.0 package in one revertible change.
+Plan: [overview/checklist](milestone-49-alt-ai-cutover-overview.md), [work plan](milestone-49-alt-ai-cutover-architecture.md).
+Notes: The owner decided on 2026-12-03, in alt-ai P1-M9, that GU-side edits go in this milestone.
+
 ### P1-M64: Personal release qualification
 
 Status: Active

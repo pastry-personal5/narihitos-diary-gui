@@ -4,6 +4,8 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-12-03 — Owner — Opened [P1-M49](milestone-49-alt-ai-cutover-overview.md) for the alt-ai cutover. In alt-ai P1-M9, the owner approved D1 to D6, including the `alt-ai`, Tokio, `jsonschema` and `tracing` dependency change (D5), and decided that GU edits go in a new GU milestone that links to that plan.
+
 - 2026-12-01 — Owner — Added [Tabbed Editor tab titles](milestone-48-gui-enhancements-architecture.md#tabbed-editor-tab-titles) to the P1-M48 plan. Each tab box contains the title and a close button that appears on hover. Long titles use a middle ellipsis.
 
 - 2026-12-01 — Agent — Completed [P1-M45](../archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md#verification-record) with a standalone package, Diary integration proof and a refreshed ordinary release server.
