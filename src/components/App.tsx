@@ -569,6 +569,7 @@ export function App({
               sourceTrash={sourceTrash}
               generator={generator}
               illustrated={illustrated}
+              hidden={settingsOpen}
             />
           }
           tabbedEditor={

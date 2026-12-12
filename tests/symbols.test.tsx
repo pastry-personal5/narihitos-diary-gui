@@ -164,7 +164,7 @@ describe("toolbar bitmaps", () => {
       screen.getByRole("button", { name: "Settings" }).getAttribute("title"),
     ).toBeTruthy();
   });
-  it("covers all eight toolbar actions, including conditional Save, with unique PNGs", () => {
+  it("uses distinct PNGs for toolbar actions including conditional Save and Paragraph Review", () => {
     const actions = [
       ["createEmpty", "Create Empty", "create-empty"],
       ["exportIcloud", "Export", "export-icloud"],
@@ -174,6 +174,7 @@ describe("toolbar bitmaps", () => {
       ["activities", "Activities", "activities"],
       ["save", "Save", "save"],
       ["generate", "Generate", "generate"],
+      ["paragraphReview", "Paragraph Review", "paragraph-review"],
     ] as const;
     render(
       <div>
@@ -189,6 +190,7 @@ describe("toolbar bitmaps", () => {
     );
     const files = actions.map(([, label, file]) => {
       const button = screen.getByRole("button", { name: label });
+      expect(button.getAttribute("title")).toBe(label);
       expect(
         button.querySelector(".bitmap-icon")?.getAttribute("style"),
       ).toContain(`${file}.png`);
@@ -196,7 +198,7 @@ describe("toolbar bitmaps", () => {
       expect(png.subarray(1, 4).toString()).toBe("PNG");
       return png.toString("base64");
     });
-    expect(new Set(files).size).toBe(8);
+    expect(new Set(files).size).toBe(actions.length);
   });
   it("keeps toolbar icons when native symbols are unavailable", () => {
     const load = vi.fn(async (): Promise<SymbolResult> => ({
@@ -219,7 +221,7 @@ describe("toolbar bitmaps", () => {
 describe("symbol styling", () => {
   it("tints the template mask with the current text color so disabled state applies", () => {
     const css = readFileSync("src/styles.css", "utf8");
-    const rule = css.match(/\.symbol\s*\{[^}]*\}/u)?.[0] ?? "";
+    const rule = css.match(/^\.symbol\s*\{[^}]*\}/mu)?.[0] ?? "";
     expect(rule).toMatch(/background-color:\s*currentColor/u);
     expect(rule).toMatch(/mask-size:\s*contain/u);
     const bitmapRule = css.match(/^\.bitmap-icon\s*\{[^}]*\}/mu)?.[0] ?? "";

@@ -46,6 +46,7 @@ Current documents, grouped by purpose. Read only the one you need. The [phase pl
 - P1-M44 Activities window scrolling: [overview](phase-1/milestone-44-activities-scrolling-overview.md) and [work plan](phase-1/milestone-44-activities-scrolling-architecture.md).
 - P1-M48 Owner-requested GUI enhancements: [overview](phase-1/milestone-48-gui-enhancements-overview.md) and [work plan](phase-1/milestone-48-gui-enhancements-architecture.md).
 - P1-M49 alt-ai connector cutover: [overview](archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md) and [work plan](archive/milestones/p1-m49/milestone-49-alt-ai-cutover-architecture.md).
+- P1-M50 GUI Polish: [overview](phase-1/milestone-50-gui-polish-overview.md) and [work plan](phase-1/milestone-50-gui-polish-architecture.md).
 - [Phase 2 ideas](phase-2-ideas.md): not scheduled or approved.
 
 ## Release (P1-M64)

@@ -1,7 +1,15 @@
 import { appAdapters } from "../src/composition";
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { useState } from "react";
 import { App } from "../src/components/App";
 import { PaneSeparator } from "../src/components/standard-layout/PaneSeparator";
@@ -10,6 +18,9 @@ import { GlobalMessagesStore } from "../src/application/global-messages/store";
 import { navigationFake } from "./navigation-fake";
 import { settingsFake } from "./settings-fake";
 import type { Bridge } from "../src/application/bridge";
+import type { AuthenticPage } from "../src/application/authentic/contracts";
+import { connectFromSettings } from "./server-connection";
+import { deferred, illustratedEntry } from "./illustrated-fixtures";
 
 afterEach(cleanup);
 
@@ -115,12 +126,12 @@ describe("N01 Standard Layout containment", () => {
 
     const workspace = document.querySelector<HTMLElement>(".main-content")!;
     const explorer = screen.getByRole("separator", { name: "Resize Explorer" });
-    const before = Number(explorer.getAttribute("aria-valuenow"));
+    expect(explorer.getAttribute("aria-valuenow")).toBe("440");
+    expect(workspace.style.gridTemplateColumns).toMatch(/^48px 440px 6px /);
     for (let i = 0; i < 100; i++)
       fireEvent.keyDown(explorer, { key: "ArrowRight" });
     expect(explorer.getAttribute("aria-valuenow")).toBe("480");
-    expect(workspace.style.gridTemplateColumns).toContain("480px");
-    expect(before).toBeLessThan(480);
+    expect(workspace.style.gridTemplateColumns).toMatch(/^48px 480px 6px /);
 
     const chat = screen.getByRole("separator", { name: "Resize AI Chat" });
     expect(chat.getAttribute("aria-valuenow")).toBe("480");
@@ -139,6 +150,165 @@ describe("N01 Standard Layout containment", () => {
     for (let i = 0; i < 100; i++) fireEvent.keyDown(height, { key: "ArrowUp" });
     expect(height.getAttribute("aria-valuenow")).toBe("320");
     expect(messages.style.height).toBe("320px");
+  });
+
+  const today = "2026-12-05";
+  async function openExplorer(overrides: Partial<Bridge> = {}) {
+    const navigation = navigationFake();
+    render(
+      <App
+        adapters={appAdapters}
+        bridge={{
+          ...bridge(),
+          getCalendar: async (anchor, action) => ({
+            ...(await navigation.getCalendar(
+              action === "previous_month" ? "2026-11-01" : (anchor ?? today),
+              action,
+            )),
+            today,
+            previous_month: "2026-11-01",
+          }),
+          loadAuthentic: async (date) => ({
+            date,
+            body: "",
+            exists: false,
+            revision: null,
+          }),
+          ...overrides,
+        }}
+      />,
+    );
+    connectFromSettings();
+    await screen.findByText("Connected");
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+    return within(screen.getByRole("complementary", { name: "Explorer" }));
+  }
+
+  it("aligns month dates with weekday headers and keeps calendar focus across weeks", async () => {
+    const explorer = await openExplorer();
+    const calendar = within(await explorer.findByRole("grid"));
+    const headers = calendar.getAllByRole("columnheader");
+    expect(headers.map((header) => header.getAttribute("aria-label"))).toEqual([
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ]);
+    const rows = calendar.getAllByRole("row");
+    expect(
+      within(rows[1])
+        .getAllByRole("gridcell")
+        .map((day) => day.style.gridColumn),
+    ).toEqual(["3", "4", "5", "6", "7"]);
+    expect(within(rows[2]).getAllByRole("gridcell")[0].style.gridColumn).toBe(
+      "1",
+    );
+
+    const saturday = calendar.getByRole("gridcell", { name: today });
+    const sunday = calendar.getByRole("gridcell", { name: "2026-12-06" });
+    act(() => saturday.focus());
+    fireEvent.keyDown(saturday, { key: "ArrowRight" });
+    await waitFor(() => expect(document.activeElement).toBe(sunday));
+    expect(saturday.getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(sunday);
+    await waitFor(() =>
+      expect(sunday.getAttribute("aria-selected")).toBe("true"),
+    );
+
+    fireEvent.click(explorer.getByRole("button", { name: "Previous month" }));
+    const previous = within(
+      await explorer.findByRole("grid", { name: "Calendar 2026-11" }),
+    );
+    expect(
+      previous.getByRole("gridcell", { name: "2026-11-01" }).style.gridColumn,
+    ).toBe("1");
+  });
+
+  it("reveals the current month as catalogs arrive, preserves expansion, and opens a day in each tree", async () => {
+    const old = "2025-01-09";
+    const entryDay = "2026-12-11";
+    const illustratedDay = "2026-12-13";
+    const catalog = deferred<string[]>();
+    const page = deferred<AuthenticPage>();
+    const listAuthentic = vi.fn(async (cursor?: string) =>
+      cursor === old
+        ? page.promise
+        : {
+            items: [{ date: old, revision: null, problem: "unavailable" }],
+            next_cursor: old,
+          },
+    );
+    const readIllustrated = vi.fn(async (date: string) =>
+      illustratedEntry({ date }),
+    );
+    const explorer = await openExplorer({
+      listAuthentic,
+      listIllustrated: () => catalog.promise,
+      readIllustrated,
+    });
+    fireEvent.click(explorer.getByRole("button", { name: "Entry tab" }));
+    await waitFor(() => expect(listAuthentic).toHaveBeenCalledWith(old));
+    fireEvent.click(await explorer.findByRole("button", { name: "2025" }));
+    fireEvent.click(explorer.getByRole("button", { name: "01" }));
+    expect(explorer.getByText("unavailable")).toBeTruthy();
+    await act(async () =>
+      page.resolve({
+        items: [{ date: entryDay, revision: null, problem: null }],
+        next_cursor: null,
+      }),
+    );
+    const entry = await explorer.findByRole("button", { name: entryDay });
+    expect(explorer.getAllByRole("button", { name: old })).toHaveLength(1);
+    fireEvent.click(entry);
+    fireEvent.click(explorer.getByRole("button", { name: "12" }));
+    fireEvent.click(explorer.getByRole("button", { name: "Date tab" }));
+    await waitFor(() =>
+      expect((explorer.getByLabelText("Date") as HTMLInputElement).value).toBe(
+        entryDay,
+      ),
+    );
+
+    fireEvent.click(explorer.getByRole("button", { name: "Illustrated tab" }));
+    expect(explorer.getByRole("status").textContent).toContain(
+      "Loading Illustrated diaries",
+    );
+    await act(async () => catalog.resolve([old, illustratedDay]));
+    const illustrated = await explorer.findByRole("button", {
+      name: illustratedDay,
+    });
+    expect(
+      explorer
+        .getByRole("button", { name: "12" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(explorer.queryByRole("button", { name: old })).toBeNull();
+    fireEvent.click(illustrated);
+    await waitFor(() =>
+      expect(readIllustrated).toHaveBeenCalledWith(illustratedDay),
+    );
+
+    fireEvent.click(explorer.getByRole("button", { name: "Entry tab" }));
+    expect(explorer.queryByRole("button", { name: entryDay })).toBeNull();
+    expect(explorer.getByRole("button", { name: old })).toBeTruthy();
+    fireEvent.click(explorer.getByRole("button", { name: "Illustrated tab" }));
+    expect(explorer.getByRole("button", { name: illustratedDay })).toBeTruthy();
+  });
+
+  it("leaves other branches collapsed when there are no dates in the current month", async () => {
+    const explorer = await openExplorer({
+      listIllustrated: async () => ["2026-11-01"],
+    });
+    fireEvent.click(explorer.getByRole("button", { name: "Entry tab" }));
+    expect(await explorer.findByText("No saved dates yet.")).toBeTruthy();
+    fireEvent.click(explorer.getByRole("button", { name: "Illustrated tab" }));
+    expect(
+      (await explorer.findByRole("button", { name: "2026" })).getAttribute(
+        "aria-expanded",
+      ),
+    ).toBe("false");
   });
 });
 

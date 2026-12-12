@@ -150,7 +150,6 @@ footer {
 }
 .main-content {
   display: grid;
-  grid-template-columns: 48px 220px minmax(220px, 1fr) 240px;
   flex: 1;
   min-height: 0;
 }
@@ -291,13 +290,20 @@ footer {
 }
 .explorer-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
   margin-bottom: 28px;
 }
 .explorer-tabs button {
-  padding: 9px 4px;
-  line-height: 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 9px 0;
+}
+.explorer-tabs .symbol {
+  width: min(20px, 100%);
+  height: 20px;
 }
 .explorer-tabs button:not([aria-pressed="true"]) {
   color: var(--muted);
@@ -371,9 +377,6 @@ footer {
   border-top: 1px solid var(--line);
 }
 @media (max-width: 1000px) {
-  .main-content {
-    grid-template-columns: 48px 180px minmax(220px, 1fr) 200px;
-  }
   .main-toolbar-strip {
     gap: 12px;
   }
@@ -436,11 +439,23 @@ footer {
 }
 .calendar-grid {
   display: grid;
+  gap: 2px;
+}
+.calendar-row {
+  display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
 }
+.calendar-row [role="columnheader"] {
+  padding-block: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+}
 .calendar-grid button {
+  min-width: 0;
   padding: 4px 1px;
+  font-size: 11px;
 }
 .calendar-grid [aria-selected="true"] {
   background: var(--accent-fill);
@@ -459,6 +474,52 @@ footer {
 }
 .explorer ul {
   padding-left: 18px;
+}
+.explorer .diary-date-tree,
+.diary-date-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diary-date-tree ul {
+  padding-inline-start: 12px;
+}
+.diary-date-tree button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  font-size: 12px;
+  text-align: start;
+}
+.diary-date-tree button:hover {
+  background: var(--surface);
+}
+.diary-date-tree button:focus-visible {
+  outline-offset: -2px;
+}
+.diary-date-chevron {
+  width: 6px;
+  height: 6px;
+  margin-inline: 2px;
+  border: solid var(--muted);
+  border-width: 0 1px 1px 0;
+  transform: rotate(-45deg);
+}
+.diary-date-tree [aria-expanded="true"] .diary-date-chevron {
+  transform: rotate(45deg);
+}
+.diary-date-day > span {
+  display: block;
+  padding-inline: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 .main-content {

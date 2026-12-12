@@ -32,4 +32,6 @@ P1-M48 [Owner-requested GUI enhancements](phase-1/milestone-48-gui-enhancements-
 
 P1-M49 [alt-ai connector cutover](archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md) is Done (2026-12-03). Codex, Claude Code and Qwen Code run through the qualified `alt-ai` package.
 
+P1-M50 [GUI Polish](phase-1/phase-1.md#p1-m50-gui-polish) is Active. Its [overview](phase-1/milestone-50-gui-polish-overview.md) tracks the Explorer layout, Calendar, diary trees, and Paragraph Review icon.
+
 Multiple-prompt management and evaluation are [Phase 2 ideas](phase-2-ideas.md) for Diary v2.0.0. Phase 2 scheduling and its detailed plan remain deferred.

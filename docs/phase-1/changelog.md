@@ -4,6 +4,13 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-12-12 — Agent — Implemented the planned [P1-M50 GUI refinements](milestone-50-gui-polish-overview.md#verification). M50 stays Active at the owner’s request.
+- 2026-12-12 — Owner — Added an [Explorer Calendar weekday row](milestone-50-gui-polish-overview.md#explorer-calendar-weekday-row) to P1-M50, with date numbers aligned under their weekday labels.
+- 2026-12-12 — Owner — Added a [Paragraph Review toolbar icon refresh](milestone-50-gui-polish-overview.md#paragraph-review-toolbar-icon) to P1-M50.
+- 2026-12-12 — Owner — Added a [single row of Explorer tab icons](milestone-50-gui-polish-overview.md#explorer-tab-icons) to P1-M50.
+- 2026-12-12 — Owner — Added [diary trees for the Illustrated and Entry tabs](milestone-50-gui-polish-overview.md#entry-and-illustrated-diary-trees) to P1-M50, with the current month revealed on each tab’s first display after launch.
+- 2026-12-12 — Owner — Requested doubling the [Explorer’s default width](milestone-50-gui-polish-overview.md#explorer-width) in P1-M50.
+- 2026-12-12 — Owner — Added [P1-M50 GUI Polish](phase-1.md#p1-m50-gui-polish) and deferred detailed planning.
 - 2026-12-09 — Owner and agent — Updated [Illustrated photo review](milestone-48-gui-enhancements-overview.md#illustrated-photo-review-verification) to double the photo dimensions, move actions above the content, and make the far right and bottom reachable.
 - 2026-12-04 — Owner — Moved the vendored `alt-ai` from 1.2.0 to the 1.2.1 security hardening archive. See [decisions](../decisions.md).
 - 2026-12-03 — Owner — Moved the vendored `alt-ai` from 1.1.0 to the released 1.2.0 archive. See [decisions](../decisions.md).

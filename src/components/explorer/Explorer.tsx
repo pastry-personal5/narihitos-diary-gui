@@ -2,7 +2,10 @@ import type { IllustratedController } from "../../application/illustrated/contro
 import illustratedIcon from "../../assets/toolbar/illustrated-create.png";
 import type { SourceTrashController } from "../../application/trash/source-controller";
 import { useRef, useState } from "react";
-import type { CalendarAction } from "../../application/navigation/contracts";
+import type {
+  CalendarAction,
+  CalendarDay,
+} from "../../application/navigation/contracts";
 import dateIcon from "../../assets/tab-date.png";
 import snippetIcon from "../../assets/tab-snippet.png";
 import draftIcon from "../../assets/tab-draft.png";
@@ -11,8 +14,11 @@ import previousMonthIcon from "../../assets/navigation/previous-month.png";
 import nextMonthIcon from "../../assets/navigation/next-month.png";
 import { snippetLabels } from "../../application/navigation/snippet-label";
 import { SymbolLabel } from "../Symbol";
+import { CandidateTable } from "./CandidateTable";
+import { DiaryDateTree } from "./DiaryDateTree";
 import { SnippetTable } from "./SnippetTable";
 import type { NavigationModel } from "../../application/navigation/model";
+import type { GenerationController } from "../../application/generation/controller";
 
 const views = [
   "Date tab",
@@ -28,20 +34,41 @@ const viewIcons = {
   "Entry tab": entryIcon,
   "Illustrated tab": illustratedIcon,
 };
-import { CandidateTable } from "./CandidateTable";
-import type { GenerationController } from "../../application/generation/controller";
+const weekdays = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+function calendarWeeks(days: CalendarDay[]) {
+  const weeks: CalendarDay[][] = [];
+  for (const day of days) {
+    if (weeks.length === 0 || day.weekday === 0) weeks.push([]);
+    weeks[weeks.length - 1].push(day);
+  }
+  return weeks;
+}
+
 export function Explorer({
   model,
   sourceTrash,
   generator,
   illustrated,
+  hidden,
 }: {
   model: NavigationModel;
   sourceTrash: SourceTrashController;
   generator: GenerationController;
   illustrated?: IllustratedController;
+  hidden?: boolean;
 }) {
   const [view, setView] = useState<(typeof views)[number]>("Date tab");
+  const entryActive = !hidden && view === "Entry tab";
+  const illustratedActive = !hidden && view === "Illustrated tab";
   const date = model.resources.selectedDate;
   const calendar = model.calendar;
   const [focusDate, setFocusDate] = useState<string | null>(null);
@@ -77,8 +104,6 @@ export function Explorer({
               aria-hidden="true"
               className="symbol"
               style={{
-                width: 20,
-                height: 20,
                 maskImage: `url(${viewIcons[name]})`,
                 WebkitMaskImage: `url(${viewIcons[name]})`,
               }}
@@ -163,31 +188,49 @@ export function Explorer({
                 aria-label={`Calendar ${calendar.year}-${String(calendar.month).padStart(2, "0")}`}
                 className="calendar-grid"
               >
-                {calendar.days.map((day) => (
-                  <button
-                    role="gridcell"
-                    key={day.date}
-                    aria-selected={date === day.date}
-                    aria-label={day.date}
-                    data-date={day.date}
-                    tabIndex={day.date === activeDate ? 0 : -1}
-                    onFocus={() => setFocusDate(day.date)}
-                    onKeyDown={(e) => {
-                      const action: Record<string, CalendarAction> = {
-                        ArrowLeft: "previous_day",
-                        ArrowRight: "next_day",
-                        ArrowUp: "previous_week",
-                        ArrowDown: "next_week",
-                      };
-                      if (action[e.key] && !e.nativeEvent.isComposing) {
-                        e.preventDefault();
-                        void moveFocus(day.date, action[e.key]);
-                      }
-                    }}
-                    onClick={() => void model.chooseDate(day.date)}
-                  >
-                    {day.day}
-                  </button>
+                <div role="row" className="calendar-row">
+                  {weekdays.map((weekday) => (
+                    <span
+                      role="columnheader"
+                      aria-label={weekday}
+                      key={weekday}
+                    >
+                      {weekday.slice(0, 2)}
+                    </span>
+                  ))}
+                </div>
+                {calendarWeeks(calendar.days).map((week) => (
+                  <div role="row" className="calendar-row" key={week[0].date}>
+                    {week.map((day) => (
+                      <button
+                        type="button"
+                        role="gridcell"
+                        key={day.date}
+                        aria-selected={date === day.date}
+                        aria-label={day.date}
+                        aria-colindex={day.weekday + 1}
+                        data-date={day.date}
+                        style={{ gridColumn: day.weekday + 1 }}
+                        tabIndex={day.date === activeDate ? 0 : -1}
+                        onFocus={() => setFocusDate(day.date)}
+                        onKeyDown={(e) => {
+                          const action: Record<string, CalendarAction> = {
+                            ArrowLeft: "previous_day",
+                            ArrowRight: "next_day",
+                            ArrowUp: "previous_week",
+                            ArrowDown: "next_week",
+                          };
+                          if (action[e.key] && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            void moveFocus(day.date, action[e.key]);
+                          }
+                        }}
+                        onClick={() => void model.chooseDate(day.date)}
+                      >
+                        {day.day}
+                      </button>
+                    ))}
+                  </div>
                 ))}
               </div>
             </>
@@ -286,8 +329,11 @@ export function Explorer({
           />
         </>
       )}
-      {view === "Illustrated tab" && illustrated && (
-        <section aria-label="Illustrated diaries">
+      {illustrated && (
+        <section
+          aria-label="Illustrated diaries"
+          hidden={view !== "Illustrated tab"}
+        >
           <button
             disabled={illustrated.state.loading}
             onClick={() => void illustrated.refresh()}
@@ -308,45 +354,55 @@ export function Explorer({
                 Create Illustrated Diary.
               </p>
             )}
-          <ul aria-label="Illustrated dates">
-            {illustrated.state.dates.map((day) => (
-              <li key={day}>
-                <button onClick={() => void illustrated.open(day)}>
-                  {day} · Illustrated
-                </button>
-              </li>
-            ))}
-          </ul>
+          <DiaryDateTree
+            active={illustratedActive}
+            today={calendar?.today}
+            items={
+              illustratedActive
+                ? illustrated.state.dates.map((date) => ({ date }))
+                : []
+            }
+            label="Illustrated dates"
+            onOpen={(day) => void illustrated.open(day)}
+          />
         </section>
       )}
-      {view === "Entry tab" && (
-        <>
-          {model.catalog.items.length === 0 && <p>No saved dates yet.</p>}
-          <ul aria-label="Saved dates">
-            {model.catalog.items.map((item) => (
-              <li key={item.date}>
-                <button onClick={() => void model.chooseDate(item.date)}>
-                  {item.date}
-                </button>
-                {item.problem && <span> {item.problem}</span>}
-              </li>
-            ))}
-          </ul>
-          {model.catalog.error && (
-            <p role="alert">
-              {model.catalog.error}{" "}
-              <button onClick={() => void model.catalog.refresh()}>
-                Retry saved dates
-              </button>
-            </p>
-          )}
-          {model.catalog.cursor && (
-            <button onClick={() => void model.catalog.more()}>
-              Load more dates
+      <section hidden={view !== "Entry tab"}>
+        {model.catalog.loading && <p role="status">Loading saved dates…</p>}
+        {!model.catalog.loading &&
+          !model.catalog.error &&
+          model.catalog.items.length === 0 && <p>No saved dates yet.</p>}
+        <DiaryDateTree
+          active={entryActive}
+          today={calendar?.today}
+          items={model.catalog.items}
+          label="Saved dates"
+          onOpen={(day) => void model.chooseDate(day)}
+          loadNextPage={
+            model.catalog.cursor &&
+            !model.catalog.loading &&
+            !model.catalog.error
+              ? () => void model.catalog.more()
+              : undefined
+          }
+        />
+        {model.catalog.error && (
+          <p role="alert">
+            {model.catalog.error}{" "}
+            <button onClick={() => void model.catalog.refresh()}>
+              Retry saved dates
             </button>
-          )}
-        </>
-      )}
+          </p>
+        )}
+        {model.catalog.cursor && (
+          <button
+            disabled={model.catalog.loading}
+            onClick={() => void model.catalog.more()}
+          >
+            Load more dates
+          </button>
+        )}
+      </section>
     </aside>
   );
 }

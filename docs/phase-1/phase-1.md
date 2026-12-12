@@ -329,6 +329,12 @@ Goal: Run Codex, Claude Code and Qwen Code through the qualified `alt-ai` 1.1.0 
 Plan: [overview/checklist](../archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md), [work plan](../archive/milestones/p1-m49/milestone-49-alt-ai-cutover-architecture.md).
 Notes: The owner decided on 2026-12-03, in alt-ai P1-M9, that GU-side edits go in this milestone. Completed 2026-12-03 with a passing gate, a verified revert, live Codex and Claude parity, and owner-accepted dispositions.
 
+### P1-M50: GUI Polish
+
+Status: Active
+Goal: Refine the Diary GUI based on the owner’s requests.
+Plan: [overview/checklist](milestone-50-gui-polish-overview.md), [work plan](milestone-50-gui-polish-architecture.md).
+
 ### P1-M64: Personal release qualification
 
 Status: Active

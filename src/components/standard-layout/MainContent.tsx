@@ -15,7 +15,7 @@ export function MainContent({
   tabbedEditor: ReactNode;
   aiChat: ReactNode;
 }) {
-  const [explorerWidth, setExplorerWidth] = useState(220);
+  const [explorerWidth, setExplorerWidth] = useState(440);
   const [chatWidth, setChatWidth] = useState(480);
   return (
     <div
