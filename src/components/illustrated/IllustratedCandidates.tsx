@@ -67,9 +67,9 @@ function CandidatePhoto({
     };
   }, [controller, date, setId, slot, id]);
   return (
-    <span ref={host}>
+    <span className="candidate-photo-preview" ref={host}>
       {url ? (
-        <img src={url} alt={alt} width={180} height={120} />
+        <img src={url} alt={alt} width={360} height={240} />
       ) : failed ? (
         "Photo unavailable"
       ) : (
@@ -109,53 +109,61 @@ export function IllustratedCandidates({
       aria-label="Illustrated photo candidates"
       aria-busy={state.busy}
     >
-      <h3>Photo candidates · {set.date}</h3>
-      <p>
-        Illustrated text written {set.created_at}. Pick one image in every slot,
-        then Publish.
-      </p>
-      <div className="candidate-written-text">
-        {set.markdown
-          .split(/!\[[^\]]*\]\(\d{4}-\d{2}-\d{2}\/\d{2}\.png\)/u)
-          .map((text, index) => (
-            <p key={index}>{text.trim()}</p>
-          ))}
-      </div>
-      {set.stale && (
-        <p role="status">
-          Authentic diary changed since this text was written. Publishing is
-          still available.
+      <header className="candidate-review-heading">
+        <h3>Photo candidates · {set.date}</h3>
+        <div className="candidate-review-actions">
+          <button
+            disabled={state.busy || !state.connected}
+            onClick={() => void controller.change("discard")}
+          >
+            Discard candidates
+          </button>
+          <button
+            disabled={
+              state.busy || !state.connected || set.slots.some((s) => !s.pick)
+            }
+            onClick={() => void controller.change("publish")}
+          >
+            Publish Illustrated diary
+          </button>
+        </div>
+      </header>
+      <div
+        className="candidate-review-body"
+        role="region"
+        aria-label="Illustrated review content"
+        tabIndex={0}
+      >
+        <p>
+          Illustrated text written {set.created_at}. Pick one image in every
+          slot, then Publish.
         </p>
-      )}
-      {state.error && <p role="alert">{state.error}</p>}
-      {set.slots.map((slot) => (
-        <fieldset key={slot.index} disabled={state.busy || !state.connected}>
-          <legend>
-            Slot {slot.index} · {slot.alt}
-          </legend>
-          <div className="candidate-photo-row">
-            {slot.candidates.map((image, i) => (
-              <button
-                key={image.id}
-                type="button"
-                aria-pressed={slot.pick === image.id}
-                aria-label={`Pick slot ${slot.index} candidate ${i + 1}`}
-                onClick={() =>
-                  void controller.change("pick", slot.index, image.id)
-                }
-              >
-                <CandidatePhoto
-                  controller={controller}
-                  set={set}
-                  slot={slot.index}
-                  id={image.id}
-                  alt={`${slot.alt}, candidate ${i + 1}`}
-                />
-                <span>
-                  {slot.pick === image.id ? "Selected" : "Pick"} · {i + 1}
-                </span>
-              </button>
+        <div className="candidate-written-text">
+          {set.markdown
+            .split(/!\[[^\]]*\]\(\d{4}-\d{2}-\d{2}\/\d{2}\.png\)/u)
+            .map((text, index) => (
+              <p key={index}>{text.trim()}</p>
             ))}
+        </div>
+        {set.stale && (
+          <p role="status">
+            Authentic diary changed since this text was written. Publishing is
+            still available.
+          </p>
+        )}
+        {state.error && <p role="alert">{state.error}</p>}
+        {set.slots.map((slot) => (
+          <fieldset key={slot.index} disabled={state.busy || !state.connected}>
+            <legend>
+              Slot {slot.index} · {slot.alt}
+            </legend>
+            <button
+              type="button"
+              disabled={slot.candidates.length + slot.queued >= 24}
+              onClick={() => void controller.change("reroll", slot.index)}
+            >
+              Re-roll slot {slot.index}
+            </button>
             {!slot.candidates.length && slot.queued === 0 && (
               <p>No photos rendered. Re-roll to try again.</p>
             )}
@@ -169,31 +177,41 @@ export function IllustratedCandidates({
                 {slot.queued} remaining
               </p>
             )}
-          </div>
-          <button
-            type="button"
-            disabled={slot.candidates.length + slot.queued >= 24}
-            onClick={() => void controller.change("reroll", slot.index)}
-          >
-            Re-roll slot {slot.index}
-          </button>
-        </fieldset>
-      ))}
-      <p>{(set.bytes / 1024 / 1024).toFixed(1)} MB stored</p>
-      <button
-        disabled={state.busy || !state.connected}
-        onClick={() => void controller.change("discard")}
-      >
-        Discard candidates
-      </button>{" "}
-      <button
-        disabled={
-          state.busy || !state.connected || set.slots.some((s) => !s.pick)
-        }
-        onClick={() => void controller.change("publish")}
-      >
-        Publish Illustrated diary
-      </button>
+            {slot.candidates.length > 0 && (
+              <div
+                className="candidate-photo-row"
+                role="region"
+                aria-label={`Slot ${slot.index} photos`}
+                tabIndex={0}
+              >
+                {slot.candidates.map((image, i) => (
+                  <button
+                    key={image.id}
+                    type="button"
+                    aria-pressed={slot.pick === image.id}
+                    aria-label={`Pick slot ${slot.index} candidate ${i + 1}`}
+                    onClick={() =>
+                      void controller.change("pick", slot.index, image.id)
+                    }
+                  >
+                    <CandidatePhoto
+                      controller={controller}
+                      set={set}
+                      slot={slot.index}
+                      id={image.id}
+                      alt={`${slot.alt}, candidate ${i + 1}`}
+                    />
+                    <span>
+                      {slot.pick === image.id ? "Selected" : "Pick"} · {i + 1}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </fieldset>
+        ))}
+        <p>{(set.bytes / 1024 / 1024).toFixed(1)} MB stored</p>
+      </div>
     </section>
   );
 }

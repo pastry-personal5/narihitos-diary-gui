@@ -50,13 +50,27 @@ it("requires a pick per slot, exposes keyboard controls and sends the bound set 
   controller.connect(true);
   await controller.open(current.date);
   render(<Picker controller={controller} date={current.date} />);
+  const publish = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Publish Illustrated diary",
+  });
+  const body = screen.getByRole("region", {
+    name: "Illustrated review content",
+  });
+  const row = screen.getByRole("region", { name: "Slot 1 photos" });
+  const reroll = screen.getByRole("button", { name: "Re-roll slot 1" });
   expect(
-    (
-      screen.getByRole("button", {
-        name: "Publish Illustrated diary",
-      }) as HTMLButtonElement
-    ).disabled,
-  ).toBe(true);
+    publish.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  const discard = screen.getByRole("button", { name: "Discard candidates" });
+  expect(
+    discard.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    reroll.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(body.tabIndex).toBe(0);
+  expect(row.tabIndex).toBe(0);
+  expect(publish.disabled).toBe(true);
   await act(async () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Pick slot 1 candidate 1" }),
@@ -67,13 +81,7 @@ it("requires a pick per slot, exposes keyboard controls and sends the bound set 
       .getByRole("button", { name: "Pick slot 1 candidate 1" })
       .getAttribute("aria-pressed"),
   ).toBe("true");
-  expect(
-    (
-      screen.getByRole("button", {
-        name: "Publish Illustrated diary",
-      }) as HTMLButtonElement
-    ).disabled,
-  ).toBe(false);
+  expect(publish.disabled).toBe(false);
   expect(update).toHaveBeenCalledWith(
     current.date,
     expect.objectContaining({
@@ -84,7 +92,7 @@ it("requires a pick per slot, exposes keyboard controls and sends the bound set 
     }),
   );
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Re-roll slot 1" }));
+    fireEvent.click(reroll);
   });
   expect(update).toHaveBeenLastCalledWith(
     current.date,

@@ -28,7 +28,7 @@ P1-M44 [Activities window scrolling](phase-1/milestone-44-activities-scrolling-o
 
 P1-M45 [CLI agent connector extraction](archive/milestones/p1-m45/milestone-45-agent-connectors-overview.md) is Done (2026-12-01). Qwen Code, Codex and Claude Code share a standalone Rust package. Apple Foundation Models is scoped to a separate library effort. See the [M64 server refresh](phase-1/milestone-64-release-evidence.md#cli-connector-refresh-2026-12-01).
 
-P1-M48 [Owner-requested GUI enhancements](phase-1/milestone-48-gui-enhancements-overview.md) is Active for the Activities window launch position.
+P1-M48 [Owner-requested GUI enhancements](phase-1/milestone-48-gui-enhancements-overview.md) remains Active for Tabbed Editor tab titles. Activities window launch positioning and Illustrated photo review are complete.
 
 P1-M49 [alt-ai connector cutover](archive/milestones/p1-m49/milestone-49-alt-ai-cutover-overview.md) is Done (2026-12-03). Codex, Claude Code and Qwen Code run through the qualified `alt-ai` package.
 

@@ -320,7 +320,7 @@ Notes: Completed 2026-12-01 with an independent Cargo package, a passing gate an
 Status: Active
 Goal: Improve the Diary GUI based on the owner's upcoming requests.
 Plan: [overview/checklist](milestone-48-gui-enhancements-overview.md), [work plan](milestone-48-gui-enhancements-architecture.md).
-Notes: Additional tasks and scheduling are pending the owner's requests.
+Notes: Activities launch positioning and Illustrated photo review are complete. Tab titles remain open.
 
 ### P1-M49: alt-ai connector cutover
 

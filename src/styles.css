@@ -1339,10 +1339,32 @@ footer {
 }
 
 .illustrated-candidates {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.candidate-review-heading {
+  flex-shrink: 0;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.candidate-review-heading h3 {
+  margin: 0 0 0.5rem;
+}
+.candidate-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.candidate-review-body {
+  min-height: 0;
   padding: 1rem;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 .illustrated-candidates fieldset {
+  min-inline-size: 0;
   margin-block: 1rem;
   border: 1px solid var(--line);
 }
@@ -1351,14 +1373,36 @@ footer {
   gap: 0.75rem;
   overflow-x: auto;
   padding: 0.5rem;
-  align-items: center;
+  scroll-padding-inline: 0.5rem;
+}
+.candidate-review-body::-webkit-scrollbar,
+.candidate-photo-row::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+.candidate-review-body::-webkit-scrollbar-thumb,
+.candidate-photo-row::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border: 3px solid var(--panel);
+  border-radius: 8px;
 }
 .candidate-photo-row button {
-  flex: 0 0 190px;
-  padding: 0.4rem;
+  flex: 0 0 min(100%, 374px);
+  min-width: 0;
+  padding: 6px;
+}
+.candidate-photo-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  position: relative;
 }
 .candidate-photo-row img {
+  position: absolute;
+  inset: 0;
   display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 .candidate-photo-row button[aria-pressed="true"] {
@@ -1368,4 +1412,9 @@ footer {
 .illustrated-candidates button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
+}
+.candidate-review-body:focus-visible,
+.candidate-photo-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
