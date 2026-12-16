@@ -1,0 +1,343 @@
+use std::{fmt, time::Duration};
+
+/// Provider supported by the connector contract.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub enum Provider {
+    /// Qwen Code.
+    Qwen,
+    /// Claude Code.
+    Claude,
+    /// Codex.
+    Codex,
+    /// Ollama.
+    Ollama,
+    #[cfg(test)]
+    Echo,
+}
+
+/// Built-in connector used to communicate with a provider.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub enum ConnectorId {
+    /// Agent Client Protocol over stdio.
+    QwenAcp,
+    /// Isolated Qwen Code headless JSON stream.
+    QwenHeadless,
+    /// Print-mode JSON stream.
+    ClaudePrint,
+    /// App Server over stdio.
+    CodexAppServer,
+    /// Native HTTP chat.
+    OllamaChat,
+    #[cfg(test)]
+    Echo,
+}
+
+/// Role of a caller-supplied message.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Role {
+    /// Application instructions.
+    System,
+    /// User input.
+    User,
+    /// Prior assistant output.
+    Assistant,
+}
+
+/// Ordered content within a message.
+#[derive(Clone, PartialEq)]
+pub enum Part {
+    /// UTF-8 text.
+    Text(String),
+    /// Encoded image data.
+    Image {
+        /// Media type declared by the caller.
+        media_type: String,
+        /// Encoded image bytes.
+        bytes: Vec<u8>,
+    },
+}
+
+impl Part {
+    /// Creates an image part after checking the PNG container.
+    pub fn png(bytes: impl Into<Vec<u8>>) -> Result<Self, super::Error> {
+        let bytes = bytes.into();
+        crate::media::is_png("image/png", &bytes)
+            .then_some(Self::Image {
+                media_type: "image/png".into(),
+                bytes,
+            })
+            .ok_or(super::Error::InvalidRequest)
+    }
+
+    /// Creates an image part after checking the JPEG container.
+    pub fn jpeg(bytes: impl Into<Vec<u8>>) -> Result<Self, super::Error> {
+        let bytes = bytes.into();
+        crate::media::is_jpeg("image/jpeg", &bytes)
+            .then_some(Self::Image {
+                media_type: "image/jpeg".into(),
+                bytes,
+            })
+            .ok_or(super::Error::InvalidRequest)
+    }
+}
+
+/// A caller-owned message.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Message {
+    /// Message role.
+    pub role: Role,
+    /// Ordered content.
+    pub parts: Vec<Part>,
+}
+
+/// Required shape of the final result.
+#[derive(Clone, Default, PartialEq)]
+pub enum OutputMode {
+    /// Plain text.
+    #[default]
+    Text,
+    /// JSON validated against the supplied schema.
+    JsonSchema(serde_json::Value),
+}
+
+/// Reasoning budget selected for a Codex turn.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ReasoningEffort {
+    /// Low effort.
+    Low,
+    /// Medium effort.
+    Medium,
+    /// High effort.
+    High,
+    /// Extra-high effort.
+    ExtraHigh,
+}
+
+/// Reasoning effort selected for a Claude Code turn.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ClaudeReasoningEffort {
+    /// Low effort.
+    Low,
+    /// Medium effort.
+    Medium,
+    /// High effort.
+    High,
+    /// Extra-high effort, where supported by the selected model.
+    ExtraHigh,
+    /// Maximum effort, where supported by the selected model.
+    Max,
+}
+
+/// Typed generation settings for one request.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub enum ProviderOptions {
+    /// Use profile defaults.
+    #[default]
+    Default,
+    /// Claude Code settings.
+    Claude(ClaudeOptions),
+    /// Codex settings.
+    Codex(CodexOptions),
+    /// Ollama chat settings.
+    Ollama(OllamaOptions),
+    /// Generation settings for a local-only Ollama profile.
+    OllamaLocal(OllamaLocalOptions),
+    /// Warm up a local-only Ollama model. Use an empty message list and text output.
+    OllamaWarmup(OllamaWarmupOptions),
+}
+
+impl ProviderOptions {
+    pub(crate) fn provider(&self) -> Option<Provider> {
+        match self {
+            Self::Default => None,
+            Self::Claude(_) => Some(Provider::Claude),
+            Self::Codex(_) => Some(Provider::Codex),
+            Self::Ollama(_) | Self::OllamaLocal(_) | Self::OllamaWarmup(_) => {
+                Some(Provider::Ollama)
+            }
+        }
+    }
+}
+
+/// Generation settings for a Codex turn.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct CodexOptions {
+    /// Reasoning effort override. Omission uses the provider default.
+    pub reasoning_effort: Option<ReasoningEffort>,
+}
+
+/// Generation settings for a Claude Code turn.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ClaudeOptions {
+    /// Reasoning effort override. Omission uses the provider default.
+    pub reasoning_effort: Option<ClaudeReasoningEffort>,
+}
+
+/// Generation settings for Ollama chat.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct OllamaOptions {
+    /// Whether to request thinking.
+    pub think: Option<bool>,
+    /// Maximum number of predicted tokens.
+    pub prediction_limit: Option<u32>,
+}
+
+/// Generation settings for a local-only Ollama profile.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct OllamaLocalOptions {
+    /// Model context length in tokens.
+    pub num_ctx: u32,
+    /// Model residency in seconds. Negative values request indefinite residency.
+    pub keep_alive: i64,
+    /// Whether to request thinking.
+    pub think: bool,
+    /// Maximum number of predicted tokens.
+    pub prediction_limit: u32,
+    /// Finite nonnegative sampling temperature.
+    pub temperature: f64,
+}
+
+impl OllamaLocalOptions {
+    /// Creates settings. The client validates the values at submission.
+    pub fn new(
+        num_ctx: u32,
+        keep_alive: i64,
+        think: bool,
+        prediction_limit: u32,
+        temperature: f64,
+    ) -> Self {
+        Self {
+            num_ctx,
+            keep_alive,
+            think,
+            prediction_limit,
+            temperature,
+        }
+    }
+}
+
+/// Warm-up settings for a local-only Ollama profile.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct OllamaWarmupOptions {
+    /// Model context length in tokens.
+    pub num_ctx: u32,
+    /// Model residency in seconds. Negative values request indefinite residency.
+    pub keep_alive: i64,
+}
+
+impl OllamaWarmupOptions {
+    /// Creates settings. The client validates the values at submission.
+    pub fn new(num_ctx: u32, keep_alive: i64) -> Self {
+        Self {
+            num_ctx,
+            keep_alive,
+        }
+    }
+}
+
+/// Overrides bounded by the selected profile.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RequestLimits {
+    /// Wall-clock budget for an active operation.
+    pub wall_time: Option<Duration>,
+    /// Budget for provider stop reconciliation.
+    pub stop_wait: Option<Duration>,
+    /// Budget for local cleanup after reconciliation.
+    pub cleanup: Option<Duration>,
+}
+
+/// One-shot conversation or new native-session input.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Request {
+    /// Model ID from the selected connector. Omission uses the session pin or profile default.
+    /// An explicit ID must be nonblank and contain no NUL byte.
+    pub model: Option<String>,
+    /// Ordered messages.
+    pub messages: Vec<Message>,
+    /// Final output contract.
+    pub output: OutputMode,
+    /// Provider-specific turn settings.
+    pub options: ProviderOptions,
+    /// Per-turn resource overrides.
+    pub limits: RequestLimits,
+}
+
+impl Request {
+    /// Creates a one-message text request using profile defaults.
+    pub fn text(text: impl Into<String>) -> Self {
+        Self {
+            messages: vec![Message {
+                role: Role::User,
+                parts: vec![Part::Text(text.into())],
+            }],
+            ..Self::default()
+        }
+    }
+}
+
+impl fmt::Debug for Part {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Text(_) => "Text([redacted])",
+            Self::Image { .. } => "Image([redacted])",
+        })
+    }
+}
+
+impl fmt::Debug for OutputMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Text => "Text",
+            Self::JsonSchema(_) => "JsonSchema([redacted])",
+        })
+    }
+}
+
+pub(crate) fn valid_model_id(model: &str) -> bool {
+    !model.trim().is_empty() && !model.contains('\0')
+}
+
+/// A model reported by a profile's connector.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct ModelInfo {
+    /// Value to pass unchanged as [`Request::model`].
+    pub model: String,
+    /// Name the provider shows for the model, when reported.
+    pub display_name: Option<String>,
+    /// Reasoning levels the model accepts.
+    pub reasoning: ModelReasoning,
+}
+
+/// Reasoning levels a listed model accepts, typed for its [`ProviderOptions`] variant.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum ModelReasoning {
+    /// The provider reports no settable levels.
+    #[default]
+    Unreported,
+    /// Levels for [`CodexOptions::reasoning_effort`].
+    Codex {
+        /// Accepted levels.
+        supported: Vec<ReasoningEffort>,
+        /// The provider's default level, when it is one of `supported`.
+        default: Option<ReasoningEffort>,
+        /// Reported levels without a selectable variant, such as `max` and `ultra`.
+        display_only: Vec<String>,
+    },
+    /// Levels for [`ClaudeOptions::reasoning_effort`]. Empty when the model takes no effort setting.
+    Claude {
+        /// Accepted levels.
+        supported: Vec<ClaudeReasoningEffort>,
+    },
+}

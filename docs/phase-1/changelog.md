@@ -4,6 +4,8 @@ Status: Active
 
 This log records Phase 1 decisions and material plan changes. Research recommendations remain proposals unless an owner decision is recorded.
 
+- 2026-12-12 — Owner — Changed the factory model pins for Codex Chat and Claude Code. See [decisions](../decisions.md).
+- 2026-12-12 — Owner — Moved the vendored `alt-ai` from 1.2.1 to the released 2.0.0 archive. See [decisions](../decisions.md).
 - 2026-12-12 — Agent — Implemented the planned [P1-M50 GUI refinements](milestone-50-gui-polish-overview.md#verification). M50 stays Active at the owner’s request.
 - 2026-12-12 — Owner — Added an [Explorer Calendar weekday row](milestone-50-gui-polish-overview.md#explorer-calendar-weekday-row) to P1-M50, with date numbers aligned under their weekday labels.
 - 2026-12-12 — Owner — Added a [Paragraph Review toolbar icon refresh](milestone-50-gui-polish-overview.md#paragraph-review-toolbar-icon) to P1-M50.

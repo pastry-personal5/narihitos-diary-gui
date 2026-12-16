@@ -1,7 +1,7 @@
 ---
 provider: claude
 model: claude-sonnet-4-6
-reasoning_effort: low
+reasoning_effort: medium
 ---
 
 You are a careful writing companion for a private diary. Reply in {{locale}}.

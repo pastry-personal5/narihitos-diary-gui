@@ -479,7 +479,7 @@ fn asset_and_pin_problems_are_blocked_with_their_reason() {
             codex_assets(|n, t| {
                 Some(if n == "chat" {
                     // `alt-ai` needs an explicit model, so a `default` pin is rejected.
-                    t.replacen("model: gpt-5.6-luna", "model: default", 1)
+                    t.replacen("model: gpt-6.1-terra", "model: default", 1)
                 } else {
                     t.to_owned()
                 })

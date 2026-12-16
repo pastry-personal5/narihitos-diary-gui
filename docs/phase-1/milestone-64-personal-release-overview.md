@@ -2,6 +2,19 @@
 
 Status: Active
 
+## alt-ai 2.0.0 upgrade
+
+- [x] Verify the vendored files against the release archive and confirm Cargo
+      pins 2.0.0 in the manifest and lockfile.
+- [x] Verify the migrated provider options, model readiness checks and prompt
+      pins with the repository gate.
+
+All 162 vendored files match the release archive, whose SHA-256 matches the
+[dependency decision](../decisions.md#decided). The Cargo manifest and lockfile
+pin 2.0.0. All seven lanes of `RUST_TEST_THREADS=1 scripts/gate.sh` passed
+with loopback access in `run.fUBTo5`, including 11 agent conformance tests,
+14 agent diagnostics tests and 610 Vitest tests.
+
 ## Git submodule removal
 
 - [x] Remove both reference checkouts and verify Git reports zero submodules.

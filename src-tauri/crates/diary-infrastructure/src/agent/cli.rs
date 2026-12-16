@@ -46,27 +46,29 @@ pub fn options(cli: Cli, settings: &AgentExecutionSettings) -> Result<ai::Provid
     }
     let effort = settings.reasoning_effort.as_str();
     Ok(match cli {
-        Cli::Codex => ai::ProviderOptions::Codex {
-            model: None,
-            reasoning_effort: Some(match effort {
+        Cli::Codex => {
+            let mut options = ai::CodexOptions::default();
+            options.reasoning_effort = Some(match effort {
                 "low" => R::Low,
                 "medium" => R::Medium,
                 "high" => R::High,
                 "xhigh" => R::ExtraHigh,
                 _ => return Err(Reason::PromptPinRejected),
-            }),
-        },
-        Cli::Claude => ai::ProviderOptions::Claude {
-            model: None,
-            reasoning_effort: Some(match effort {
+            });
+            ai::ProviderOptions::Codex(options)
+        }
+        Cli::Claude => {
+            let mut options = ai::ClaudeOptions::default();
+            options.reasoning_effort = Some(match effort {
                 "low" => E::Low,
                 "medium" => E::Medium,
                 "high" => E::High,
                 "xhigh" => E::ExtraHigh,
                 "max" => E::Max,
                 _ => return Err(Reason::PromptPinRejected),
-            }),
-        },
+            });
+            ai::ProviderOptions::Claude(options)
+        }
         Cli::Qwen if effort == "not-applicable" => ai::ProviderOptions::Default,
         Cli::Qwen => return Err(Reason::PromptPinRejected),
     })
@@ -186,7 +188,8 @@ pub fn request(prompt: &str, output: ai::OutputMode, options: ai::ProviderOption
 /// Readiness from a check report. Auth unknown stays ready, as Qwen only proves its build.
 pub fn check_status(report: &ai::CheckReport) -> Result<bool, Reason> {
     use ai::StageStatus as S;
-    if report.configuration == S::Failed {
+    // Codex reports a model missing from its catalog without starting the transport.
+    if report.configuration == S::Failed || report.model == S::Failed {
         return Err(Reason::ProbeFailed);
     }
     if report.transport == S::Failed {
@@ -447,6 +450,13 @@ mod tests {
             check_status(&report(S::Failed, None, S::Unknown)),
             Err(Reason::ProbeFailed)
         );
+        assert_eq!(
+            check_status(&ai::CheckReport {
+                model: S::Failed,
+                ..report(S::Unknown, None, S::Unknown)
+            }),
+            Err(Reason::ProbeFailed)
+        );
     }
 
     #[test]
@@ -457,17 +467,17 @@ mod tests {
         };
         assert!(matches!(
             options(Cli::Codex, &s("gpt-5.6-luna", "medium")),
-            Ok(ai::ProviderOptions::Codex {
+            Ok(ai::ProviderOptions::Codex(ai::CodexOptions {
                 reasoning_effort: Some(ai::ReasoningEffort::Medium),
                 ..
-            })
+            }))
         ));
         assert!(matches!(
             options(Cli::Claude, &s("claude-sonnet-4-6", "low")),
-            Ok(ai::ProviderOptions::Claude {
+            Ok(ai::ProviderOptions::Claude(ai::ClaudeOptions {
                 reasoning_effort: Some(ai::ClaudeReasoningEffort::Low),
                 ..
-            })
+            }))
         ));
         assert!(matches!(
             options(Cli::Qwen, &s("qwen3.6:35b-a3b", "not-applicable")),

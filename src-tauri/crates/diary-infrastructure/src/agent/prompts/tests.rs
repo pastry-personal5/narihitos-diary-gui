@@ -260,7 +260,15 @@ fn generate_asset_matches_schema_and_packet() {
             c.settings.model.as_str(),
             c.settings.reasoning_effort.as_str()
         ),
-        ("claude-sonnet-4-6", "low")
+        ("claude-sonnet-4-6", "medium")
+    );
+    let c = real(AgentKind::Codex, CHAT);
+    assert_eq!(
+        (
+            c.settings.model.as_str(),
+            c.settings.reasoning_effort.as_str()
+        ),
+        ("gpt-6.1-terra", "medium")
     );
     let c = real(AgentKind::Qwen, GENERATE);
     // Qwen's --json-schema errors on plain-text answers; the asset must name its tool.

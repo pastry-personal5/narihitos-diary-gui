@@ -1,6 +1,6 @@
 ---
 provider: codex
-model: gpt-5.6-luna
+model: gpt-6.1-terra
 reasoning_effort: medium
 ---
 

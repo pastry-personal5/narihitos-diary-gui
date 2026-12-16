@@ -161,7 +161,7 @@ impl Adapter {
         let cancelled = || stop.cancelled();
         match &self.backend {
             Backend::Cli(c) => {
-                // Readiness uses the Chat asset's model, which every action shares.
+                // Readiness uses the Chat asset's model. Codex schema actions pin another model.
                 let model = self
                     .catalog
                     .resolve(PromptSelection {

@@ -65,7 +65,10 @@ fn main() {
     if std::env::var_os("CODEX_HOME").is_some() {
         if args.first().map(String::as_str) == Some("debug") {
             // `debug models --bundled`: the catalog `alt-ai` restricts before launching.
-            return println!("{}", json!({"models":[{"slug":"gpt-5.6-luna"}]}));
+            return println!(
+                "{}",
+                json!({"models":[{"slug":"gpt-5.6-luna"},{"slug":"gpt-6.1-terra"}]})
+            );
         }
         codex(home("CODEX_HOME"), &args);
     } else if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
@@ -271,7 +274,10 @@ fn codex(home: PathBuf, args: &[String]) {
                 reply(id, json!({"requiresOpenaiAuth":true,"account":null}))
             }
             "account/read" => reply(id, json!({"requiresOpenaiAuth":false})),
-            "model/list" => reply(id, json!({"data":[{"model":"gpt-5.6-luna"}]})),
+            "model/list" => reply(
+                id,
+                json!({"data":[{"model":"gpt-5.6-luna"},{"model":"gpt-6.1-terra"}]}),
+            ),
             "hooks/list" => reply(
                 id,
                 json!({"data":[{"cwd":p["cwds"][0],"errors":[],"hooks":[]}]}),
